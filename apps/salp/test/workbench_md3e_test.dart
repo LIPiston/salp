@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/repository.dart';
+import 'package:salp/core/server_metrics.dart';
 import 'package:salp/ui/workbench.dart';
 
 Future<void> useSurface(WidgetTester tester, Size size) async {
@@ -274,6 +275,84 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final size in const [Size(390, 844), Size(1440, 900)]) {
+    testWidgets(
+      'status bar keeps connection and resources at ${size.width.toInt()} wide',
+      (tester) async {
+        await useSurface(tester, size);
+        final repo = Repository(Directory.systemTemp, Uint8List(32));
+        final host = Host(
+          id: 'probe',
+          name: 'Long session name that must yield',
+          address: '127.0.0.1',
+          port: 1,
+          probe: const HostProbeSettings(enabled: true, intervalSeconds: 15),
+        );
+        repo.hosts.add(host);
+        await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+        await tester.pumpAndSettle();
+
+        final dynamic workbench = tester.state(find.byType(Workbench));
+        workbench.files(host);
+        await tester.pumpAndSettle();
+        final dynamic tab = workbench.currentTab;
+        tab.files.status = '已连接';
+        tab.files.notifyListeners();
+        final probe = workbench.probes[host.id];
+        probe.metrics = ServerMetrics(
+          40,
+          2 * 1024 * 1024 * 1024,
+          8 * 1024 * 1024 * 1024,
+          128,
+          256,
+          DateTime.utc(2026),
+        );
+        probe.running = true;
+        probe.status = '已更新';
+        probe.notifyListeners();
+        await tester.pump();
+
+        final status = find.byKey(const Key('status-bar'));
+        expect(
+          find.descendant(of: status, matching: find.textContaining('CPU 40%')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: status,
+            matching: find.textContaining('内存 2.0/8.0 GiB'),
+          ),
+          findsOneWidget,
+        );
+        if (size.width < 760) {
+          expect(
+            find.descendant(of: status, matching: find.text('SFTP · 已连接')),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: status,
+              matching: find.textContaining('Long session name'),
+            ),
+            findsNothing,
+          );
+        } else {
+          expect(
+            find.descendant(
+              of: status,
+              matching: find.text(
+                'SFTP · Long session name that must yield · SFTP · 已连接',
+              ),
+            ),
+            findsOneWidget,
+          );
+        }
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
 
   testWidgets(
     'scripts panel keeps MD3E cards and the newline execution warning',

@@ -115,6 +115,8 @@ class _WorkbenchState extends State<Workbench>
   final _probes = <String, HostProbeController>{};
   final _probeSignatures = <String, String>{};
   final _resumeProbes = <String>{};
+  @visibleForTesting
+  Map<String, HostProbeController> get probes => _probes;
   void reconcileProbes() {
     final eligible = repo.hosts
         .where(
@@ -2573,6 +2575,8 @@ class _WorkbenchState extends State<Workbench>
     final tab = _sessionsVisible ? currentTab : null;
     final host = tab?.terminal?.host ?? tab?.files?.host ?? tab?.desktop?.host;
     final probe = host == null ? null : _probes[host.id];
+    final width = MediaQuery.sizeOf(context).width;
+    final narrow = width < 760;
     final probeText =
         host == null ||
             (host.protocol != Protocol.ssh && host.protocol != Protocol.mosh)
@@ -2583,16 +2587,19 @@ class _WorkbenchState extends State<Workbench>
         ? probe.status
         : probe.metrics == null
         ? probe.status
-        : '${probe.metrics!.summary}${MediaQuery.sizeOf(context).width >= 1100 ? ' · ${probe.metrics!.network}' : ''}';
+        : '${probe.metrics!.summary}${width >= 1100 ? ' · ${probe.metrics!.network}' : ''}';
+    final kind = tab?.files != null
+        ? 'SFTP'
+        : tab?.desktop != null
+        ? tab!.desktop!.host.protocol.name.toUpperCase()
+        : '终端';
     final text = settingsSelected
         ? '设置 · 本机偏好与同步'
         : tab == null
         ? '就绪 · ${repo.hosts.length} 台主机 · ${repo.snippets.length} 个脚本'
-        : '${tab.files != null
-              ? 'SFTP'
-              : tab.desktop != null
-              ? tab.desktop!.host.protocol.name.toUpperCase()
-              : '终端'} · ${tab.title} · ${tab.status}';
+        : narrow
+        ? '$kind · ${tab.status}'
+        : '$kind · ${tab.title} · ${tab.status}';
     return Container(
       key: const Key('status-bar'),
       height: 32,

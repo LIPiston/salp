@@ -332,11 +332,15 @@ class _McpDialogState extends State<McpDialog> {
         ],
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: busy ? null : widget.onClose ?? () => Navigator.pop(context),
-        child: const Text('关闭'),
-      ),
-    ],
+    actions: widget.embedded
+        ? const []
+        : [
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : widget.onClose ?? () => Navigator.pop(context),
+              child: const Text('关闭'),
+            ),
+          ],
   );
 }

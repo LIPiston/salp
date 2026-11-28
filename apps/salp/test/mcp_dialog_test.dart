@@ -9,6 +9,58 @@ import 'package:salp/core/repository.dart';
 import 'package:salp/ui/mcp_dialog.dart';
 
 void main() {
+  testWidgets('legacy MCP dialog keeps its close action', (tester) async {
+    final repo = Repository(Directory.systemTemp, Uint8List(32));
+    final server = McpServer(
+      repo,
+      approve: (_) async => false,
+      openSession: (h, t, authorize) async => TerminalSession(t, host: h),
+    );
+    var closed = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: McpDialog(
+            repository: repo,
+            server: server,
+            onClose: () => closed++,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('关闭'));
+    expect(closed, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('embedded MCP leaves back and close to its host shell', (
+    tester,
+  ) async {
+    final repo = Repository(Directory.systemTemp, Uint8List(32));
+    final server = McpServer(
+      repo,
+      approve: (_) async => false,
+      openSession: (h, t, authorize) async => TerminalSession(t, host: h),
+    );
+    var closed = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: McpDialog(
+            repository: repo,
+            server: server,
+            embedded: true,
+            onClose: () => closed++,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('关闭'), findsNothing);
+    expect(find.byTooltip('返回'), findsOneWidget);
+    expect(closed, 0);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('declining nonloopback warning leaves MCP stopped', (
     tester,
   ) async {

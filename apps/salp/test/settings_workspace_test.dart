@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/main.dart';
+import 'package:salp/ui/mcp_dialog.dart';
 import 'package:salp/ui/split_pane.dart';
 import 'package:salp/ui/workbench.dart';
 import 'package:xterm/xterm.dart';
@@ -215,6 +216,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings-tab')), findsNothing);
     expect(find.byKey(const Key('home-page')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('embedded MCP keeps only the settings close on wide layouts', (
+    tester,
+  ) async {
+    await setup(tester);
+    await tester.tap(find.byTooltip('设置'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('settings-section-mcp')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('管理 MCP 服务与客户端'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(McpDialog), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(McpDialog), matching: find.text('关闭')),
+      findsNothing,
+    );
+    expect(find.text('关闭'), findsOneWidget);
+    expect(find.byKey(const Key('settings-close')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings-tab')), findsNothing);
+    expect(find.byKey(const Key('settings-panel')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
