@@ -334,10 +334,23 @@ ImportPreview parseOpenSsh(String source) {
   return preview;
 }
 
-/// Explicitly supported JSON exports. Unknown/encrypted fields remain warnings.
+/// Import host metadata from readable JSON. Credentials are never recovered,
+/// executed or read from referenced files by this parser.
 ImportPreview parseHostJson(String source, String format) {
+  if (format != 'WindTerm' && format != 'NyaTerm') {
+    throw const FormatException('未支持的导入格式');
+  }
   final preview = ImportPreview();
   final data = jsonDecode(source);
+  final wind = format == 'WindTerm';
+  if (!wind &&
+      data is Map &&
+      data.containsKey('version') &&
+      data['version'] != 1) {
+    throw const FormatException(
+      '仅支持 NyaTerm JSON version 1；加密 .nya 备份请在来源应用解锁并转换',
+    );
+  }
   final records = data is List
       ? data
       : data is Map
@@ -346,61 +359,213 @@ ImportPreview parseHostJson(String source, String format) {
   if (records is! List) {
     throw const FormatException('未识别的配置结构；需要 sessions/hosts 数组');
   }
+  if (!wind &&
+      data is Map &&
+      [
+        'passwords',
+        'ssh_keys',
+      ].any((key) => data[key] is List && (data[key] as List).isNotEmpty)) {
+    preview.warnings.add('来源中的凭据库和引用未导入；密码、私钥和口令请手动配置。不会读取引用的本地文件。');
+  }
+  if (data is Map) {
+    if (!wind && data['groups'] != null) {
+      final groups = data['groups'];
+      if (groups is! List || groups.isNotEmpty) {
+        preview.warnings.add('根级 groups 独立分组未导入（包括空分组）；仅保留会话中声明的分组路径。');
+      }
+    }
+    final knownRoot = {
+      'sessions',
+      'hosts',
+      if (!wind) ...['version', 'passwords', 'ssh_keys', 'groups'],
+    };
+    final omitted = data.keys.where((key) => !knownRoot.contains(key)).toList();
+    if (omitted.isNotEmpty) {
+      preview.warnings.add('根级未导入字段 ${omitted.join(', ')}；不读取字段内容或引用文件。');
+    }
+  }
   for (final (index, item) in records.indexed) {
+    final context = '第 ${index + 1} 项';
     if (item is! Map) {
-      preview.warnings.add('第 ${index + 1} 项格式无效');
+      preview.warnings.add('$context 格式无效');
       continue;
     }
     final j = Map<String, dynamic>.from(item);
     String? string(String key) => j[key] is String ? j[key] as String : null;
-    final wind = format == 'WindTerm';
-    final address = wind ? string('session.target') : string('host');
-    final protocol = wind ? string('session.protocol') : string('protocol');
-    if (protocol != null && protocol.toLowerCase() != 'ssh') {
-      preview.warnings.add('第 ${index + 1} 项协议 $protocol 需要手动配置');
+    final marker = wind
+        ? 'session.protocol'
+        : j.containsKey('type')
+        ? 'type'
+        : 'protocol';
+    final protocolName = string(marker)?.trim().toLowerCase();
+    if (!wind &&
+        j.containsKey('type') &&
+        j.containsKey('protocol') &&
+        string('protocol')?.trim().toLowerCase() != protocolName) {
+      preview.warnings.add('$context 协议标记冲突，整项跳过');
       continue;
+    }
+    final protocol = switch (protocolName) {
+      'ssh' => Protocol.ssh,
+      'telnet' => Protocol.telnet,
+      _ => null,
+    };
+    if (protocol == null) {
+      final label =
+          {
+            'serial',
+            'local_terminal',
+            'shell',
+            'vnc',
+            'rdp',
+            'mosh',
+          }.contains(protocolName)
+          ? ' $protocolName'
+          : '';
+      preview.warnings.add('$context 协议$label 未支持或无效，整项跳过；请手动配置');
+      continue;
+    }
+    // Inspect nested maps/lists as well as dotted keys. NyaTerm's `network`
+    // holds proxy refs and host-key identity; dropping it changes semantics.
+    if (_hasUnsupportedJsonRoute(j)) {
+      preview.warnings.add('$context：存在未支持的路由或网络配置，整项跳过；请手动配置');
+      continue;
+    }
+    var address = wind ? string('session.target') : string('host');
+    String? username = wind ? string('session.user') : string('username');
+    if (wind && address != null) {
+      final separator = address.lastIndexOf('@');
+      if (separator > 0 && separator < address.length - 1) {
+        username ??= address.substring(0, separator);
+        address = address.substring(separator + 1);
+      }
+      final rawAutoLogin = j['session.autoLogin'];
+      if (rawAutoLogin != null && rawAutoLogin != '') {
+        dynamic autoLogin;
+        if (rawAutoLogin is String && rawAutoLogin.trimLeft().startsWith('{')) {
+          try {
+            autoLogin = jsonDecode(rawAutoLogin);
+          } on FormatException {
+            // The payload stays opaque; never echo source credential values.
+          }
+        } else if (rawAutoLogin is Map) {
+          autoLogin = rawAutoLogin;
+        }
+        if (autoLogin is Map) {
+          if (_hasUnsupportedJsonRoute(autoLogin)) {
+            preview.warnings.add('$context：登录数据含未支持的路由，整项跳过');
+            continue;
+          }
+          if (autoLogin['session.user'] is String) {
+            username = autoLogin['session.user'] as String;
+          }
+          preview.warnings.add('$context：仅读取明文登录用户名；凭据未导入，请手动配置');
+        } else {
+          preview.warnings.add('$context：加密或无法读取的登录凭据未导入；请在来源应用解锁，认证信息需手动配置');
+        }
+      }
+      if (j.containsKey('session.oneKey')) {
+        preview.warnings.add('$context：来源凭据引用未导入，请手动配置；不会读取其它本地文件');
+      }
+    } else if (!wind && j['auth'] != null) {
+      final auth = j['auth'];
+      if (auth is! Map || auth['mode'] != 'none' || auth.length != 1) {
+        preview.warnings.add('$context：来源凭据和认证引用未导入，请手动配置');
+      }
+    }
+    var group = wind ? string('session.group') ?? '' : string('group') ?? '';
+    if (wind) {
+      group = group
+          .split('>')
+          .map((part) => part.trim())
+          .where((part) => part.isNotEmpty)
+          .join('/');
+    } else if (j.containsKey('group_path')) {
+      final path = j['group_path'];
+      if (path is! List ||
+          path.any((part) => part is! String || part.trim().isEmpty)) {
+        preview.warnings.add('$context 分组路径无效，整项跳过');
+        continue;
+      }
+      group = path.cast<String>().map((part) => part.trim()).join('/');
     }
     final portValue = j[wind ? 'session.port' : 'port'];
     final h = Host(
       id: Host.newId(),
-      name: (wind ? string('session.name') : string('name')) ?? address ?? '',
+      name:
+          (wind
+              ? string('session.label') ?? string('session.name')
+              : string('name')) ??
+          address ??
+          '',
       address: address ?? '',
-      username: (wind ? string('session.user') : string('username')) ?? 'root',
-      port: portValue == null ? 22 : int.tryParse('$portValue') ?? 0,
-      group: (wind ? string('session.group') : string('group')) ?? '',
+      username: username ?? (protocol == Protocol.ssh ? 'root' : ''),
+      port: portValue == null
+          ? (protocol == Protocol.telnet ? 23 : 22)
+          : int.tryParse('$portValue') ?? 0,
+      group: group,
+      protocol: protocol,
     );
     final known = wind
         ? {
             'session.target',
             'session.protocol',
             'session.port',
+            'session.label',
             'session.name',
             'session.user',
             'session.group',
+            'session.autoLogin',
+            'session.oneKey',
           }
-        : {'host', 'protocol', 'port', 'name', 'username', 'group'};
+        : {
+            'host',
+            'type',
+            'protocol',
+            'port',
+            'name',
+            'username',
+            'group',
+            'group_path',
+            'auth',
+            'network',
+          };
     final unknown = j.keys.where((k) => !known.contains(k)).toList();
     if (unknown.isNotEmpty) {
-      preview.warnings.add(
-        '${h.label}：未导入字段 ${unknown.join(', ')}；凭据、代理和命令需手动配置',
-      );
-    }
-    // A source routing field must never silently become a direct connection.
-    if (unknown.any(
-      (k) => RegExp(
-        r'proxy|jump|gateway|tunnel',
-        caseSensitive: false,
-      ).hasMatch(k),
-    )) {
-      preview.warnings.add('${h.label}：存在未支持的路由配置，整项跳过');
-      continue;
+      preview.warnings.add('$context：未导入字段 ${unknown.join(', ')}；凭据和命令需手动配置');
     }
     try {
       h.validate();
       preview.hosts.add(h);
+      if (protocol == Protocol.ssh && username == null) {
+        preview.warnings.add('$context：未指定可读取的用户名，暂使用 root，请在预览后确认');
+      }
     } on FormatException {
-      preview.warnings.add('第 ${index + 1} 项地址或端口无效');
+      preview.warnings.add('$context 地址、用户名或端口无效');
     }
   }
   return preview;
+}
+
+bool _hasUnsupportedJsonRoute(dynamic value) {
+  final pending = <dynamic>[value];
+  final routingKey = RegExp(r'proxy|jump|gateway|tunnel', caseSensitive: false);
+  while (pending.isNotEmpty) {
+    final current = pending.removeLast();
+    if (current is Map) {
+      for (final entry in current.entries) {
+        final key = entry.key.toString();
+        if (routingKey.hasMatch(key)) return true;
+        if (key.toLowerCase() == 'network' &&
+            entry.value != null &&
+            (entry.value is! Map || (entry.value as Map).isNotEmpty)) {
+          return true;
+        }
+        if (entry.value is Map || entry.value is List) pending.add(entry.value);
+      }
+    } else if (current is List) {
+      pending.addAll(current);
+    }
+  }
+  return false;
 }

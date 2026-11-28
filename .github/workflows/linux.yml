@@ -28,7 +28,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \
-            libsecret-1-dev libssl-dev libserialport-dev zlib1g-dev \
+            libsecret-1-dev libssl-dev libserialport-dev zlib1g-dev libwayland-dev \
             flatpak zstd xvfb xdotool dbus-x11 gnome-keyring desktop-file-utils
       - uses: ./.github/actions/setup-flutter
         with:

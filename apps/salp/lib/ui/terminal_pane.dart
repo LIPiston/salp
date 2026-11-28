@@ -1,0 +1,532 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:xterm/xterm.dart';
+
+import '../core/appearance.dart';
+import '../core/connection.dart';
+import '../core/terminal_search.dart';
+import 'app_theme.dart';
+
+/// Owns terminal focus, selection, search and guarded clipboard operations.
+class TerminalPane extends StatefulWidget {
+  const TerminalPane({
+    super.key,
+    required this.session,
+    required this.appearance,
+    required this.onWorkspaceKey,
+    this.autofocus = true,
+  });
+
+  final TerminalSession session;
+  final ValueNotifier<AppearanceSettings> appearance;
+  final KeyEventResult Function(KeyEvent) onWorkspaceKey;
+  final bool autofocus;
+
+  @override
+  State<TerminalPane> createState() => TerminalPaneState();
+}
+
+class TerminalPaneState extends State<TerminalPane> {
+  final _terminalKey = GlobalKey<TerminalViewState>();
+  final _controller = TerminalController();
+  final _scroll = ScrollController();
+  final _terminalFocus = FocusNode();
+  final _searchFocus = FocusNode();
+  final _query = TextEditingController();
+  Timer? _refresh;
+  bool _searching = false, _caseSensitive = false;
+  bool _pasting = false, _menuOpen = false;
+  int _focusGeneration = 0;
+  List<BufferRangeLine> _matches = [];
+  int _current = 0;
+  (Size, AppearanceSettings, TextScaler)? _lastLayout;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.session.terminal.addListener(_outputChanged);
+    _terminalFocus.addListener(_focusChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          widget.autofocus &&
+          _terminalFocus.canRequestFocus &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        _terminalFocus.requestFocus();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _refresh?.cancel();
+    widget.session.terminal.removeListener(_outputChanged);
+    _terminalFocus.removeListener(_focusChanged);
+    _controller.clearSelection();
+    _controller.dispose();
+    _scroll.dispose();
+    _terminalFocus.dispose();
+    _searchFocus.dispose();
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _focusChanged() {
+    // Leaving and returning to a pane must not revive an old clipboard read.
+    if (!_terminalFocus.hasFocus) _focusGeneration++;
+  }
+
+  bool get _available =>
+      mounted &&
+      !widget.session.closed &&
+      !widget.session.input.locked &&
+      ModalRoute.of(context)?.isCurrent == true;
+
+  bool get canCopy => _available && _controller.selection != null;
+  bool get canPaste => _available && widget.session.connected;
+
+  void focusInput() {
+    if (_available && _terminalFocus.canRequestFocus) {
+      _terminalFocus.requestFocus();
+    }
+  }
+
+  String get copyShortcut =>
+      Platform.isMacOS || Platform.isIOS ? '⌘C' : 'Ctrl+Shift+C';
+  String get pasteShortcut =>
+      Platform.isMacOS || Platform.isIOS ? '⌘V' : 'Ctrl+Shift+V';
+  String get selectShortcut =>
+      Platform.isMacOS || Platform.isIOS ? '⌘A' : 'Ctrl+Shift+A';
+
+  void _feedback(String message) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.removeCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+    );
+  }
+
+  Future<void> copySelection() async {
+    if (!_available) return;
+    final selection = _controller.selection;
+    _terminalFocus.requestFocus();
+    if (selection == null) {
+      _feedback('请先选择终端输出');
+      return;
+    }
+    final session = widget.session;
+    final generation = session.input.generation;
+    final text = session.terminal.buffer.getText(selection);
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (_available &&
+          identical(widget.session, session) &&
+          session.input.generation == generation) {
+        _feedback('已复制所选内容');
+      }
+    } catch (_) {
+      if (_available && session.input.generation == generation) {
+        _feedback('无法写入剪贴板，请重试');
+      }
+    }
+  }
+
+  Future<void> pasteClipboard() async {
+    if (!canPaste || _pasting) return;
+    _pasting = true;
+    final session = widget.session;
+    final generation = session.input.generation;
+    final focusGeneration = _focusGeneration;
+    _terminalFocus.requestFocus();
+    bool current() =>
+        canPaste &&
+        identical(widget.session, session) &&
+        session.input.generation == generation &&
+        _focusGeneration == focusGeneration &&
+        _terminalFocus.hasFocus;
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      if (!current()) return;
+      final text = data?.text;
+      if (text == null || text.isEmpty) {
+        _feedback('剪贴板中没有可粘贴的文字');
+        return;
+      }
+      session.executions.endInteractive();
+      session.terminal.paste(text);
+      _controller.clearSelection();
+      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    } catch (_) {
+      if (current()) _feedback('无法读取剪贴板，请重试');
+    } finally {
+      _pasting = false;
+    }
+  }
+
+  void selectAllOutput() {
+    if (!_available) return;
+    if (_searching) _closeSearch();
+    final buffer = widget.session.terminal.buffer;
+    var last = buffer.height - 1;
+    while (last >= 0 && buffer.lines[last].getTrimmedLength() == 0) {
+      last--;
+    }
+    if (last < 0) {
+      _controller.clearSelection();
+    } else {
+      _controller.setSelection(
+        buffer.createAnchor(0, 0),
+        buffer.createAnchor(buffer.lines[last].getTrimmedLength(), last),
+        mode: SelectionMode.line,
+      );
+    }
+    _terminalFocus.requestFocus();
+  }
+
+  PopupMenuItem<String> _menuItem(
+    String value,
+    String label,
+    String shortcut, {
+    bool enabled = true,
+  }) => PopupMenuItem(
+    value: value,
+    enabled: enabled,
+    child: Row(
+      children: [
+        Expanded(child: Text(label)),
+        const SizedBox(width: SalpTokens.space4),
+        Text(shortcut, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    ),
+  );
+
+  Future<void> _contextMenu(Offset position) async {
+    if (!_available || _menuOpen) return;
+    _menuOpen = true;
+    final session = widget.session;
+    final generation = session.input.generation;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final local = overlay.globalToLocal(position);
+    try {
+      final action = await showMenu<String>(
+        context: context,
+        position: RelativeRect.fromSize(
+          Rect.fromLTWH(local.dx, local.dy, 0, 0),
+          overlay.size,
+        ),
+        items: [
+          _menuItem('copy', '复制所选', copyShortcut, enabled: canCopy),
+          _menuItem('paste', '粘贴', pasteShortcut, enabled: canPaste),
+          _menuItem('all', '全选输出', selectShortcut),
+          const PopupMenuDivider(),
+          _menuItem('search', '查找输出', 'Ctrl+Shift+F'),
+        ],
+      );
+      if (!_available ||
+          !identical(widget.session, session) ||
+          generation != session.input.generation) {
+        return;
+      }
+      switch (action) {
+        case 'copy':
+          await copySelection();
+        case 'paste':
+          await pasteClipboard();
+        case 'all':
+          selectAllOutput();
+        case 'search':
+          toggleSearch();
+        default:
+          _terminalFocus.requestFocus();
+      }
+    } finally {
+      _menuOpen = false;
+    }
+  }
+
+  void toggleSearch() {
+    if (_searching) {
+      _searchFocus.requestFocus();
+      _query.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _query.text.length,
+      );
+      return;
+    }
+    setState(() => _searching = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _searching) {
+        _searchFocus.requestFocus();
+        _find();
+      }
+    });
+  }
+
+  void _closeSearch() {
+    _refresh?.cancel();
+    _controller.clearSelection();
+    setState(() => _searching = false);
+    _terminalFocus.requestFocus();
+  }
+
+  void _outputChanged() {
+    if (!_searching || _query.text.isEmpty || _refresh?.isActive == true) {
+      return;
+    }
+    // A fixed throttle still updates during an unbroken stream of output.
+    _refresh = Timer(
+      const Duration(milliseconds: 180),
+      () => _find(keepCurrent: true),
+    );
+  }
+
+  void _find({bool keepCurrent = false, bool reveal = false}) {
+    if (!mounted || !_searching) return;
+    final old = keepCurrent ? _controller.selection : null;
+    final matches = searchTerminal(
+      widget.session.terminal,
+      _query.text,
+      caseSensitive: _caseSensitive,
+    );
+    setState(() {
+      _matches = matches;
+      final retained = old == null
+          ? -1
+          : matches.indexWhere((range) => range == old);
+      _current = retained >= 0
+          ? retained
+          : keepCurrent && matches.isNotEmpty
+          ? _current.clamp(0, matches.length - 1)
+          : 0;
+    });
+    _select(scroll: !keepCurrent || reveal);
+  }
+
+  void _step(int delta) {
+    if (_matches.isEmpty) return;
+    setState(() => _current = (_current + delta) % _matches.length);
+    _select();
+  }
+
+  void _select({bool scroll = true}) {
+    if (_matches.isEmpty) {
+      _controller.clearSelection();
+      return;
+    }
+    final match = _matches[_current];
+    final buffer = widget.session.terminal.buffer;
+    _controller.setSelection(
+      buffer.createAnchorFromOffset(match.begin),
+      buffer.createAnchorFromOffset(match.end),
+    );
+    if (!scroll) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_searching || !_scroll.hasClients) return;
+      final height = _terminalKey.currentState?.renderTerminal.lineHeight;
+      if (height == null) return;
+      _scroll.jumpTo(
+        (match.begin.y * height - _scroll.position.viewportDimension / 2).clamp(
+          0.0,
+          _scroll.position.maxScrollExtent,
+        ),
+      );
+    });
+  }
+
+  KeyEventResult _key(KeyEvent event) {
+    final workspace = widget.onWorkspaceKey(event);
+    if (workspace != KeyEventResult.ignored) return workspace;
+    final apple = Platform.isMacOS || Platform.isIOS;
+    for (final entry in <LogicalKeyboardKey, VoidCallback>{
+      LogicalKeyboardKey.keyC: () => unawaited(copySelection()),
+      LogicalKeyboardKey.keyV: () => unawaited(pasteClipboard()),
+      LogicalKeyboardKey.keyA: selectAllOutput,
+    }.entries) {
+      if (SingleActivator(
+        entry.key,
+        control: !apple,
+        shift: !apple,
+        meta: apple,
+        includeRepeats: false,
+      ).accepts(event, HardwareKeyboard.instance)) {
+        entry.value();
+        return KeyEventResult.handled;
+      }
+    }
+    if (const SingleActivator(
+      LogicalKeyboardKey.insert,
+      shift: true,
+      includeRepeats: false,
+    ).accepts(event, HardwareKeyboard.instance)) {
+      unawaited(pasteClipboard());
+      return KeyEventResult.handled;
+    }
+    if (const SingleActivator(
+      LogicalKeyboardKey.keyF,
+      control: true,
+      shift: true,
+    ).accepts(event, HardwareKeyboard.instance)) {
+      toggleSearch();
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent &&
+        _searching &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
+      _closeSearch();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Widget _searchBar() {
+    final colors = Theme.of(context).colorScheme;
+    final controls = Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          _query.text.isEmpty
+              ? '查找输出'
+              : _matches.isEmpty
+              ? '无匹配'
+              : '${_current + 1} / ${_matches.length}${_matches.length == 2000 ? '+' : ''}',
+          key: const Key('terminal-search-count'),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        IconButton(
+          tooltip: '区分大小写',
+          isSelected: _caseSensitive,
+          onPressed: () {
+            setState(() => _caseSensitive = !_caseSensitive);
+            _find();
+          },
+          icon: const Icon(Icons.text_fields, size: 20),
+        ),
+        IconButton(
+          tooltip: '上一处（Shift+Enter）',
+          onPressed: _matches.isEmpty ? null : () => _step(-1),
+          icon: const Icon(Icons.keyboard_arrow_up),
+        ),
+        IconButton(
+          tooltip: '下一处（Enter）',
+          onPressed: _matches.isEmpty ? null : () => _step(1),
+          icon: const Icon(Icons.keyboard_arrow_down),
+        ),
+        IconButton(
+          tooltip: '关闭查找（Esc）',
+          onPressed: _closeSearch,
+          icon: const Icon(Icons.close, size: 20),
+        ),
+      ],
+    );
+    final input = TextField(
+      key: const Key('terminal-search-input'),
+      controller: _query,
+      focusNode: _searchFocus,
+      onChanged: (_) => _find(),
+      onSubmitted: (_) {
+        _step(1);
+        _searchFocus.requestFocus();
+      },
+      decoration: const InputDecoration(
+        hintText: '查找终端输出',
+        prefixIcon: Icon(Icons.search, size: 20),
+        isDense: true,
+      ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): _closeSearch,
+        const SingleActivator(LogicalKeyboardKey.enter): () => _step(1),
+        const SingleActivator(LogicalKeyboardKey.enter, shift: true): () =>
+            _step(-1),
+      },
+      child: Container(
+        color: colors.surfaceContainerLow,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 580 ||
+                MediaQuery.textScalerOf(context).scale(14) > 20) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  input,
+                  Align(alignment: Alignment.centerRight, child: controls),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: input),
+                const SizedBox(width: 12),
+                controls,
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<AppearanceSettings>(
+        valueListenable: widget.appearance,
+        builder: (context, appearance, _) => LayoutBuilder(
+          builder: (context, constraints) {
+            final layout = (
+              constraints.biggest,
+              appearance,
+              MediaQuery.textScalerOf(context),
+            );
+            if (_lastLayout != layout) {
+              _lastLayout = layout;
+              if (_searching) {
+                // xterm reflows in layout without notifying output listeners.
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => _find(keepCurrent: true, reveal: true),
+                );
+              }
+            }
+            return Column(
+              children: [
+                if (_searching) _searchBar(),
+                Expanded(
+                  child: TerminalView(
+                    widget.session.terminal,
+                    key: _terminalKey,
+                    controller: _controller,
+                    scrollController: _scroll,
+                    focusNode: _terminalFocus,
+                    onKeyEvent: (_, event) {
+                      if (event is KeyDownEvent) {
+                        widget.session.executions.endInteractive();
+                      }
+                      return _key(event);
+                    },
+                    // Salp owns clipboard shortcuts and their async authority.
+                    // Keep plain Ctrl+A/C/V available to shells and editors.
+                    shortcuts: const {},
+                    onSecondaryTapUp: (details, _) =>
+                        unawaited(_contextMenu(details.globalPosition)),
+                    autofocus: widget.autofocus,
+                    readOnly: !widget.session.connected,
+                    deleteDetection: Platform.isAndroid,
+                    padding: const EdgeInsets.all(12),
+                    textStyle: salpTerminalStyle(appearance),
+                    theme: salpTerminalTheme(appearance),
+                    backgroundOpacity: appearance.background.applies(true)
+                        ? 0
+                        : 1,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+}

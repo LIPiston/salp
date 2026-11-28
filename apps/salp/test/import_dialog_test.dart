@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:salp/core/host.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/ui/import_dialog.dart';
 
@@ -56,6 +57,69 @@ class _SelectedImport extends FilePickerPlatform {
 }
 
 void main() {
+  testWidgets('NyaTerm preview and commit preserve Telnet from official type', (
+    tester,
+  ) async {
+    final dir = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('salp-json-import-dialog-'),
+    ))!;
+    final previous = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = _SelectedImport(dir);
+    final repo = Repository(dir, Uint8List(32));
+    try {
+      await tester.runAsync(
+        () => File('${dir.path}/config').writeAsString(
+          File('test/fixtures/import/nyaterm-v1.json').readAsStringSync(),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ImportDialog(repository: repo)),
+        ),
+      );
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('NyaTerm').last);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('选择配置文件'));
+        final deadline = DateTime.now().add(const Duration(seconds: 3));
+        while (DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await tester.pump();
+          if (find.text('2 台主机可以导入').evaluate().isNotEmpty) break;
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('2 台主机可以导入'), findsOneWidget);
+      expect(
+        find.text('TELNET · router.example.com:23 · 跳板 0'),
+        findsOneWidget,
+      );
+      expect(repo.hosts, isEmpty);
+      await tester.runAsync(() async {
+        await tester.tap(find.text('导入预览中的主机'));
+        final deadline = DateTime.now().add(const Duration(seconds: 3));
+        while (repo.hosts.isEmpty && DateTime.now().isBefore(deadline)) {
+          await tester.pump();
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      await tester.pumpAndSettle();
+      final router = repo.hosts.singleWhere(
+        (host) => host.name == 'Lab router',
+      );
+      expect(router.protocol, Protocol.telnet);
+      expect(router.port, 23);
+      expect(repo.hosts.first.group, 'Production/Web');
+      expect(tester.takeException(), isNull);
+    } finally {
+      FilePickerPlatform.instance = previous;
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() => dir.delete(recursive: true));
+    }
+  });
+
   testWidgets(
     'selected Include directory is previewed before import commits the expanded host',
     (tester) async {
@@ -64,7 +128,9 @@ void main() {
       );
       final previous = FilePickerPlatform.instance;
       FilePickerPlatform.instance = _SelectedImport(dir!);
-      final repo = (await tester.runAsync(() async => Repository(dir, Uint8List(32))))!;
+      final repo = (await tester.runAsync(
+        () async => Repository(dir, Uint8List(32)),
+      ))!;
       try {
         await tester.runAsync(() async {
           await File('${dir.path}/config')

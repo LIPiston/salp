@@ -22,8 +22,13 @@ class _SyncRestoreDialogState extends State<SyncRestoreDialog> {
   ) as Map<String, dynamic>;
   final password = TextEditingController();
   late String version = versions.first;
-  List<String> get versions =>
-      ['local', 'remote', 'undo'].where((v) => backup[v] is Map).toList();
+  List<String> get versions => [
+    'local',
+    'remote',
+    'undo',
+    ...backup.keys.where((v) => RegExp(r'^remote:[0-9]+$').hasMatch(v)).toList()
+      ..sort(),
+  ].where((v) => backup[v] is Map).toList();
   bool busy = false;
   String? error;
 
@@ -109,7 +114,8 @@ class _SyncRestoreDialogState extends State<SyncRestoreDialog> {
                     child: Text(switch (v) {
                       'local' => '同步前的本地版本',
                       'remote' => '同步前的远端版本',
-                      _ => '恢复前的版本（撤销恢复）',
+                      'undo' => '恢复前的版本（撤销恢复）',
+                      _ => '同步前的远端分支 ${int.parse(v.substring(7)) + 1}',
                     }),
                   ),
               ],

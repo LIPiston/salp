@@ -1,3 +1,5 @@
+import 'webdav_fixture.dart';
+
 import 'dart:io';
 import 'dart:async';
 import 'dart:typed_data';
@@ -20,6 +22,8 @@ void main() {
         repo.snippets['current'] = 'current secret';
         repo.syncBase = {'snippet:base': 'server-known'};
         repo.syncEndpoint = 'https://dav.invalid/vault';
+        final pin = (await SyncVault.create({}, 'master-password')).keyPin;
+        repo.syncKeyPin = pin;
         repo.knownHosts['example:22'] = 'pinned-key';
         repo.mcpAgents.add({'id': 'agent-kept'});
         repo.syncBackup = {
@@ -42,11 +46,13 @@ void main() {
         expect(repo.syncBackup['undo'], current);
         expect(repo.syncBase, {'snippet:base': 'server-known'});
         expect(repo.syncEndpoint, 'https://dav.invalid/vault');
+        expect(repo.syncKeyPin, pin);
         expect(repo.knownHosts, {'example:22': 'pinned-key'});
         expect(repo.mcpAgents.single['id'], 'agent-kept');
         final reopened = Repository(dir, Uint8List(32));
         await reopened.load();
         expect(reopened.snippets, {'old': 'old secret'});
+        expect(reopened.syncKeyPin, pin);
         final disk = String.fromCharCodes(
           await File('${dir.path}/vault.salp').readAsBytes(),
         );
@@ -92,6 +98,7 @@ void main() {
         const Credential(password: 'secret-local'),
       );
       final before = repo.syncEntries();
+      final pin = (await SyncVault.create({}, 'master-password')).keyPin;
       final remote = {
         'host:one': {
           'host': Host(
@@ -108,6 +115,7 @@ void main() {
         endpoint: 'https://dav.test/vault',
         backup: {'local': before, 'remote': remote},
         authority: repo.epoch,
+        keyPin: pin,
       );
       final reopened = Repository(dir, Uint8List(32));
       await reopened.load();
@@ -115,6 +123,7 @@ void main() {
       expect(reopened.credentials['one']!.password, 'secret-remote');
       expect(reopened.syncBackup['local'], before);
       expect(reopened.syncBase, remote);
+      expect(reopened.syncKeyPin, pin);
       final disk = String.fromCharCodes(
         await File('${dir.path}/vault.salp').readAsBytes(),
       );
@@ -131,6 +140,7 @@ void main() {
           endpoint: '',
           backup: {},
           authority: repo.epoch,
+          keyPin: '',
         ),
         throwsA(anything),
       );
@@ -143,10 +153,100 @@ void main() {
           endpoint: '',
           backup: {},
           authority: repo.epoch - 1,
+          keyPin: '',
         ),
         throwsStateError,
       );
       expect(repo.hosts.single.name, 'remote');
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  });
+
+  test('sync key pin persists across reopen and backup restore', () async {
+    final dir = await Directory.systemTemp.createTemp('salp-sync-pin-');
+    try {
+      final pin = (await SyncVault.create({}, 'pin-password')).keyPin;
+      final repo = Repository(dir, Uint8List(32));
+      repo.masterPassword = await MasterPassword.create('restore-password');
+      repo.snippets['current'] = 'current secret';
+      repo.syncBase = {'snippet:base': 'server-known'};
+      repo.syncEndpoint = 'https://dav.invalid/vault';
+      repo.syncKeyPin = pin;
+      repo.syncBackup = {
+        'local': {'snippet:old': 'old secret'},
+      };
+      await repo.save();
+      final reopened = Repository(dir, Uint8List(32));
+      await reopened.load();
+      expect(reopened.syncKeyPin, pin);
+      await reopened.restoreSyncBackup(
+        version: 'local',
+        password: 'restore-password',
+        authority: reopened.epoch,
+        expectedEntries: reopened.syncEntries(),
+        expectedBackup: reopened.syncBackup,
+      );
+      expect(reopened.snippets, {'old': 'old secret'});
+      expect(reopened.syncKeyPin, pin);
+      expect(reopened.syncBase, {'snippet:base': 'server-known'});
+      expect(reopened.syncEndpoint, 'https://dav.invalid/vault');
+      final again = Repository(dir, Uint8List(32));
+      await again.load();
+      expect(again.syncKeyPin, pin);
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  });
+
+  test('applySync rejects missing or malformed key pin for a bound endpoint', () async {
+    final dir = await Directory.systemTemp.createTemp(
+      'salp-sync-pin-validation-',
+    );
+    try {
+      final pin = (await SyncVault.create({}, 'pin-password')).keyPin;
+      final repo = Repository(dir, Uint8List(32));
+      Future<void> apply({
+        required String endpoint,
+        required String keyPin,
+      }) => repo.applySync(
+        {},
+        base: {},
+        endpoint: endpoint,
+        backup: {},
+        authority: repo.epoch,
+        keyPin: keyPin,
+      );
+      await expectLater(
+        apply(endpoint: 'https://dav.test/vault', keyPin: ''),
+        throwsA(anything),
+      );
+      await expectLater(
+        apply(
+          endpoint: 'https://dav.test/vault',
+          keyPin: List.filled(64, 'A').join(),
+        ),
+        throwsA(anything),
+      );
+      await expectLater(
+        apply(
+          endpoint: 'https://dav.test/vault',
+          keyPin: pin.substring(1),
+        ),
+        throwsA(anything),
+      );
+      await expectLater(
+        apply(endpoint: '', keyPin: pin),
+        throwsA(anything),
+      );
+      expect(repo.syncEndpoint, '');
+      expect(repo.syncKeyPin, '');
+      await apply(endpoint: 'https://dav.test/vault', keyPin: pin);
+      expect(repo.syncEndpoint, 'https://dav.test/vault');
+      expect(repo.syncKeyPin, pin);
+      await apply(endpoint: '', keyPin: '');
+      expect(repo.syncEndpoint, '');
+      expect(repo.syncKeyPin, '');
     } finally {
       await dir.delete(recursive: true);
     }
@@ -205,39 +305,7 @@ void main() {
 
   test('two actual clients sync independent edits and keep delete/edit conflicts until selected', () async {
     final dir = await Directory.systemTemp.createTemp('salp-sync-clients-');
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final objects = <String, Uint8List>{};
-    final revisions = <String, int>{};
-    server.listen((request) async {
-      final path = request.uri.path;
-      final content = objects[path];
-      final revision = revisions[path] ?? 0;
-      if (request.method == 'GET') {
-        request.response.statusCode = content == null ? 404 : 200;
-        if (content != null) {
-          request.response.headers.set('etag', '"$revision"');
-          request.response.add(content);
-        }
-      } else if (request.method == 'DELETE') {
-        objects.remove(path);
-        request.response.statusCode = 204;
-      } else {
-        final match = request.headers.value('if-match');
-        final none = request.headers.value('if-none-match');
-        if ((none == '*' && content != null) ||
-            (match != null && match != '"$revision"')) {
-          request.response.statusCode = 412;
-        } else {
-          objects[path] = Uint8List.fromList(
-            await request.fold<List<int>>([], (a, b) => a..addAll(b)),
-          );
-          revisions[path] = revision + 1;
-          request.response.statusCode = 201;
-          request.response.headers.set('etag', '"${revision + 1}"');
-        }
-      }
-      await request.response.close();
-    });
+    final server = await startWebDavFixture();
     final uri = Uri.parse('http://127.0.0.1:${server.port}/vault');
     final ca = WebDavClient(uri, 'u', 'p'), cb = WebDavClient(uri, 'u', 'p');
     try {

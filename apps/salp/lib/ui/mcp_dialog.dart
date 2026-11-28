@@ -1,3 +1,5 @@
+import 'form_surface.dart';
+
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -62,9 +64,17 @@ Future<bool> mcpApprovalDialog(
     false;
 
 class McpDialog extends StatefulWidget {
-  const McpDialog({super.key, required this.repository, required this.server});
+  const McpDialog({
+    super.key,
+    required this.repository,
+    required this.server,
+    this.embedded = false,
+    this.onClose,
+  });
   final Repository repository;
   final McpServer server;
+  final bool embedded;
+  final VoidCallback? onClose;
   @override
   State<McpDialog> createState() => _McpDialogState();
 }
@@ -187,11 +197,13 @@ class _McpDialogState extends State<McpDialog> {
       text.split(RegExp(r'[,\s]+')).where((s) => s.isNotEmpty).toList();
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('桌面 MCP'),
+  Widget build(BuildContext context) => FormSurface(
+    embedded: widget.embedded,
+    onBack: widget.onClose,
+    title: const Text('MCP 服务与客户端'),
     content: SizedBox(
       width: 700,
-      height: MediaQuery.sizeOf(context).height * .7,
+      height: widget.embedded ? null : MediaQuery.sizeOf(context).height * .7,
       child: ListView(
         children: [
           const Text(
@@ -322,7 +334,7 @@ class _McpDialogState extends State<McpDialog> {
     ),
     actions: [
       TextButton(
-        onPressed: busy ? null : () => Navigator.pop(context),
+        onPressed: busy ? null : widget.onClose ?? () => Navigator.pop(context),
         child: const Text('关闭'),
       ),
     ],

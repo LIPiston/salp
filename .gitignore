@@ -3,7 +3,12 @@
 **/target/
 /.cache
 /.ryugi/evidence
+/.artideck/evidence
 *.log
+
+# Local reference screenshots can contain personal host and cloud settings.
+/docs/ryugi/references/nyaterm-settings/*.png
+/.artideck/artifacts/document/salp-settings-redesign/assets/
 
 # Windows CI toolchains and binary dependency caches.
 /.ci/

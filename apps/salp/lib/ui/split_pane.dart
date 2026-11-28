@@ -6,25 +6,32 @@ class SplitPane extends StatefulWidget {
     required this.axis,
     required this.first,
     required this.second,
+    this.ratio,
+    this.onRatioChanged,
   });
   final Axis axis;
   final Widget first, second;
+  final double? ratio;
+  final ValueChanged<double>? onRatioChanged;
   @override
   State<SplitPane> createState() => _SplitPaneState();
 }
 
 class _SplitPaneState extends State<SplitPane> {
-  double ratio = .5;
+  double _ratio = .5;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final horizontal = widget.axis == Axis.horizontal;
+      final ratio = widget.ratio ?? _ratio;
       final extent = horizontal ? constraints.maxWidth : constraints.maxHeight;
       void drag(DragUpdateDetails details) => setState(() {
-        ratio =
+        final next =
             (ratio +
                     (horizontal ? details.delta.dx : details.delta.dy) / extent)
                 .clamp(.2, .8);
+        _ratio = next;
+        widget.onRatioChanged?.call(next);
       });
       return Flex(
         direction: widget.axis,

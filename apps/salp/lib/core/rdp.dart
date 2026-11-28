@@ -146,7 +146,13 @@ class RdpSession extends VncSession {
           username: last.username,
           jumpIds: host.jumpIds.take(host.jumpIds.length - 1).toList(),
         );
-        _jump = await SshConnection.connect(repo, jump, verify, prompt);
+        _jump = await SshConnection.connect(
+          repo,
+          jump,
+          verify,
+          prompt,
+          authorize: check,
+        );
         check();
         _tunnel = await Tunnel.local(_jump!.client, 0, host.address, host.port);
         check();

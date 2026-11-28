@@ -25,7 +25,7 @@ void main() {
     final server = McpServer(
       repo,
       approve: (_) async => false,
-      openSession: (h, t) async {
+      openSession: (h, t, authorize) async {
         opened++;
         return TerminalSession(t, host: h);
       },
@@ -88,7 +88,7 @@ void main() {
     final server = McpServer(
       repo,
       approve: (_) async => false,
-      openSession: (h, t) async => TerminalSession(t, host: h),
+      openSession: (h, t, authorize) async => TerminalSession(t, host: h),
     );
     final http = HttpClient();
     try {
@@ -163,7 +163,7 @@ void main() {
       final server = McpServer(
         repo,
         approve: (_) async => false,
-        openSession: (h, t) async {
+        openSession: (h, t, authorize) async {
           opened++;
           return TerminalSession(t, host: h);
         },
@@ -229,7 +229,7 @@ void main() {
       final server = McpServer(
         repo,
         approve: (_) async => false,
-        openSession: (h, t) async => TerminalSession(t, host: h),
+        openSession: (h, t, authorize) async => TerminalSession(t, host: h),
       );
       try {
         final starting = expectLater(server.start(), throwsStateError);
@@ -258,7 +258,7 @@ void main() {
         entered.complete();
         return decision.future;
       },
-      openSession: (h, t) async => TerminalSession(t, host: h),
+      openSession: (h, t, authorize) async => TerminalSession(t, host: h),
     );
     final http = HttpClient();
     final logs = Directory('${dir.path}/mcp-audit');
@@ -319,7 +319,7 @@ void main() {
     final server = McpServer(
       repo,
       approve: (_) async => false,
-      openSession: (host, title) async {
+      openSession: (host, title, authorize) async {
         opened++;
         if (opened >= 16) {
           if (!started.isCompleted) started.complete();
@@ -386,7 +386,7 @@ void main() {
     final server = McpServer(
       repo,
       approve: (_) => approval.future,
-      openSession: (host, label) async {
+      openSession: (host, label, authorize) async {
         opened++;
         return TerminalSession(label, host: host);
       },

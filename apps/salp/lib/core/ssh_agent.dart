@@ -31,9 +31,29 @@ class DesktopSshAgent {
     );
     final reader = StreamIterator<Uint8List>(socket);
     var buffered = Uint8List(0);
+    Future<bool> next() async {
+      authorize();
+      final revoked = Completer<bool>();
+      final timer = Timer.periodic(const Duration(milliseconds: 20), (_) {
+        try {
+          authorize();
+        } catch (error, stack) {
+          if (!revoked.isCompleted) revoked.completeError(error, stack);
+        }
+      });
+      try {
+        return await Future.any([
+          reader.moveNext().timeout(const Duration(seconds: 15)),
+          revoked.future,
+        ]);
+      } finally {
+        timer.cancel();
+      }
+    }
+
     Future<Uint8List> read(int count) async {
       while (buffered.length < count) {
-        if (!await reader.moveNext().timeout(const Duration(seconds: 15))) {
+        if (!await next()) {
           throw StateError('ssh-agent 响应不完整');
         }
         if (buffered.length + reader.current.length > _limit + 4) {

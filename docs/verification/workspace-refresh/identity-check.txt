@@ -1,0 +1,3 @@
+source: 325 files verified; digest=1f97b8175c2b064573b38d65f390b335304cc779dbd5ea6afd8c597e4c529b63; commit=98a333152141bbf61c5050fd7b786564f1b92caf
+release: 19 files verified; digest=8caa5a1ab617d9b1f7b2905a71636b1a823f8d0dded8ddb01cac01d10f5ae82a; commit=98a333152141bbf61c5050fd7b786564f1b92caf
+Android arm64 release rebuilt after logo navigation change; device runtime not verified.

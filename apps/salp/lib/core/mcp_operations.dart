@@ -1,3 +1,6 @@
+import 'mcp_execution.dart';
+import 'mcp_identity.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -20,8 +23,9 @@ class McpOperations {
     Map<String, dynamic> args,
     TerminalSession terminal,
     int authority,
-    void Function() authorize,
-  ) async {
+    void Function() authorize, {
+    McpClientIdentity? identity,
+  }) async {
     authorize();
     if (tool == 'exec_read' || tool == 'exec_close') {
       final id = args['commandId'];
@@ -50,6 +54,10 @@ class McpOperations {
         throw const FormatException('命令必须为1–32768字节且不含NUL');
       }
       _starting++;
+      final record = terminal.executions.begin(
+        text,
+        identity ?? const McpClientIdentity('', 'MCP'),
+      );
       var valid = true;
       final deadline = DateTime.now().add(const Duration(seconds: 20));
       void check() {
@@ -67,13 +75,16 @@ class McpOperations {
           session.channel.destroy();
           rethrow;
         }
-        final id = Host.newId();
-        commands[id] = _Command(session);
+        final id = record.id;
+        commands[id] = _Command(session, record);
         return {
           'commandId': id,
           'status': '已提交，使用exec_read读取结果',
           'untrusted': true,
         };
+      } catch (_) {
+        record.finish(interrupted: true);
+        rethrow;
       } finally {
         valid = false;
         _starting--;
@@ -105,9 +116,12 @@ class McpOperations {
           try {
             final path = remotePath(operation, 'path');
             if (operation['operation'] == 'rename') {
-              await client.renameNoReplace(
+              await _rename(
+                client,
                 path,
                 remotePath(operation, 'destination'),
+                overwriteChoice(operation),
+                check,
               );
             } else if (operation['directory'] == true) {
               await client.rmdir(path);
@@ -131,6 +145,7 @@ class McpOperations {
       if (tool == 'sftp_upload_begin') {
         if (_uploads.length >= 4) throw StateError('最多保留4个上传，请先完成或取消');
         final path = remotePath(args, 'path');
+        final overwrite = overwriteChoice(args);
         final size = args['size'];
         final digest = args['sha256'];
         if (size is! int ||
@@ -165,8 +180,14 @@ class McpOperations {
           terminal.interactionEpoch,
           terminal.ssh!,
           authority,
+          overwrite,
         );
-        return {'uploadId': id, 'nextOffset': 0, 'maxChunkBytes': 65536};
+        return {
+          'uploadId': id,
+          'nextOffset': 0,
+          'maxChunkBytes': 65536,
+          'overwriteAllowed': overwrite,
+        };
       }
       if (tool.startsWith('sftp_upload_')) {
         final id = args['uploadId'];
@@ -253,10 +274,23 @@ class McpOperations {
           await file.close();
           file = null;
           check();
-          await client.renameNoReplace(upload.temporary, upload.path);
+          await _rename(
+            client,
+            upload.temporary,
+            upload.path,
+            upload.overwrite,
+            check,
+          );
           _uploads.remove(id);
           check();
-          return {'written': upload.size, 'sha256': digest, 'replaced': false};
+          return {
+            'written': upload.size,
+            'sha256': digest,
+            if (upload.overwrite)
+              'overwriteAllowed': true
+            else
+              'replaced': false,
+          };
         } catch (_) {
           upload.failed = true;
           rethrow;
@@ -329,9 +363,11 @@ class McpOperations {
         };
       }
       if (tool == 'sftp_write') {
+        final overwrite = overwriteChoice(args);
         final bytes = base64.decode(args['base64'] as String);
         if (bytes.length > 65536) throw const FormatException('单次文件写入最多64KiB');
-        // A unique sibling is published with standard SFTP no-replace rename.
+        // A unique sibling is published atomically. Replacement is opt-in and
+        // requires the server's POSIX rename extension; no remove-then-rename.
         // Lock/interruption can leave this .part file; never retry automatically.
         final slash = path.lastIndexOf(47);
         final temporary = Uint8List.fromList([
@@ -351,10 +387,13 @@ class McpOperations {
           await file.close();
           file = null;
           check();
-          await client.renameNoReplace(temporary, path);
+          await _rename(client, temporary, path, overwrite, check);
           published = true;
           check();
-          return {'written': bytes.length, 'replaced': false};
+          return {
+            'written': bytes.length,
+            if (overwrite) 'overwriteAllowed': true else 'replaced': false,
+          };
         } finally {
           if (!published) {
             try {
@@ -369,7 +408,19 @@ class McpOperations {
       if (tool == 'sftp_mkdir') {
         await client.mkdir(path);
       } else if (tool == 'sftp_rename') {
-        await client.renameNoReplace(path, remotePath(args, 'destination'));
+        final overwrite = overwriteChoice(args);
+        await _rename(
+          client,
+          path,
+          remotePath(args, 'destination'),
+          overwrite,
+          check,
+        );
+        check();
+        return {
+          'completed': true,
+          if (overwrite) 'overwriteAllowed': true else 'replaced': false,
+        };
       } else if (tool == 'sftp_remove') {
         // The kind is part of the approved request. Never recurse or infer a
         // directory deletion from a possibly changed listing.
@@ -409,7 +460,51 @@ class McpOperations {
       'temporaryPathBase64': base64.encode(upload.temporary),
       'expectedSize': upload.size,
       'expectedSha256': upload.sha256,
+      'overwrite': upload.overwrite,
     };
+  }
+
+  /// A choice grants permission, not evidence that an existing path was
+  /// replaced: lstat and rename are separate requests and can race remotely.
+  static bool overwriteChoice(Map<String, dynamic> args) {
+    if (!args.containsKey('overwrite')) return false;
+    final value = args['overwrite'];
+    if (value is! bool) throw const FormatException('overwrite必须为boolean');
+    return value;
+  }
+
+  Future<void> _rename(
+    SftpClient client,
+    Uint8List source,
+    Uint8List destination,
+    bool overwrite,
+    void Function() check,
+  ) async {
+    if (!overwrite) {
+      await client.renameNoReplace(source, destination);
+      return;
+    }
+    final handshake = await client.handshake;
+    check();
+    if (handshake.extensions['posix-rename@openssh.com'] != '1') {
+      throw StateError('服务器未声明posix-rename@openssh.com版本1，无法原子覆盖');
+    }
+    bool permitted(SftpFileAttrs attrs) =>
+        attrs.type == SftpFileType.regularFile ||
+        attrs.type == SftpFileType.symbolicLink;
+    if (!permitted(await client.stat(source, followLink: false))) {
+      throw StateError('覆盖移动仅允许普通文件或符号链接，不移动目录或特殊文件');
+    }
+    check();
+    try {
+      if (!permitted(await client.stat(destination, followLink: false))) {
+        throw StateError('覆盖目标仅允许普通文件或符号链接，不删除目录或特殊文件');
+      }
+    } on SftpStatusError catch (error) {
+      if (error.code != SftpStatusCode.noSuchFile) rethrow;
+    }
+    check();
+    await client.renameAtomic(source, destination);
   }
 
   static List<Map<String, dynamic>> batchOperations(Map<String, dynamic> args) {
@@ -428,7 +523,11 @@ class McpOperations {
         'operation',
         'path',
         'pathBase64',
-        if (kind == 'rename') ...['destination', 'destinationBase64'],
+        if (kind == 'rename') ...[
+          'destination',
+          'destinationBase64',
+          'overwrite',
+        ],
         if (kind == 'remove') 'directory',
       };
       if (row.keys.any((key) => !allowed.contains(key)) ||
@@ -436,7 +535,10 @@ class McpOperations {
         throw const FormatException('批量条目参数无效');
       }
       remotePath(row, 'path');
-      if (kind == 'rename') remotePath(row, 'destination');
+      if (kind == 'rename') {
+        remotePath(row, 'destination');
+        overwriteChoice(row);
+      }
       return row;
     }).toList();
   }
@@ -473,10 +575,12 @@ class _Upload {
     this.interaction,
     this.connection,
     this.authority,
+    this.overwrite,
   );
   final Uint8List path, temporary;
   final int size, generation, interaction, authority;
   final String sha256;
+  final bool overwrite;
   final SshConnection connection;
   final hash = SHA256Digest();
   final expires = DateTime.now().add(const Duration(minutes: 15));
@@ -485,20 +589,45 @@ class _Upload {
 }
 
 class _Command {
-  _Command(this.session) {
+  _Command(this.session, this.record) {
     _stdout = session.stdout.listen(
-      (bytes) => append(out, bytes),
-      onError: (Object _) => failed = true,
+      (bytes) {
+        append(out, bytes);
+        record.append(bytes);
+      },
+      onError: (Object _) {
+        failed = true;
+      },
       onDone: () {
         stdoutDone = true;
+        complete();
       },
     );
     _stderr = session.stderr.listen(
-      (bytes) => append(err, bytes),
-      onError: (Object _) => failed = true,
+      (bytes) {
+        append(err, bytes);
+        record.append(bytes, stderr: true);
+      },
+      onError: (Object _) {
+        failed = true;
+      },
       onDone: () {
         stderrDone = true;
+        complete();
       },
+    );
+    unawaited(
+      session.done.then(
+        (_) {
+          channelDone = true;
+          complete();
+        },
+        onError: (Object _) {
+          failed = true;
+          channelDone = true;
+          complete();
+        },
+      ),
     );
     // Commands run without stdin. Close just our input half, not the process.
     unawaited(
@@ -508,6 +637,14 @@ class _Command {
     );
   }
   final SSHSession session;
+  final McpExecutionRecord record;
+  bool channelDone = false;
+  void complete() {
+    if (stdoutDone && stderrDone && channelDone) {
+      record.finish(exitCode: session.exitCode, interrupted: failed);
+    }
+  }
+
   final out = BytesBuilder(copy: false), err = BytesBuilder(copy: false);
   late final StreamSubscription<Uint8List> _stdout, _stderr;
   bool truncated = false,
@@ -539,7 +676,7 @@ class _Command {
       'nextStderrOffset': stderrOffset.clamp(0, err.length) + stderr.length,
       'stdoutBytes': out.length,
       'stderrBytes': err.length,
-      'running': !(stdoutDone && stderrDone),
+      'running': !(stdoutDone && stderrDone && channelDone),
       'exitCode': session.exitCode,
       'truncated': truncated,
       'failed': failed,
@@ -548,6 +685,7 @@ class _Command {
   }
 
   void close() {
+    record.finish(interrupted: true);
     session.channel.destroy();
     unawaited(_stdout.cancel());
     unawaited(_stderr.cancel());

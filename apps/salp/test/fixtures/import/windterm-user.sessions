@@ -1,0 +1,15 @@
+[
+  {
+    "session.protocol": "SSH",
+    "session.target": "deploy@web.example.com",
+    "session.label": "Web",
+    "session.port": 2222,
+    "session.group": "Production>Web"
+  },
+  {
+    "session.protocol": "Telnet",
+    "session.target": "router.example.com",
+    "session.label": "Lab router",
+    "session.port": 23
+  }
+]

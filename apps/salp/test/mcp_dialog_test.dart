@@ -16,7 +16,7 @@ void main() {
     final server = McpServer(
       repo,
       approve: (_) async => false,
-      openSession: (h, t) async => TerminalSession(t, host: h),
+      openSession: (h, t, authorize) async => TerminalSession(t, host: h),
     );
     await tester.pumpWidget(
       MaterialApp(

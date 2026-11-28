@@ -44,8 +44,9 @@ class SftpClient {
 
   final Duration requestTimeout;
   final void Function()? authorize;
+  final void Function() Function()? captureAuthorization;
 
-  SftpClient(this._channel, {this.printDebug, this.printTrace, this.authorize, this.requestTimeout = const Duration(seconds: 15)}) {
+  SftpClient(this._channel, {this.printDebug, this.printTrace, this.authorize, this.captureAuthorization, this.requestTimeout = const Duration(seconds: 15)}) {
     _handshake.future.ignore();
     _channel.stream.listen(
       _handleData,
@@ -73,7 +74,13 @@ class SftpClient {
   );
 
   Future<void>? _closeFuture;
+  final _done = Completer<void>();
   Timer? _handshakeTimer;
+
+  /// Completes normally when the subsystem becomes unusable, including
+  /// transport loss, request timeout and explicit close.
+  Future<void> get done => _done.future;
+  bool get isClosed => _terminalState.isTerminated;
 
   void _expire(String phase) {
     final error = TimeoutException('SFTP $phase timed out; request outcome may be unknown', requestTimeout);
@@ -211,6 +218,18 @@ class SftpClient {
     SftpStatusError.check(reply);
   }
 
+  /// Atomically renames with replacement using the server-declared OpenSSH
+  /// extension. Missing or incompatible support fails without a fallback or
+  /// retry: standard SFTP rename cannot promise atomic replacement.
+  Future<void> renameAtomic(Object oldPath, Object newPath) async {
+    await _checkExtension('posix-rename@openssh.com', '1');
+    final reply = await _sendExtended(
+      SftpPosixRenameRequest(oldPath: oldPath, newPath: newPath),
+    );
+    if (reply is! SftpStatusPacket) throw SftpError('Unexpected reply');
+    SftpStatusError.check(reply);
+  }
+
   /// Renames a file or directory from [oldPath] to [newPath].
   ///
   /// If the server supports the `posix-rename@openssh.com` SFTP extension
@@ -296,6 +315,7 @@ class SftpClient {
     stackTrace ??= StackTrace.current;
     final didTerminate = _replyWaiters.closeWithError(error, stackTrace);
     if (!didTerminate) return;
+    _done.complete();
 
     _handshakeTimer?.cancel();
     _buffer.clear();
@@ -339,6 +359,8 @@ class SftpClient {
 
   Future<void> _sendPacket(SftpPacket packet) async {
     _terminalState.throwIfTerminated();
+    final authorizePacket = captureAuthorization?.call() ?? authorize;
+    authorizePacket?.call();
     final data = packet.encode();
     if (data.length > _kMaxPacketLength) {
       final error = SftpError(
@@ -354,14 +376,14 @@ class SftpClient {
     writer.writeUint32(data.length);
     writer.writeBytes(data);
     final bytes = writer.takeBytes();
-    if (authorize == null) {
+    if (authorizePacket == null) {
       _channel.addData(bytes);
     } else {
       // A packet may span multiple SSH windows. Serialize whole packets and
       // recheck eligibility before every transport chunk, including after wait.
       final next = _sending.then((_) => _channel.writeGuarded(bytes, () {
         _terminalState.throwIfTerminated();
-        authorize!();
+        authorizePacket();
       }));
       _sending = next.then<void>((_) {}, onError: (Object error, StackTrace stack) {});
       await next;

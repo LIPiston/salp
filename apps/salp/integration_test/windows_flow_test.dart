@@ -23,7 +23,9 @@ void main() {
     }
 
     app.main();
-    await until(() => find.text('连接到你的工作现场').evaluate().isNotEmpty);
+    await until(
+      () => find.byKey(const Key('host-overview')).evaluate().isNotEmpty,
+    );
     await tester.tap(find.widgetWithText(FilledButton, '新建主机'));
     await tester.pumpAndSettle();
     Finder field(String label) => find.byWidgetPredicate(

@@ -1,3 +1,5 @@
+import 'form_surface.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,8 +13,13 @@ import '../core/repository.dart';
 import '../core/bounded_read.dart';
 
 class ImportDialog extends StatefulWidget {
-  const ImportDialog({super.key, required this.repository});
+  const ImportDialog({
+    super.key,
+    required this.repository,
+    this.embedded = false,
+  });
   final Repository repository;
+  final bool embedded;
   @override
   State<ImportDialog> createState() => _ImportDialogState();
 }
@@ -124,7 +131,9 @@ class _ImportDialogState extends State<ImportDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => FormSurface(
+    embedded: widget.embedded,
+    backLabel: '返回主机',
     title: const Text('导入主机配置'),
     content: SizedBox(
       width: 620,
@@ -165,7 +174,11 @@ class _ImportDialogState extends State<ImportDialog> {
             ),
             const Text('仅导入预览中列出的主机字段。密码和私钥不会自动读取；同名主机保留双方。'),
             if (format != 'OpenSSH')
-              const Text('JSON 导出：仅识别已列明字段，未知字段会报告。加密导出请先在来源应用解锁。'),
+              Text(
+                format == 'NyaTerm'
+                    ? '支持 NyaTerm version 1 JSON 中的 SSH/Telnet 主机。加密 .nya 备份不支持，请在来源应用转换为可读 JSON；凭据和引用需手动配置。'
+                    : '支持 WindTerm user.sessions 中的 SSH/Telnet 主机。加密登录信息和凭据引用需手动配置。',
+              ),
             if (preview != null) ...[
               const SizedBox(height: 16),
               Text('${preview!.hosts.length} 台主机可以导入'),
@@ -174,7 +187,7 @@ class _ImportDialogState extends State<ImportDialog> {
                   dense: true,
                   title: Text(host.label),
                   subtitle: Text(
-                    '${host.username}@${host.address}:${host.port} · 跳板 ${host.jumpIds.length}',
+                    '${host.protocol.name.toUpperCase()} · ${host.username.isEmpty ? '' : '${host.username}@'}${host.address}:${host.port} · 跳板 ${host.jumpIds.length}',
                   ),
                 ),
               if (preview!.warnings.isNotEmpty)

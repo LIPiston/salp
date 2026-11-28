@@ -1,3 +1,5 @@
+import 'mcp_identity.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -117,12 +119,15 @@ class McpServer extends ChangeNotifier {
   });
   final Repository repository;
   final Future<bool> Function(McpApproval) approve;
-  final Future<TerminalSession> Function(Host, String) openSession;
+  final Future<TerminalSession> Function(Host, String, void Function())
+  openSession;
   HttpServer? _server;
   _AuditRun? _audit;
   bool _starting = false;
   Future<void>? _closing;
   final _sessions = <String, _OwnedSession>{};
+  final _clients =
+      <String, ({McpClientIdentity identity, String token, int authority})>{};
   final _revoked = <String>{};
   int _inflight = 0, _opening = 0;
   int _epoch = 0;
@@ -344,6 +349,21 @@ class McpServer extends ChangeNotifier {
       }
       _check(agent, authority, serverEpoch);
       final method = body['method'];
+      final contextId = request.headers.value('Mcp-Session-Id');
+      var identity = McpClientIdentity(
+        agent.id,
+        McpClientIdentity.clean(agent.name),
+      );
+      if (contextId != null && method != 'initialize') {
+        final client = _clients[contextId];
+        if (client == null ||
+            client.identity.agentId != agent.id ||
+            client.token != agent.token ||
+            client.authority != authority) {
+          throw StateError('MCP 客户端上下文已失效，请重新初始化');
+        }
+        identity = client.identity;
+      }
       if (method == 'notifications/initialized') {
         request.response.statusCode = 202;
         await request.response.close();
@@ -351,6 +371,28 @@ class McpServer extends ChangeNotifier {
       }
       Object result;
       if (method == 'initialize') {
+        _clients.removeWhere((_, c) => c.authority != authority);
+        if (_clients.length >= 256) throw StateError('客户端上下文已达上限，请重启服务');
+        final params = body['params'];
+        final info = params is Map ? params['clientInfo'] : null;
+        final name = McpClientIdentity.clean(info is Map ? info['name'] : null);
+        final version = McpClientIdentity.clean(
+          info is Map ? info['version'] : null,
+          limit: 32,
+        );
+        final id = base64Url.encode(VaultCipher.randomBytes(32));
+        identity = McpClientIdentity(
+          agent.id,
+          name.isEmpty ? McpClientIdentity.clean(agent.name) : name,
+          version: version,
+          contextId: id,
+        );
+        _clients[id] = (
+          identity: identity,
+          token: agent.token,
+          authority: authority,
+        );
+        request.response.headers.set('Mcp-Session-Id', id);
         result = {
           'protocolVersion': '2025-03-26',
           'capabilities': {'tools': {}},
@@ -368,6 +410,7 @@ class McpServer extends ChangeNotifier {
           Map<String, dynamic>.from(params['arguments'] as Map? ?? {}),
           authority,
           serverEpoch,
+          identity,
         );
         _check(agent, authority, serverEpoch);
         result = {
@@ -404,6 +447,7 @@ class McpServer extends ChangeNotifier {
     Map<String, dynamic> args,
     int authority,
     int serverEpoch,
+    McpClientIdentity identity,
   ) async {
     _check(agent, authority, serverEpoch);
     final allowedTool = {
@@ -444,6 +488,7 @@ class McpServer extends ChangeNotifier {
         authority,
         serverEpoch,
         context,
+        identity,
       );
       outcome = 'completed';
       return result;
@@ -461,6 +506,7 @@ class McpServer extends ChangeNotifier {
     int authority,
     int serverEpoch,
     _AuditContext audit,
+    McpClientIdentity identity,
   ) async {
     void check() => _check(agent, authority, serverEpoch);
     check();
@@ -518,7 +564,13 @@ class McpServer extends ChangeNotifier {
           ],
           'exec_close' => ['commandId'],
           'sftp_batch' => ['operations'],
-          'sftp_upload_begin' => ['path', 'pathBase64', 'size', 'sha256'],
+          'sftp_upload_begin' => [
+            'path',
+            'pathBase64',
+            'size',
+            'sha256',
+            'overwrite',
+          ],
           'sftp_upload_chunk' => ['uploadId', 'offset', 'base64'],
           'sftp_upload_finish' || 'sftp_upload_abort' => ['uploadId'],
           _ => [
@@ -526,6 +578,7 @@ class McpServer extends ChangeNotifier {
             'pathBase64',
             if (tool == 'sftp_rename') ...['destination', 'destinationBase64'],
             if (tool == 'sftp_write') 'base64',
+            if (tool == 'sftp_write' || tool == 'sftp_rename') 'overwrite',
             if (tool == 'sftp_remove') 'directory',
             if (tool == 'sftp_read' || tool == 'sftp_list') 'offset',
             if (tool == 'sftp_read') 'length',
@@ -542,6 +595,9 @@ class McpServer extends ChangeNotifier {
         McpOperations.remotePath(args, 'path');
       }
       if (tool == 'sftp_rename') McpOperations.remotePath(args, 'destination');
+      if ({'sftp_write', 'sftp_rename', 'sftp_upload_begin'}.contains(tool)) {
+        McpOperations.overwriteChoice(args);
+      }
       final approvalArgs = owned.operations.approvalArguments(tool, args);
       final keys = approvalArgs.keys.toList()..sort();
       payload = Uint8List.fromList(
@@ -594,6 +650,7 @@ class McpServer extends ChangeNotifier {
           session!,
           authority,
           checkSession,
+          identity: identity,
         );
       } finally {
         owned.busy = false;
@@ -608,7 +665,11 @@ class McpServer extends ChangeNotifier {
       if (_sessions.length + _opening >= 16) throw StateError('代理会话已达 16 个上限');
       _opening++;
       try {
-        final opened = await openSession(host, '${agent.name} · ${host.label}');
+        final opened = await openSession(
+          host,
+          '${identity.display} · ${host.label}',
+          check,
+        );
         try {
           check();
         } catch (_) {
@@ -641,18 +702,31 @@ class McpServer extends ChangeNotifier {
     if (tool == 'terminal_write') {
       if (!session!.connected) throw StateError('会话尚未连接');
       final inputEpoch = ++session.interactionEpoch;
-      await session.input.send(
-        payload!,
-        generation!,
-        authorize: () {
-          check();
-          if (session.interactionEpoch != inputEpoch) {
-            throw StateError('审批上下文已变化');
-          }
-        },
+      final record = session.executions.beginInteractive(
+        utf8.decode(payload!, allowMalformed: true),
+        identity,
       );
-      check();
-      return {'status': '已提交给传输层；远端执行结果需另行读取'};
+      try {
+        await session.input.send(
+          payload,
+          generation!,
+          authorize: () {
+            check();
+            if (session.interactionEpoch != inputEpoch) {
+              throw StateError('审批上下文已变化');
+            }
+          },
+        );
+        check();
+        record.markSent();
+        return {'status': '已提交给传输层；远端执行结果需另行读取'};
+      } catch (_) {
+        record.finish(interrupted: true);
+        if (identical(session.executions.activeInteractive, record)) {
+          session.executions.endInteractive(interrupted: true);
+        }
+        rethrow;
+      }
     }
     await owned!.close();
     _sessions.remove(id);
@@ -662,6 +736,7 @@ class McpServer extends ChangeNotifier {
   Future<void> revoke(String id) async {
     // Deny immediately, even while encrypted persistence or socket close waits.
     _revoked.add(id);
+    _clients.removeWhere((_, c) => c.identity.agentId == id);
     final sessions = _sessions.values.where((s) => s.owner == id).toList();
     _sessions.removeWhere((_, s) => s.owner == id);
     notifyListeners();
@@ -681,6 +756,7 @@ class McpServer extends ChangeNotifier {
     _server = null;
     _audit = null;
     _sessions.clear();
+    _clients.clear();
     final closing = Future.wait<void>([
       if (server != null) server.close(force: true).then<void>((_) {}),
       if (audit != null) audit.close(),
@@ -723,17 +799,15 @@ final _tools = [
         'sftp_stat' => '读取远端条目元数据，不跟随最终符号链接',
         'sftp_list' => '远端目录分页，最多200项，nameBase64保留原始字节',
         'sftp_read' => '读取远端普通文件，最多64KiB，base64返回；不访问本地文件',
-        'sftp_write' => '接收base64字节创建远端文件，最多64KiB，临时文件提交，拒绝覆盖；中断可能留.part，不自动重试',
-        'sftp_upload_begin' => '创建远端临时上传，声明精确目标、总长度和小写SHA-256，最多64MiB/4个，15分钟有效；锁定/人工输入后失效，可能留下.part',
+        'sftp_write' => '接收base64字节创建远端文件，最多64KiB，临时文件提交，默认拒绝覆盖；overwrite=true仅允许普通文件/符号链接原子替换，需服务器POSIX rename扩展；中断可能留.part，不自动重试',
+        'sftp_upload_begin' => '创建远端临时上传，声明精确目标、总长度和小写SHA-256，固定overwrite布尔选项（默认false），后续不可更改；最多64MiB/4个，15分钟有效；锁定/人工输入后失效，可能留下.part',
         'sftp_upload_chunk' =>
           '按顺序发送最多64KiB base64，offset必须等于nextOffset；每批独立审批，中断不重试',
-        'sftp_upload_finish' =>
-          '长度、传入字节及远端读回SHA-256正确后提交，拒绝覆盖；校验最多10分钟，无法排除校验后远端管理员修改',
+        'sftp_upload_finish' => '长度、传入字节及远端读回SHA-256正确后按begin固定的overwrite选项提交；覆盖需服务器POSIX rename扩展且仅普通文件/符号链接；校验最多10分钟，无法排除校验后远端管理员修改',
         'sftp_upload_abort' => '显式删除此上传的临时路径；不会删除最终目标',
         'sftp_mkdir' => '创建指定远端目录',
-        'sftp_rename' => '移动单个精确远端路径，拒绝覆盖',
-        'sftp_batch' =>
-          '按顺序移动或删除1–100个精确目标，整批审批；移动拒绝覆盖。失败或结果不明时停止，返回已完成数量，不自动重试',
+        'sftp_rename' => '移动单个精确远端路径，默认拒绝覆盖；overwrite=true仅允许普通文件/符号链接原子替换，需服务器POSIX rename扩展，不自动重试',
+        'sftp_batch' => '按顺序移动或删除1–100个精确目标，整批审批；每个移动项可独立指定overwrite布尔选项，默认false，原子覆盖需服务器POSIX rename扩展且仅普通文件/符号链接。失败或结果不明时停止，返回已完成数量，不自动重试',
         _ => '删除单个精确远端条目；directory=true只删空目录，不递归',
       },
       'inputSchema': {
@@ -756,6 +830,8 @@ final _tools = [
           },
           if (name == 'sftp_write' || name == 'sftp_upload_chunk')
             'base64': {'type': 'string'},
+          if ({'sftp_write', 'sftp_rename', 'sftp_upload_begin'}.contains(name))
+            'overwrite': {'type': 'boolean', 'default': false},
           if (name == 'sftp_upload_begin') ...{
             'size': {'type': 'integer', 'minimum': 0, 'maximum': 67108864},
             'sha256': {'type': 'string', 'pattern': r'^[0-9a-f]{64}$'},
@@ -780,6 +856,7 @@ final _tools = [
                   'destination': {'type': 'string'},
                   'destinationBase64': {'type': 'string'},
                   'directory': {'type': 'boolean'},
+                  'overwrite': {'type': 'boolean', 'default': false},
                 },
                 'required': ['operation'],
               },

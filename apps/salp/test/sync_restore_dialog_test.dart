@@ -23,6 +23,7 @@ void main() {
       );
       final entry = find.text('恢复同步备份');
       expect(entry, findsOneWidget);
+      await tester.ensureVisible(entry);
       await tester.tap(entry);
       await tester.pumpAndSettle();
       expect(find.text('恢复本地备份'), findsOneWidget);

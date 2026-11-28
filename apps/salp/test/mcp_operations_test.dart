@@ -36,6 +36,7 @@ void main() {
     final agent = McpAgent.create('fixture', [host.id], mode: McpMode.smart);
     repo.mcpAgents.add(agent.toJson());
     final approvals = <McpApproval>[];
+    final visible = <TerminalSession>[];
     Completer<bool>? decision;
     Completer<void>? pendingApproval;
     final server = McpServer(
@@ -48,9 +49,15 @@ void main() {
         }
         return true;
       },
-      openSession: (h, title) async {
+      openSession: (h, title, authorize) async {
         final s = TerminalSession(title, host: h);
-        await s.openSsh(repo, (_, _, _, _) async => false, (_) async => null);
+        await s.openSsh(
+          repo,
+          (_, _, _, _) async => false,
+          (_) async => null,
+          authorize: authorize,
+        );
+        visible.add(s);
         return s;
       },
     );
@@ -105,6 +112,17 @@ void main() {
         'command-err',
       );
       expect(output['exitCode'], 7);
+      final record = visible.single.executions.records.first;
+      expect(record.id, started['commandId']);
+      expect(record.stdout, 'command-out');
+      expect(record.stderr, 'command-err');
+      expect(record.exitCode, 7);
+      expect(record.framed(), contains('AI #1 · fixture'));
+      expect(
+        visible.single.terminal.buffer.getText(),
+        isNot(contains('command-out')),
+      );
+
       expect(approvals, hasLength(1));
       // Polling a running process must not advance past bytes not received.
       expect(output['nextStdoutOffset'], 11);

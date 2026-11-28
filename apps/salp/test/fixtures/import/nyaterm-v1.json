@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "groups": [{"path": ["Production", "Web"]}],
+  "sessions": [
+    {
+      "name": "Web",
+      "type": "ssh",
+      "group_path": ["Production", "Web"],
+      "host": "web.example.com",
+      "port": 2222,
+      "username": "deploy",
+      "auth": {"mode": "none"}
+    },
+    {
+      "name": "Lab router",
+      "type": "telnet",
+      "group_path": ["Lab"],
+      "host": "router.example.com",
+      "port": 23
+    },
+    {"name": "Local", "type": "local_terminal", "shell_path": "sh"},
+    {"name": "Serial", "type": "serial", "port_name": "COM3"}
+  ]
+}

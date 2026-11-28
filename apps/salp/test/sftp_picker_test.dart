@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/core/sftp_session.dart';
+import 'package:salp/core/sftp_browser.dart';
 import 'package:salp/ui/sftp_view.dart';
 
 class DeferredDirectoryPicker extends FilePickerPlatform {
@@ -84,7 +85,12 @@ void main() {
                 home: Scaffold(body: SftpView(session: files)),
               ),
             );
-            final row = find.widgetWithText(ListTile, 'picker-source.txt');
+            final entry = files.entries.singleWhere(
+              (e) => e.filename == 'picker-source.txt',
+            );
+            final row = find.byKey(
+              ValueKey('sftp-entry-${sftpEntryKey(entry)}'),
+            );
             await tester.ensureVisible(row);
             await tester.pumpAndSettle();
             await tester.tap(

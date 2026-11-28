@@ -1,3 +1,5 @@
+import 'mcp_execution.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -42,21 +44,27 @@ class SshConnection {
     Repository repo,
     Host target,
     VerifyHost verify,
-    PromptAuth prompt,
-  ) async {
+    PromptAuth prompt, {
+    void Function()? authorize,
+  }) async {
     final authority = repo.epoch;
-    repo.checkAuthority(authority);
+    void check() {
+      repo.checkAuthority(authority);
+      authorize?.call();
+    }
+
+    check();
     target.validate();
     final route = [...target.jumpIds.map(repo.host), target];
     final clients = <SSHClient>[];
     try {
       for (final host in route) {
-        repo.checkAuthority(authority);
+        check();
         final credential = repo.credentials[host.id] ?? const Credential();
         final identities = credential.useAgent
             ? await DesktopSshAgent(
                 Platform.environment['SSH_AUTH_SOCK'] ?? '',
-                () => repo.checkAuthority(authority),
+                check,
               ).identities()
             : credential.privateKey.isEmpty
             ? null
@@ -64,7 +72,7 @@ class SshConnection {
                 credential.privateKey,
                 credential.passphrase.isEmpty ? null : credential.passphrase,
               );
-        repo.checkAuthority(authority);
+        check();
         final socket = clients.isEmpty
             ? await SSHSocket.connect(
                 host.address,
@@ -73,7 +81,7 @@ class SshConnection {
               )
             : await clients.last.forwardLocal(host.address, host.port);
         try {
-          repo.checkAuthority(authority);
+          check();
         } catch (_) {
           socket.destroy();
           rethrow;
@@ -86,17 +94,17 @@ class SshConnection {
           handshakeTimeout: const Duration(seconds: 20),
           authTimeout: const Duration(minutes: 2),
           onPasswordRequest: () {
-            repo.checkAuthority(authority);
+            check();
             return credential.password;
           },
           onUserInfoRequest: (request) async {
-            repo.checkAuthority(authority);
+            check();
             final result = await prompt(request);
-            repo.checkAuthority(authority);
+            check();
             return result;
           },
           onVerifyHostKey: (algorithm, bytes) async {
-            repo.checkAuthority(authority);
+            check();
             final fingerprint = utf8.decode(bytes);
             final policy = HostKeyPolicy(repo.knownHosts);
             if (policy.matches(host.endpoint, algorithm, fingerprint)) {
@@ -108,11 +116,15 @@ class SshConnection {
               fingerprint,
               repo.knownHosts[host.endpoint],
             )) {
-              repo.checkAuthority(authority);
-              await repo.update((draft) {
-                HostKeyPolicy(draft.knownHosts)
-                    .pin(host.endpoint, algorithm, fingerprint);
-              }, authority: authority);
+              check();
+              await repo.update(
+                (draft) {
+                  HostKeyPolicy(draft.knownHosts)
+                      .pin(host.endpoint, algorithm, fingerprint);
+                },
+                authority: authority,
+                authorize: check,
+              );
               saved = true;
             }
             return false;
@@ -121,7 +133,7 @@ class SshConnection {
         clients.add(client);
         try {
           await client.authenticated;
-          repo.checkAuthority(authority);
+          check();
         } catch (_) {
           if (saved) throw TrustSaved();
           rethrow;
@@ -153,15 +165,18 @@ class TerminalSession extends ChangeNotifier {
       await writer(bytes, authorize);
     });
     terminal.onOutput = (text) {
-      if (!input.locked && !closed) unawaited(send(text));
+      if (!input.locked && !closed) unawaited(send(text, human: false));
     };
     terminal.onResize = (columns, rows, pw, ph) {
-      if (!input.locked && !closed) _resize?.call(columns, rows);
+      if (connected && !input.locked && !closed) {
+        _resize?.call(columns, rows);
+      }
     };
   }
   final String title;
   final Host? host;
   final terminal = Terminal(maxLines: 10000);
+  final executions = McpExecutionLog();
   late final InputGate input;
   final tunnels = <Tunnel>[];
   int interactionEpoch = 0;
@@ -203,11 +218,17 @@ class TerminalSession extends ChangeNotifier {
   Future<void> startLog(Repository repo) async {
     final authority = repo.epoch;
     repo.checkAuthority(authority);
+    if (log != null || closed || input.locked) return;
     final opened = await SessionLog.start(
       Directory('${repo.directory.path}/logs'),
       repo.key,
+      policy: repo.logPolicy,
     );
-    if (closed || input.locked || repo.locked || repo.epoch != authority) {
+    if (log != null ||
+        closed ||
+        input.locked ||
+        repo.locked ||
+        repo.epoch != authority) {
       await opened.close();
       return;
     }
@@ -218,11 +239,17 @@ class TerminalSession extends ChangeNotifier {
   Future<void> stopLog() async {
     final previous = log;
     log = null;
-    await previous?.close();
-    notifyListeners();
+    try {
+      await previous?.close();
+    } catch (_) {
+      error = '日志关闭失败，末尾内容可能未保存；已停止记录';
+    } finally {
+      notifyListeners();
+    }
   }
 
   void _output(String text) {
+    if (!input.locked) executions.appendInteractive(text);
     try {
       if (log != null && !log!.append(text)) {
         error = '日志达到大小上限，已停止记录';
@@ -259,7 +286,8 @@ class TerminalSession extends ChangeNotifier {
     );
   }
 
-  Future<void> send(String text) async {
+  Future<void> send(String text, {bool human = true}) async {
+    if (human) executions.endInteractive();
     interactionEpoch++;
     try {
       await input.send(Uint8List.fromList(utf8.encode(text)), input.generation);
@@ -271,6 +299,7 @@ class TerminalSession extends ChangeNotifier {
 
   void setLocked(bool value) {
     if (value) {
+      executions.endInteractive(interrupted: true);
       input.lock();
       _discardUnsent?.call();
     } else {
@@ -295,28 +324,39 @@ class TerminalSession extends ChangeNotifier {
   Future<void> openSsh(
     Repository repo,
     VerifyHost verify,
-    PromptAuth prompt,
-  ) async {
+    PromptAuth prompt, {
+    void Function()? authorize,
+  }) async {
     final generation = input.generation;
     final authority = repo.epoch;
+    void check() {
+      repo.checkAuthority(authority);
+      _checkOpening(generation);
+      authorize?.call();
+    }
+
     try {
-      _checkOpening(generation);
-      repo.checkAuthority(authority);
-      ssh = await SshConnection.connect(repo, host!, verify, prompt);
-      repo.checkAuthority(authority);
-      _checkOpening(generation);
+      check();
+      ssh = await SshConnection.connect(
+        repo,
+        host!,
+        verify,
+        prompt,
+        authorize: check,
+      );
+      check();
       if (closed) {
         await ssh!.close();
         return;
       }
       shell = await ssh!.client.shell(
+        authorize: check,
         pty: SSHPtyConfig(
           width: terminal.viewWidth,
           height: terminal.viewHeight,
         ),
       );
-      repo.checkAuthority(authority);
-      _checkOpening(generation);
+      check();
       _write = (bytes, authorize) =>
           shell!.channel.writeGuarded(bytes, authorize);
       _resize = (c, r) => shell!.resizeTerminal(c, r);
@@ -383,21 +423,32 @@ class TerminalSession extends ChangeNotifier {
   Future<void> openMosh(
     Repository repo,
     VerifyHost verify,
-    PromptAuth prompt,
-  ) async {
+    PromptAuth prompt, {
+    void Function()? authorize,
+  }) async {
     final generation = input.generation;
     final authority = repo.epoch;
+    void check() {
+      repo.checkAuthority(authority);
+      _checkOpening(generation);
+      authorize?.call();
+    }
+
     try {
-      _checkOpening(generation);
-      repo.checkAuthority(authority);
-      ssh = await SshConnection.connect(repo, host!, verify, prompt);
-      repo.checkAuthority(authority);
-      _checkOpening(generation);
+      check();
+      ssh = await SshConnection.connect(
+        repo,
+        host!,
+        verify,
+        prompt,
+        authorize: check,
+      );
+      check();
       final response = await ssh!.client.run(
         const MoshSshBootstrap(locale: 'C.UTF-8').command(),
+        authorize: check,
       );
-      repo.checkAuthority(authority);
-      _checkOpening(generation);
+      check();
       final config = MoshServerConfig.parse(
         utf8.decode(response),
         host: host!.address,
@@ -408,14 +459,11 @@ class TerminalSession extends ChangeNotifier {
         columns: terminal.viewWidth,
         rows: terminal.viewHeight,
       );
-      if (closed ||
-          input.locked ||
-          input.generation != generation ||
-          repo.locked ||
-          repo.epoch != authority) {
+      try {
+        check();
+      } catch (_) {
         await mosh.close();
-        await ssh!.close();
-        return;
+        rethrow;
       }
       _write = (bytes, authorize) async {
         authorize();
@@ -527,15 +575,28 @@ class TerminalSession extends ChangeNotifier {
 
   Future<void> close() async {
     closed = true;
-    input.close();
-    highlighter?.dispose();
-    await stopLog();
-    for (final tunnel in tunnels.where((t) => t.active)) {
-      await tunnel.close();
+    executions.close();
+    // Each resource owns an independent cleanup attempt. A disk, tunnel or
+    // transport failure must not abandon the remaining live subscriptions.
+    Future<void> attempt(FutureOr<void> Function() action) async {
+      try {
+        await action();
+      } catch (_) {
+        error = '${error == null ? '' : '${error!}；'}部分会话资源关闭失败，已继续清理其余连接';
+      }
     }
-    await _close?.call();
-    for (final s in _subscriptions) {
-      await s.cancel();
+
+    await attempt(input.close);
+    await attempt(() => highlighter?.dispose());
+    await stopLog();
+    for (final tunnel in tunnels.where((t) => t.active).toList()) {
+      await attempt(tunnel.close);
+    }
+    await attempt(() => _close?.call());
+    final subscriptions = _subscriptions.toList();
+    _subscriptions.clear();
+    for (final subscription in subscriptions) {
+      await attempt(subscription.cancel);
     }
     connected = false;
     status = '已关闭';

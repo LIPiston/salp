@@ -1,0 +1,29 @@
+{
+  "capturedAt": "2026-11-27T13:00:19.066688+00:00",
+  "head": "98a333152141bbf61c5050fd7b786564f1b92caf",
+  "scope": "Complete Linux release bundle",
+  "digestFormat": "SHA256 of compact JSON sorted path/hash map, UTF-8",
+  "bundleId": "8caa5a1ab617d9b1f7b2905a71636b1a823f8d0dded8ddb01cac01d10f5ae82a",
+  "files": {
+    "data/flutter_assets/AssetManifest.bin": "a789303a7b1a38feff5e9897c408ec7cbe8c9f27debdfaa3a0daee28b2b6ddea",
+    "data/flutter_assets/FontManifest.json": "28b1eb2b3d2e1ad60b8c8b0f9100b1ccbf492f7fa97f5bebb51ea97e73926e7d",
+    "data/flutter_assets/NOTICES.Z": "82a8123fa6e34818e23e78b8a8defde7cdf73f015c07831ae1350269cdf4f3f8",
+    "data/flutter_assets/NativeAssetsManifest.json": "9548a31e4a048135c1d94f919328bfb62ae2c7bb3cab96557c7941daa97776cb",
+    "data/flutter_assets/assets/licenses/FreeRDP.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "data/flutter_assets/assets/licenses/OpenSSL.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+    "data/flutter_assets/fonts/MaterialIcons-Regular.otf": "066a38510be2cf9ede3a2d312415b43eac92b306ab42e46a9269429fde9ad82d",
+    "data/flutter_assets/packages/material_ui/shaders/ink_sparkle.frag": "21975d71de6c4a6ef89eee193565b8d5583136ba5810565dbea3b4556fd70274",
+    "data/flutter_assets/shaders/ink_sparkle.frag": "21975d71de6c4a6ef89eee193565b8d5583136ba5810565dbea3b4556fd70274",
+    "data/flutter_assets/shaders/stretch_effect.frag": "bc7599dbbbaab310efe41520574138d21fb18a88c8fe4495ed79315309336f6f",
+    "data/flutter_assets/version.json": "cccbf65fe5b51a279686e42d2eb6a076b63753ce39c74d90de9b28270d344455",
+    "data/icudtl.dat": "325a86063d26334c2eabe1743cea073b612540fbf3d8fc2ef0b5708e3763a8c7",
+    "lib/libapp.so": "01bee8e34a8a0fb85f257274b05646763ce262a99829171b026087317519e6b8",
+    "lib/libdartjni.so": "4029c11a757520d13b22152107363131817ca72cbe3fd1622ab7e4254fd07b2e",
+    "lib/libflutter_linux_gtk.so": "8fc5c4ee6a20215f54c332c7b8910c482434247e451f24cfd7d3225f0a28066b",
+    "lib/libflutter_pty.so": "337e45c997814d27aa3b27f2900860b0a3c9bf0b26e74d25e4ac4dca959786f7",
+    "lib/libflutter_secure_storage_linux_plugin.so": "f668b621bd9b2084a60496dbbead3422d5de61cfc74268d4715f13c8ffeec2ce",
+    "lib/libsalp_rdp.so": "ba202e3cf3f4b3446d7f1135b0f95cb3b42fde43fd4e104ebb014c5a766dbb10",
+    "salp": "da026f56f55fef2d03abc25c0f7ae6c1fb576b9e2194f3c5ab9f120f1f6a9c15"
+  },
+  "verifiedCommit": "98a333152141bbf61c5050fd7b786564f1b92caf"
+}

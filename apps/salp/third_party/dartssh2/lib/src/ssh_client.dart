@@ -602,31 +602,39 @@ class SSHClient {
   /// Start a shell on the remote side. Returns a [SSHSession] that can be
   /// used to read, write and control the pty on the remote side.
   Future<SSHSession> shell({
+    void Function()? authorize,
     SSHPtyConfig? pty = const SSHPtyConfig(),
     SSHX11Config? x11,
     Map<String, String>? environment,
   }) async {
     await _authenticated.future;
+    authorize?.call();
 
     final channelController = await _openSessionChannel();
 
-    await _setUpSession(
-      channelController,
-      _sessionSetupRequests(
+    try {
+      authorize?.call();
+      await _setUpSession(
         channelController,
-        pty: pty,
-        x11: x11,
-        environment: environment,
-      ).followedBy([
-        _SessionRequest(
-          'start shell',
-          channelController.sendShell,
-          required: true,
-        ),
-      ]),
-    );
+        _sessionSetupRequests(
+          channelController,
+          pty: pty,
+          x11: x11,
+          environment: environment,
+        ).followedBy([
+          _SessionRequest('start shell', () {
+            authorize?.call();
+            return channelController.sendShell();
+          }, required: true),
+        ]),
+      );
 
-    return SSHSession(channelController.channel);
+      authorize?.call();
+      return SSHSession(channelController.channel);
+    } catch (_) {
+      channelController.channel.destroy();
+      rethrow;
+    }
   }
 
   /// The channel requests that configure a session before the exec or shell
@@ -781,6 +789,7 @@ class SSHClient {
   /// interact with the remote side.
   Future<SftpClient> sftp({
     void Function()? authorize,
+    void Function() Function()? captureAuthorization,
     Duration timeout = const Duration(seconds: 20),
   }) async {
     await _authenticated.future;
@@ -798,6 +807,7 @@ class SSHClient {
         printDebug: printDebug,
         printTrace: printTrace,
         authorize: authorize,
+        captureAuthorization: captureAuthorization,
       );
     } catch (_) {
       channelController.channel.destroy();
@@ -822,6 +832,7 @@ class SSHClient {
   /// metadata (`exitCode`/`exitSignal`).
   Future<Uint8List> run(
     String command, {
+    void Function()? authorize,
     bool runInPty = false,
     bool stdout = true,
     bool stderr = true,
@@ -829,6 +840,7 @@ class SSHClient {
   }) async {
     final result = await runWithResult(
       command,
+      authorize: authorize,
       runInPty: runInPty,
       stdout: stdout,
       stderr: stderr,
@@ -845,6 +857,7 @@ class SSHClient {
   /// session is closed and that error is rethrown to the caller.
   Future<SSHRunResult> runWithResult(
     String command, {
+    void Function()? authorize,
     bool runInPty = false,
     bool stdout = true,
     bool stderr = true,
@@ -852,6 +865,7 @@ class SSHClient {
   }) async {
     final session = await execute(
       command,
+      authorize: authorize,
       pty: runInPty ? const SSHPtyConfig() : null,
       environment: environment,
     );

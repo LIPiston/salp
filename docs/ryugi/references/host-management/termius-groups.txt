@@ -1,0 +1,180 @@
+> For the complete documentation index, see [llms.txt](https://docs.termius.com/llms.txt). Markdown versions of documentation pages are available by appending `.md` to page URLs; this page is available as [Markdown](https://docs.termius.com/organize-and-connect-to-hosts/groups-and-tags.md). Agents can also search and read this documentation through its [MCP server](https://docs.termius.com/~gitbook/mcp).
+
+# Groups and tags
+
+This page explains the concept of groups in Termius and how groups and tags can help you organize your hosts.
+
+## Groups
+
+A group is a labeled collection of Hosts that share a common characteristic, such as a customer, location, or environment. A nested structure helps organize Hosts and simplify navigation. Groups can also define protocol settings inherited by all Hosts in the Group.
+
+{% hint style="info" %}
+Groups **are not** folders. On the Hosts screen, you see all hosts in the current groups and their subgroups.
+{% endhint %}
+
+### Create a group
+
+1. On the `Hosts` screen, click the chevron next to the `New Host` button and choose `New Group`&#x20;
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FPMtYs7zPFywPbWVVnTyt%2Fcreate01.png?alt=media&amp;token=9ca8b82f-dc27-436b-997f-f3f06c441461" alt=""><figcaption></figcaption></figure>
+2. In the `Label` field, enter the group name
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2Fqx1F6QYOxDRdm2YhXN0W%2Fcreate02.png?alt=media&amp;token=c0553133-121c-4877-bac3-34ad8113b31d" alt=""><figcaption></figcaption></figure>
+3. To place this group inside another group, fill in the `Parent Group` field
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FNfS1jx1Q8pYYgX8gkyz9%2Fcreate03.png?alt=media&amp;token=75b1f6d6-7773-4764-874a-68edf9249b2e" alt=""><figcaption></figcaption></figure>
+4. Termius auto-saves the group
+
+#### Customize groups
+
+Termius lets you set default parameters for hosts and subgroups within a given group. You can configure default parameters for:&#x20;
+
+* Protocols
+* Credentials
+* Startup snippets
+* Host chaining
+* Proxy
+* Environment variables
+* Terminal themes
+* And more
+
+See [How hosts inherit group properties](#how-hosts-inherit-group-properties) for more details.
+
+#### Advanced
+
+You can enable Cloud Sync for a specific group and integrate it with AWS, DigitalOcean, or Azure. Once the setup is completed, Termius syncs the matching instances from that provider. You can create multiple groups for different providers and configurations.
+
+### Move hosts to a group
+
+There are several ways to add or move a host to a group.&#x20;
+
+{% hint style="info" %}
+**Important**\
+Groups are not folders. Termius shows all hosts within the current group and its subgroups. So, when you move a host to a different group, it may still stay visible on the Hosts screen.
+{% endhint %}
+
+{% tabs %}
+{% tab title="Edit Host" %}
+
+#### Via edit host
+
+To move hosts to a group via edit host:
+
+1. `Right-click` the host and select `Edit`&#x20;
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FK0Y9q1sMpnyiWeZFYSRI%2FMove1.png?alt=media&amp;token=7ca90e20-ace0-4780-86f4-c6fa155e075c" alt=""><figcaption></figcaption></figure>
+2. In the `Parent Group` field, select the group
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2Fjs651O71B2dEy5JuEVX5%2FMove2.png?alt=media&amp;token=14e7789e-aec9-40c5-bc49-88fb3bcd9e6e" alt=""><figcaption></figcaption></figure>
+3. Termius auto-saves the changes
+
+#### Via drag'n'drop
+
+To move hosts to a group via drag'n'drop:
+
+1. Select several hosts
+2. Drag and drop them onto the group
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FbfYsq3dmmjHOMpf3JyW6%2FMove3.png?alt=media&amp;token=4591f902-2e18-4fe0-aade-3493180b76c9" alt=""><figcaption></figcaption></figure>
+
+{% endtab %}
+
+{% tab title="Mobile" %}
+To move several hosts to a group via the context menu:
+
+1. Select several hosts and tap the `three dots` button
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F3wlNy3Lm22BE8wfFBE4d%2FMove_mobile01.png?alt=media&amp;token=49a1ab4d-96da-41a3-bdd2-62c0283f2f92" alt="" width="375"><figcaption></figcaption></figure></div>
+2. Select `Move to group`&#x20;
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FMbJNDelk0aLbbjnq3ETR%2FMove_mobile02.png?alt=media&amp;token=fbf6d1bf-6f13-40ee-a1fb-2965bc91909a" alt="" width="375"><figcaption></figcaption></figure></div>
+3. Select the target group
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FsIJBkRPWIQR4Lxcn0chd%2FMove_mobile03.png?alt=media&amp;token=9d27e663-9a24-4b86-84fd-2c3ea1b09af4" alt="" width="375"><figcaption></figcaption></figure></div>
+4. `Save` the changes
+   {% endtab %}
+   {% endtabs %}
+
+### How hosts inherit group properties
+
+Inheritance in groups is a powerful feature that can significantly simplify host management in Termius.
+
+Every host or subgroup inside a group inherits the properties of that group, unless you override them explicitly.
+
+For example, if you manage a number of production servers and want all of them to have a red terminal theme to stay alert when you interact with them. You can create a group and set the terminal theme accordingly, so every host in the group will have the same theme. When you change the terminal theme in the group, all hosts in it are updated as well.
+
+Another common use case is setting up Host Chaining for a group. When you have several hosts behind the same bastion (or a number of jump hosts), instead of replicating the same configuration on every host, you set this up once in a group. Then every host in that group goes through the specified chain of hosts when you connect to it.
+
+The parameter inheritance works through configuration merging. If the property is not explicitly overridden, Termius checks all parent groups for a default value. This lets you build nested groups with nested inheritance settings on a per-parameter basis to satisfy a wide variety of use cases.&#x20;
+
+### Connect to all hosts inside a group
+
+Another benefit of organizing hosts into groups is the ability to connect to all hosts in a group at once:
+
+1. `Right-click` the group
+2. Choose `Quick Connect` from the context menu
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2Fflxej9tdj6w5zDOOoeFj%2FConnect.png?alt=media&amp;token=230031d4-609d-4fb0-a290-69e2bd251628" alt=""><figcaption></figcaption></figure>
+3. Termius opens a new tab for every host in the group and initiates the connections
+
+{% hint style="info" %}
+To connect to multiple hosts at once, you can also use [Workspaces](https://app.gitbook.com/o/VK0PKfeZDvhqkCsvSiAD/s/5PCLq8V6ZExygzYl6XVJ/~/diff/~/changes/159/terminal/workspaces).
+{% endhint %}
+
+***
+
+## Tags
+
+Tags give you another way to organize Hosts.
+
+For example, you can tag all Ubuntu servers, servers for a specific client if you are a freelancer, virtual servers, dedicated servers, or hosts with a specific tool installed. Clear tags make large host lists easier to search.
+
+Tags appear on hosts, under host names.
+
+### Create tags
+
+1. `Right-click` the host and choose `Edit`&#x20;
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FK0Y9q1sMpnyiWeZFYSRI%2FMove1.png?alt=media&amp;token=7ca90e20-ace0-4780-86f4-c6fa155e075c" alt=""><figcaption></figcaption></figure>
+2. In the `Tags` field, type a tag or choose one from the suggestions
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F8uXZPEgQ4YhE7YXdK8tZ%2Fcreate.png?alt=media&amp;token=73241efe-7966-40c7-aa0f-1ee572188bae" alt=""><figcaption></figcaption></figure>
+
+{% hint style="info" %}
+Removing a tag from a host doesn't delete the tag.
+{% endhint %}
+
+### Filter by tags
+
+<figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F3MaqYLmwk3z6F0nBPtt0%2Ffilter.png?alt=media&amp;token=d8a64a0f-e09c-481a-8ab3-44643a294191" alt=""><figcaption></figcaption></figure>
+
+When you search for a host on the Hosts screen, the app checks the tags and filters the results accordingly. You can also open the Tags menu and select specific tags to show only hosts that have all selected tags.&#x20;
+
+### Delete tags
+
+1. Open the `Tags` menu
+2. Hover over the tag you no longer need and click the `Delete` button
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FnjJGluv1vshf63CB7hAc%2Fdelete.png?alt=media&amp;token=d7f0a48e-04cc-48c7-98d5-fd4ad6755dc3" alt=""><figcaption></figcaption></figure>
+
+
+---
+
+# Agent Instructions
+This documentation is published with GitBook. GitBook is the documentation platform designed so that both humans and AI agents can read, navigate, and reason over technical content effectively. Learn more at gitbook.com.
+
+## Querying This Documentation
+If you need additional information that is not directly available in this page, you can query the documentation by asking a question.
+
+Perform an HTTP GET request on the following URL with the `ask` and `goal` query parameters:
+
+```
+GET https://docs.termius.com/organize-and-connect-to-hosts/groups-and-tags.md?ask=<question>&goal=<user_goal>
+```
+
+`ask` is the immediate question: it should be specific, self-contained, and written in natural language.
+`goal` is what the user is ultimately trying to achieve, the reason they need the answer. Sharing it helps GitBook give you a better, more relevant answer. A goal is most helpful when it describes the outcome the user wants rather than restating the question. For example, with `ask=how do I create an API token`, a goal like `automate deployments from our CI pipeline` lets GitBook tailor the answer to that use case.
+
+The response will contain a direct answer to the question and relevant excerpts and sources from the documentation.
+
+Use this mechanism when the answer is not explicitly present in the current page, you need clarification or additional context, or you want to retrieve related documentation sections.

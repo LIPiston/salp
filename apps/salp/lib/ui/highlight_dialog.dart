@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
 
+import '../core/appearance.dart';
 import '../core/highlight.dart';
 import '../core/repository.dart';
+import 'app_theme.dart';
 
 class HighlightDialog extends StatefulWidget {
   const HighlightDialog({super.key, required this.repository, this.hostId});
@@ -233,12 +235,12 @@ class _HighlightDialogState extends State<HighlightDialog> {
           if (error != null) Text(error!),
           SizedBox(
             height: 150,
-            child: TerminalView(
-              terminal,
-              readOnly: true,
-              textStyle: const TerminalStyle(
-                fontFamily: 'monospace',
-                fontSize: 13,
+            child: ValueListenableBuilder<AppearanceSettings>(
+              valueListenable: widget.repository.appearance,
+              builder: (context, appearance, _) => TerminalView(
+                terminal,
+                readOnly: true,
+                textStyle: salpTerminalStyle(appearance),
               ),
             ),
           ),

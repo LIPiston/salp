@@ -3,56 +3,112 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'vault_cipher.dart';
+import 'log_policy.dart';
 
 /// Encrypted, length-delimited records. Crash truncation is reported on read.
 /// Nothing is logged until the human explicitly enables it for this session.
 class SessionLog {
-  SessionLog._(this.file, this._output, this._key, this.maxBytes);
+  SessionLog._(
+    this.file,
+    this._output,
+    this._key,
+    this.maxBytes,
+    this.policy,
+    this._budget,
+  ) : _redactor = policy.redact && policy.secrets.isNotEmpty
+          ? _LiteralRedactor(policy.secrets)
+          : null;
   final File file;
   final RandomAccessFile _output;
   final Uint8List _key;
   final int maxBytes;
+  final LogPolicy policy;
+  final _LogBudget _budget;
+  final _LiteralRedactor? _redactor;
   bool limited = false, _closed = false;
   int _bytes = 0;
-  static Future<void> prune(Directory directory) async {
-    if (!await directory.exists()) return;
-    final cutoff = DateTime.now().subtract(const Duration(days: 7));
-    await for (final entry in directory.list(followLinks: false)) {
-      if (entry is File && entry.path.endsWith('.salp-log')) {
-        if ((await entry.stat()).modified.isBefore(cutoff)) {
-          await entry.delete();
-        }
+  static final _active = <String>{};
+  static final _budgets = <String, _LogBudget>{};
+
+  static bool isActive(File file) => _active.contains(file.absolute.path);
+
+  static Future<void> prune(Directory directory, {LogPolicy? policy}) async {
+    final selected = policy ?? LogPolicy();
+    final budget = _budgets[directory.absolute.path];
+    if (budget != null) budget.policy = selected;
+    _pruneSync(directory, selected);
+  }
+
+  // Kept synchronous with append: cleanup and allocation cannot race another
+  // session's write on this isolate. Active files count toward the same budget.
+  static bool _pruneSync(
+    Directory directory,
+    LogPolicy policy, {
+    int reserve = 0,
+  }) {
+    if (!directory.existsSync()) return true;
+    final cutoff = DateTime.now().subtract(
+      Duration(days: policy.retentionDays),
+    );
+    final files = <({File file, FileStat stat})>[];
+    var total = 0;
+    for (final entry in directory.listSync(followLinks: false)) {
+      if (entry is! File || !entry.path.endsWith('.salp-log')) continue;
+      final stat = entry.statSync();
+      if (!isActive(entry) && stat.modified.isBefore(cutoff)) {
+        entry.deleteSync();
+      } else {
+        total += stat.size;
+        if (!isActive(entry)) files.add((file: entry, stat: stat));
       }
     }
+    files.sort((a, b) => a.stat.modified.compareTo(b.stat.modified));
+    for (final entry in files) {
+      if (total + reserve <= policy.maxTotalBytes) break;
+      entry.file.deleteSync();
+      total -= entry.stat.size;
+    }
+    final budget = _budgets[directory.absolute.path];
+    if (budget != null) budget.total = total;
+    return total + reserve <= policy.maxTotalBytes;
   }
 
   static Future<SessionLog> start(
     Directory directory,
     Uint8List key, {
     int maxBytes = 16 * 1024 * 1024,
+    LogPolicy? policy,
   }) async {
-    await directory.create(recursive: true);
-    await prune(directory);
+    final selected = policy ?? LogPolicy();
+    directory.createSync(recursive: true);
+    final budget = _budgets.putIfAbsent(
+      directory.absolute.path,
+      () => _LogBudget(selected),
+    );
+    budget.policy = selected;
+    _pruneSync(directory, selected);
     final id = base64Url.encode(VaultCipher.randomBytes(12));
     final file = File(
       '${directory.path}/${DateTime.now().millisecondsSinceEpoch}-$id.salp-log',
     );
-    await file.create(exclusive: true);
-    return SessionLog._(
-      file,
-      await file.open(mode: FileMode.writeOnly),
-      key,
-      maxBytes,
-    );
+    file.createSync(exclusive: true);
+    final output = file.openSync(mode: FileMode.writeOnly);
+    _active.add(file.absolute.path);
+    budget.writers++;
+    return SessionLog._(file, output, key, maxBytes, selected, budget);
   }
 
   bool append(String text, {bool flush = false}) {
     if (_closed || limited) return false;
-    // Reject huge chunks before encoding/copying; never queue unbounded IO.
-    if (text.length > maxBytes || _bytes + text.length > maxBytes) {
+    if (text.length > maxBytes) {
       limited = true;
       return false;
     }
+    return _writeRecord(_redactor?.add(text) ?? text, flush: flush);
+  }
+
+  bool _writeRecord(String text, {bool flush = false}) {
+    if (text.isEmpty) return true;
     final bytes = VaultCipher().seal(
       Uint8List.fromList(
         utf8.encode(
@@ -70,13 +126,22 @@ class SessionLog {
     }
     final size = ByteData(4)..setUint32(0, bytes.length);
     try {
+      final recordSize = bytes.length + 4;
+      if (_budget.total + recordSize > _budget.policy.maxTotalBytes &&
+          !_pruneSync(file.parent, _budget.policy, reserve: recordSize)) {
+        limited = true;
+        return false;
+      }
       _output.writeFromSync(size.buffer.asUint8List());
       _output.writeFromSync(bytes);
       if (flush) _output.flushSync();
       _bytes += bytes.length + 4;
+      _budget.total += bytes.length + 4;
     } catch (_) {
-      // A short write may have left a partial record. Never append after it.
       limited = true;
+      // A failed write can have partially advanced the file. Refresh all sizes
+      // before another writer can allocate against the shared budget.
+      _pruneSync(file.parent, _budget.policy);
       rethrow;
     }
     return true;
@@ -86,9 +151,19 @@ class SessionLog {
     if (_closed) return;
     _closed = true;
     try {
+      if (!limited) {
+        _writeRecord(_redactor?.add('', finalChunk: true) ?? '');
+      }
       await _output.flush();
     } finally {
-      await _output.close();
+      _redactor?.clear();
+      try {
+        await _output.close();
+      } finally {
+        _active.remove(file.absolute.path);
+        _budget.writers--;
+        if (_budget.writers == 0) _budgets.remove(file.parent.absolute.path);
+      }
     }
   }
 
@@ -124,4 +199,111 @@ class SessionLog {
     }
     return rows;
   }
+}
+
+/// Multi-pattern literal search with failure links. Each source unit advances
+/// the automaton once; long shared prefixes cannot cause a full word comparison
+/// at every position. At most 32 terminal matches are inspected per unit.
+class _LiteralRedactor {
+  _LiteralRedactor(List<String> secrets) {
+    _root.failure = _root;
+    for (final secret in secrets.toSet()) {
+      var node = _root;
+      for (final unit in secret.codeUnits) {
+        final depth = node.depth + 1;
+        node = node.next.putIfAbsent(unit, () => _LiteralNode(depth));
+      }
+      node.lengths.add(secret.length);
+    }
+    final queue = <_LiteralNode>[];
+    for (final child in _root.next.values) {
+      child.failure = _root;
+      queue.add(child);
+    }
+    for (var cursor = 0; cursor < queue.length; cursor++) {
+      final parent = queue[cursor];
+      for (final edge in parent.next.entries) {
+        var fallback = parent.failure;
+        while (!identical(fallback, _root) &&
+            !fallback.next.containsKey(edge.key)) {
+          fallback = fallback.failure;
+        }
+        final child = edge.value;
+        child.failure = fallback.next[edge.key] ?? _root;
+        child.lengths.addAll(child.failure.lengths);
+        queue.add(child);
+      }
+    }
+  }
+
+  final _root = _LiteralNode(0);
+  String _pending = '';
+
+  void clear() => _pending = '';
+
+  /// Greedy leftmost/longest matches, retaining only a suffix that could grow
+  /// into a longer literal on the next chunk (or an incomplete surrogate pair).
+  String add(String text, {bool finalChunk = false}) {
+    final source = _pending + text;
+    // A literal is at most 256 UTF-16 units; zero means no match at that start.
+    final lengths = Uint16List(source.length);
+    var state = _root;
+    for (var end = 0; end < source.length; end++) {
+      final unit = source.codeUnitAt(end);
+      while (!identical(state, _root) && !state.next.containsKey(unit)) {
+        state = state.failure;
+      }
+      state = state.next[unit] ?? _root;
+      for (final length in state.lengths) {
+        final start = end + 1 - length;
+        if (length > lengths[start]) lengths[start] = length;
+      }
+    }
+    final incomplete = <int>{};
+    if (!finalChunk) {
+      for (var node = state; !identical(node, _root); node = node.failure) {
+        if (node.next.isNotEmpty) incomplete.add(source.length - node.depth);
+      }
+    }
+    final output = StringBuffer();
+    var offset = 0;
+    var runStart = 0;
+    while (offset < source.length) {
+      if (incomplete.contains(offset)) break;
+      final length = lengths[offset];
+      if (length > 0) {
+        output.write(source.substring(runStart, offset));
+        output.write('[REDACTED]');
+        offset += length;
+        runStart = offset;
+      } else {
+        final unit = source.codeUnitAt(offset);
+        if (!finalChunk &&
+            offset == source.length - 1 &&
+            unit >= 0xd800 &&
+            unit <= 0xdbff) {
+          break;
+        }
+        offset++;
+      }
+    }
+    output.write(source.substring(runStart, offset));
+    _pending = source.substring(offset);
+    return output.toString();
+  }
+}
+
+class _LiteralNode {
+  _LiteralNode(this.depth);
+  final int depth;
+  final next = <int, _LiteralNode>{};
+  final lengths = <int>[];
+  late final _LiteralNode failure;
+}
+
+class _LogBudget {
+  _LogBudget(this.policy);
+  LogPolicy policy;
+  int total = 0;
+  int writers = 0;
 }

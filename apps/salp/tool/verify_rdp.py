@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Loopback FreeRDP sample server: real TLS/certificate/framebuffer lifecycle."""
 import ctypes, pathlib, subprocess, tempfile, socket, time, os, json, threading, select
+from fixture_rdp_socket import socket_path
 root = pathlib.Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix='salp-rdp-') as tmp:
     folder = pathlib.Path(tmp)
@@ -12,7 +13,7 @@ with tempfile.TemporaryDirectory(prefix='salp-rdp-') as tmp:
     env=os.environ.copy();env['WLOG_LEVEL']='DEBUG'
     log=(folder/'server.log').open('w+')
     server=subprocess.Popen(['stdbuf','-oL','-eL','sfreerdp-server3','--local-only',f'--port={port}',f'--cert={folder}/cert.pem',f'--key={folder}/key.pem'],stdout=log,stderr=log,env=env)
-    unix=pathlib.Path(f'/tmp/tfreerdp-server.{port}')
+    unix=socket_path(port)
     deadline=time.monotonic()+10
     while not unix.exists() and time.monotonic()<deadline: time.sleep(.05)
     if not unix.exists():

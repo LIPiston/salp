@@ -47,12 +47,13 @@ void main() {
         final server = McpServer(
           repo,
           approve: (_) async => false,
-          openSession: (h, title) async {
+          openSession: (h, title, authorize) async {
             final terminal = TerminalSession(title, host: h);
             await terminal.openSsh(
               repo,
               (_, _, _, _) async => false,
               (_) async => null,
+              authorize: authorize,
             );
             return terminal;
           },

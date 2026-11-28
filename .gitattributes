@@ -1,0 +1,7 @@
+# Captured output and source snapshots retain their original bytes and spacing.
+/.artideck/artifacts/verify/*/evidence/** -text -whitespace
+/docs/ryugi/references/**/*.txt -text -whitespace
+/docs/verification/**/*.patch -text -whitespace
+
+# The document editor serializes a final empty line.
+/.artideck/artifacts/document/*/doc.xml whitespace=-blank-at-eof

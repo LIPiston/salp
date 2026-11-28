@@ -1,0 +1,493 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:xterm/xterm.dart';
+
+import '../core/appearance.dart';
+
+/// Shared Material 3 Expressive tokens for the salp workbench.
+///
+/// These values mirror the checked-in design artifact
+/// `.ryugi/artifacts/artboard/salp-md3e-workbench/pages/tokens.css`. The
+/// tokens are intentionally plain constants so later workbench screens can
+/// use the same 4dp grid and shape scale without re-reading the mockup.
+abstract final class SalpTokens {
+  // 4dp spacing grid.
+  static const double space1 = 4;
+  static const double space2 = 8;
+  static const double space3 = 12;
+  static const double space4 = 16;
+  static const double space5 = 20;
+  static const double space6 = 24;
+  static const double space8 = 32;
+  static const double space10 = 40;
+
+  // Material 3 Expressive shape scale.
+  static const double radiusXs = 4;
+  static const double radiusSmall = 8;
+  static const double radiusControl = 12;
+  static const double radiusGroup = 16;
+  static const double radiusPanel = 20;
+  static const double radiusDialog = 32;
+  static const double radiusFull = 999;
+
+  // Desktop density, with a 48dp touch target for compact/mobile layouts.
+  static const double controlDesktop = 40;
+  static const double controlTouch = 48;
+  static const double rowDesktop = 48;
+  static const double rowCompact = 40;
+  static const double statusBar = 32;
+
+  // Typography roles. Terminal sizing stays owned by the terminal widget.
+  static const double displaySize = 28;
+  static const double headlineSize = 24;
+  static const double titleSize = 20;
+  static const double bodySize = 14;
+  static const double captionSize = 12;
+  static const String monoFontFamily = 'monospace';
+
+  /// Selected rows use a low-opacity primary container so text stays readable.
+  static const double selectionAlpha = 0.35;
+
+  // Seed and tonal surface roles from the approved dark-only direction.
+  static const Color seed = Color(0xff6bb9aa);
+  static const Color background = Color(0xff0f1417);
+  static const Color surface = Color(0xff141a1e);
+  static const Color surfaceRaised = Color(0xff1b2327);
+  static const Color surfaceHigh = Color(0xff242e33);
+  static const Color surfaceHighest = Color(0xff303b40);
+  static const Color separator = Color(0xff354146);
+  static const Color outline = Color(0xff8b999d);
+  static const Color text = Color(0xffe3e9ea);
+  static const Color textSecondary = Color(0xffb5c0c3);
+  static const Color textTertiary = Color(0xff96a3a7);
+
+  static const Color accent = Color(0xff8ed8c7);
+  static const Color onAccent = Color(0xff07382f);
+  static const Color accentContainer = Color(0xff27564d);
+  static const Color onAccentContainer = Color(0xffb8f2e2);
+  static const Color positive = Color(0xff8ed8c7);
+  static const Color warning = Color(0xfff2c96d);
+  static const Color negative = Color(0xffffb4ab);
+  static const Color onNegative = Color(0xff690005);
+  static const Color negativeContainer = Color(0xff572827);
+  static const Color onNegativeContainer = Color(0xffffdad6);
+  static const Color focus = Color(0xffa8ecdb);
+}
+
+const _uiFontFallback = <String>['Noto Sans CJK SC', 'Noto Sans', 'sans-serif'];
+const _monoFontFallback = <String>[
+  'Noto Sans Mono CJK SC',
+  'Noto Sans Mono',
+  'monospace',
+];
+
+@immutable
+class SalpPalette {
+  const SalpPalette({
+    required this.seed,
+    required this.background,
+    required this.surface,
+    required this.surfaceRaised,
+    required this.surfaceHigh,
+    required this.surfaceHighest,
+    required this.separator,
+    required this.outline,
+    required this.text,
+    required this.textSecondary,
+    required this.textTertiary,
+    required this.accent,
+    required this.onAccent,
+    required this.accentContainer,
+    required this.onAccentContainer,
+    required this.focus,
+  });
+
+  final Color seed;
+  final Color background;
+  final Color surface;
+  final Color surfaceRaised;
+  final Color surfaceHigh;
+  final Color surfaceHighest;
+  final Color separator;
+  final Color outline;
+  final Color text;
+  final Color textSecondary;
+  final Color textTertiary;
+  final Color accent;
+  final Color onAccent;
+  final Color accentContainer;
+  final Color onAccentContainer;
+  final Color focus;
+
+  static SalpPalette forPreset(AppearancePreset preset) => switch (preset) {
+    AppearancePreset.graphiteTeal => graphiteTeal,
+    AppearancePreset.slateAzure => slateAzure,
+    AppearancePreset.nocturneAmber => nocturneAmber,
+  };
+
+  static const graphiteTeal = SalpPalette(
+    seed: SalpTokens.seed,
+    background: SalpTokens.background,
+    surface: SalpTokens.surface,
+    surfaceRaised: SalpTokens.surfaceRaised,
+    surfaceHigh: SalpTokens.surfaceHigh,
+    surfaceHighest: SalpTokens.surfaceHighest,
+    separator: SalpTokens.separator,
+    outline: SalpTokens.outline,
+    text: SalpTokens.text,
+    textSecondary: SalpTokens.textSecondary,
+    textTertiary: SalpTokens.textTertiary,
+    accent: SalpTokens.accent,
+    onAccent: SalpTokens.onAccent,
+    accentContainer: SalpTokens.accentContainer,
+    onAccentContainer: SalpTokens.onAccentContainer,
+    focus: SalpTokens.focus,
+  );
+
+  static const slateAzure = SalpPalette(
+    seed: Color(0xff7ea9e6),
+    background: Color(0xff111318),
+    surface: Color(0xff191b21),
+    surfaceRaised: Color(0xff22242b),
+    surfaceHigh: Color(0xff2c2f37),
+    surfaceHighest: Color(0xff383c46),
+    separator: Color(0xff454a57),
+    outline: Color(0xff9aa3b5),
+    text: Color(0xffe7e9ef),
+    textSecondary: Color(0xffb9beca),
+    textTertiary: Color(0xff9aa3b5),
+    accent: Color(0xffa8c7fa),
+    onAccent: Color(0xff0b305f),
+    accentContainer: Color(0xff2e4a6e),
+    onAccentContainer: Color(0xffd5e3ff),
+    focus: Color(0xffc6daff),
+  );
+
+  static const nocturneAmber = SalpPalette(
+    seed: Color(0xffd9af58),
+    background: Color(0xff171511),
+    surface: Color(0xff201d18),
+    surfaceRaised: Color(0xff2a261f),
+    surfaceHigh: Color(0xff353027),
+    surfaceHighest: Color(0xff423c31),
+    separator: Color(0xff514a3d),
+    outline: Color(0xffb0a48f),
+    text: Color(0xffeee8dd),
+    textSecondary: Color(0xffc9beac),
+    textTertiary: Color(0xffa99c87),
+    accent: Color(0xfff2c96d),
+    onAccent: Color(0xff3d2d00),
+    accentContainer: Color(0xff5a4720),
+    onAccentContainer: Color(0xffffe5a6),
+    focus: Color(0xffffe4a0),
+  );
+}
+
+TextTheme _buildTextTheme(AppearanceSettings appearance) {
+  final scale = appearance.uiFontSize / AppearanceSettings.defaultUiFontSize;
+  final family = appearance.uiFontFamily;
+  final fallback = family == null ? null : _uiFontFallback;
+  TextStyle style({
+    required double size,
+    required double lineHeight,
+    FontWeight? fontWeight,
+    double? letterSpacing,
+  }) => TextStyle(
+    fontFamily: family,
+    fontFamilyFallback: fallback,
+    fontSize: size * scale,
+    height: lineHeight / size,
+    fontWeight: fontWeight,
+    letterSpacing: letterSpacing == null ? null : letterSpacing * scale,
+  );
+  return TextTheme(
+    displaySmall: style(
+      size: SalpTokens.displaySize,
+      lineHeight: 36,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.2,
+    ),
+    headlineSmall: style(
+      size: SalpTokens.headlineSize,
+      lineHeight: 32,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.1,
+    ),
+    titleLarge: style(
+      size: SalpTokens.titleSize,
+      lineHeight: 28,
+      fontWeight: FontWeight.w600,
+    ),
+    titleMedium: style(
+      size: SalpTokens.bodySize,
+      lineHeight: 20,
+      fontWeight: FontWeight.w500,
+    ),
+    bodyLarge: style(size: SalpTokens.bodySize, lineHeight: 20),
+    bodyMedium: style(size: SalpTokens.bodySize, lineHeight: 20),
+    bodySmall: style(size: SalpTokens.captionSize, lineHeight: 16),
+    labelLarge: style(
+      size: SalpTokens.bodySize,
+      lineHeight: 20,
+      fontWeight: FontWeight.w500,
+    ),
+    labelMedium: style(
+      size: SalpTokens.captionSize,
+      lineHeight: 16,
+      fontWeight: FontWeight.w500,
+    ),
+    labelSmall: style(size: 11, lineHeight: 16, fontWeight: FontWeight.w500),
+  );
+}
+
+TerminalStyle salpTerminalStyle(AppearanceSettings appearance) => TerminalStyle(
+  fontSize: appearance.terminalFontSize,
+  fontFamily: appearance.terminalFontFamily ?? SalpTokens.monoFontFamily,
+  fontFamilyFallback: _monoFontFallback,
+);
+
+TerminalTheme salpTerminalTheme(AppearanceSettings appearance) {
+  final palette = SalpPalette.forPreset(appearance.preset);
+  const ansi = TerminalThemes.defaultTheme;
+  return TerminalTheme(
+    cursor: palette.accent,
+    // xterm paints this over glyphs too; keep the highlight translucent.
+    selection: palette.accent.withValues(alpha: SalpTokens.selectionAlpha),
+    foreground: palette.text,
+    background: appearance.background.applies(true)
+        ? const Color(0x00000000)
+        : palette.background,
+    black: ansi.black,
+    red: ansi.red,
+    green: ansi.green,
+    yellow: ansi.yellow,
+    blue: ansi.blue,
+    magenta: ansi.magenta,
+    cyan: ansi.cyan,
+    white: ansi.white,
+    brightBlack: ansi.brightBlack,
+    brightRed: ansi.brightRed,
+    brightGreen: ansi.brightGreen,
+    brightYellow: ansi.brightYellow,
+    brightBlue: ansi.brightBlue,
+    brightMagenta: ansi.brightMagenta,
+    brightCyan: ansi.brightCyan,
+    brightWhite: ansi.brightWhite,
+    searchHitBackground: ansi.searchHitBackground,
+    searchHitBackgroundCurrent: ansi.searchHitBackgroundCurrent,
+    searchHitForeground: ansi.searchHitForeground,
+  );
+}
+
+/// Builds the salp Material 3 Expressive theme.
+///
+/// Component variants are opted in explicitly because `material_ui` 1.11.1
+/// has no global Expressive switch. Only components that expose a
+/// [StyleVariant] are opted in here.
+ThemeData salpTheme({
+  bool touch = false,
+  AppearanceSettings appearance = const AppearanceSettings(),
+}) {
+  final palette = SalpPalette.forPreset(appearance.preset);
+  final textTheme = _buildTextTheme(appearance);
+  final colors =
+      ColorScheme.fromSeed(
+        seedColor: palette.seed,
+        brightness: Brightness.dark,
+        dynamicSchemeVariant: DynamicSchemeVariant.expressive,
+      ).copyWith(
+        primary: palette.accent,
+        onPrimary: palette.onAccent,
+        primaryContainer: palette.accentContainer,
+        onPrimaryContainer: palette.onAccentContainer,
+        secondary: palette.accent,
+        onSecondary: palette.onAccent,
+        secondaryContainer: palette.surfaceHighest,
+        onSecondaryContainer: palette.text,
+        error: SalpTokens.negative,
+        onError: SalpTokens.onNegative,
+        errorContainer: SalpTokens.negativeContainer,
+        onErrorContainer: SalpTokens.onNegativeContainer,
+        surface: palette.surface,
+        surfaceDim: palette.background,
+        surfaceBright: palette.surfaceHighest,
+        surfaceContainerLowest: palette.background,
+        surfaceContainerLow: palette.surface,
+        surfaceContainer: palette.surfaceRaised,
+        surfaceContainerHigh: palette.surfaceHigh,
+        surfaceContainerHighest: palette.surfaceHighest,
+        onSurface: palette.text,
+        onSurfaceVariant: palette.textSecondary,
+        outline: palette.outline,
+        outlineVariant: palette.separator,
+        inverseSurface: palette.text,
+        onInverseSurface: palette.background,
+        inversePrimary: palette.accentContainer,
+        surfaceTint: palette.accent,
+      );
+  final controlHeight = touch
+      ? SalpTokens.controlTouch
+      : SalpTokens.controlDesktop;
+  final compactShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
+  );
+  final buttonStyle = ButtonStyle(
+    minimumSize: WidgetStatePropertyAll(Size(0, controlHeight)),
+    padding: const WidgetStatePropertyAll(
+      EdgeInsets.symmetric(horizontal: SalpTokens.space4),
+    ),
+    shape: WidgetStatePropertyAll(compactShape),
+    textStyle: WidgetStatePropertyAll(textTheme.labelLarge),
+  );
+  final iconStyle = ButtonStyle(
+    minimumSize: WidgetStatePropertyAll(Size.square(controlHeight)),
+    iconSize: const WidgetStatePropertyAll(20),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
+      ),
+    ),
+  );
+
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    colorScheme: colors,
+    scaffoldBackgroundColor: palette.background,
+    visualDensity: touch ? VisualDensity.standard : VisualDensity.compact,
+    materialTapTargetSize: touch
+        ? MaterialTapTargetSize.padded
+        : MaterialTapTargetSize.shrinkWrap,
+    textTheme: textTheme,
+    splashFactory: InkSparkle.splashFactory,
+    inputDecorationTheme: InputDecorationThemeData(
+      isDense: true,
+      filled: true,
+      fillColor: colors.surfaceContainerLow,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: SalpTokens.space3,
+        vertical: SalpTokens.space3,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
+        borderSide: BorderSide(color: colors.outline),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
+        borderSide: BorderSide(color: colors.primary, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
+        borderSide: BorderSide(color: colors.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
+        borderSide: BorderSide(color: colors.error, width: 2),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      variant: StyleVariant.material3Expressive,
+      style: buttonStyle,
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      variant: StyleVariant.material3Expressive,
+      style: iconStyle,
+    ),
+    filledButtonTheme: FilledButtonThemeData(style: buttonStyle),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: buttonStyle),
+    textButtonTheme: TextButtonThemeData(style: buttonStyle),
+    listTileTheme: ListTileThemeData(
+      shape: compactShape,
+      selectedColor: colors.onSurface,
+      iconColor: colors.onSurfaceVariant,
+      selectedTileColor: colors.primaryContainer.withValues(
+        alpha: SalpTokens.selectionAlpha,
+      ),
+      titleTextStyle: textTheme.bodyLarge?.copyWith(
+        fontWeight: FontWeight.w500,
+      ),
+      subtitleTextStyle: textTheme.bodySmall?.copyWith(
+        color: colors.onSurfaceVariant,
+      ),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: SalpTokens.space4,
+        vertical: SalpTokens.space1,
+      ),
+      minVerticalPadding: SalpTokens.space2,
+      minTileHeight: touch ? 56 : SalpTokens.rowDesktop,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: colors.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(SalpTokens.radiusDialog),
+      ),
+      titleTextStyle: textTheme.titleLarge?.copyWith(color: colors.onSurface),
+      contentTextStyle: textTheme.bodyMedium?.copyWith(
+        color: colors.onSurfaceVariant,
+      ),
+      actionsPadding: const EdgeInsets.fromLTRB(
+        SalpTokens.space6,
+        0,
+        SalpTokens.space6,
+        SalpTokens.space5,
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: colors.surfaceContainerLow,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(SalpTokens.radiusGroup),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+    ),
+    tooltipTheme: TooltipThemeData(
+      padding: const EdgeInsets.symmetric(
+        horizontal: SalpTokens.space3,
+        vertical: SalpTokens.space2,
+      ),
+      constraints: const BoxConstraints(maxWidth: 320),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(SalpTokens.radiusSmall),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      textStyle: textTheme.labelMedium?.copyWith(
+        color: colors.onSurface,
+        fontWeight: FontWeight.w400,
+      ),
+      waitDuration: const Duration(milliseconds: 350),
+    ),
+    dividerTheme: DividerThemeData(
+      color: colors.outlineVariant,
+      thickness: 1,
+      space: 1,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: colors.surfaceContainerHigh,
+      contentTextStyle: textTheme.bodyMedium?.copyWith(color: colors.onSurface),
+      actionTextColor: colors.primary,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
+      ),
+      behavior: SnackBarBehavior.floating,
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: colors.primary,
+      linearTrackColor: colors.surfaceContainerHighest,
+      linearMinHeight: 3,
+      borderRadius: BorderRadius.circular(SalpTokens.radiusXs),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(SalpTokens.radiusXs),
+      ),
+      side: BorderSide(color: colors.outline),
+    ),
+  );
+}

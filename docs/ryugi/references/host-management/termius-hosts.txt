@@ -1,0 +1,397 @@
+> For the complete documentation index, see [llms.txt](https://docs.termius.com/llms.txt). Markdown versions of documentation pages are available by appending `.md` to page URLs; this page is available as [Markdown](https://docs.termius.com/organize-and-connect-to-hosts/connecting-to-a-server.md). Agents can also search and read this documentation through its [MCP server](https://docs.termius.com/~gitbook/mcp).
+
+# Connecting to a server
+
+This page covers the different ways to connect to a server in Termius, including SSH, Mosh, Telnet, Serial, SFTP, and the Local Terminal.
+
+Termius provides users with a variety of options to connect to servers. It includes a built-in Local terminal and supports SSH, Mosh, Telnet, Serial, and SFTP.
+
+## SSH with a password
+
+{% tabs %}
+{% tab title="Desktop" %}
+To connect using a password on the desktop:
+
+1. Open the `Vault` tab, then `Hosts` screen
+2. Click `New Host`
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FAuTxFh2xMNq4kRK1HsW6%2FNew%20host.png?alt=media&amp;token=672ffd7f-bbb7-4993-9081-37dd9a1ffc41" alt=""><figcaption></figcaption></figure>
+3. Enter the IP address, port, username, and password. Termius auto-saves your host
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F5DPXXvJvIoqRkTYoeKtn%2FNew%20host-1.png?alt=media&amp;token=8fb7bf57-4234-4b42-8f5c-e064e90fbd7a" alt=""><figcaption></figcaption></figure>
+4. Click `Connect`
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F5nM9QDzlpTKlO7IWeBgv%2FNew%20host-2.png?alt=media&amp;token=7d8c8cc2-4bc3-497c-b1bc-3ac917ce7510" alt=""><figcaption></figcaption></figure>
+
+{% endtab %}
+
+{% tab title="Mobile" %}
+To connect using a password on mobile:
+
+1. Tap the `+` button on the Hosts screen, then tap `New Host`
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F6ysy5zpypAGGraIhL9UF%2FJump%20Host_iOS.png?alt=media&amp;token=5dd9fc7d-0055-4088-b590-6d0768648bc3" alt="" width="375"><figcaption></figcaption></figure></div>
+2. Enter the IP address, port, username, and password
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FpBoUm29DkVxcXqVs19oO%2FiOS02.png?alt=media&amp;token=c3540eb9-677d-4706-a8cb-b58848ad2087" alt="" width="375"><figcaption></figcaption></figure></div>
+3. Tap `Save`
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2Fcwd8Ec2KNfGsxaGHWW5i%2FiOS03.png?alt=media&amp;token=26220aee-8fcf-40e9-b97c-1578e42eb506" alt="" width="375"><figcaption></figcaption></figure></div>
+4. Tap your host to `Connect`
+   {% endtab %}
+   {% endtabs %}
+
+## SSH with an SSH key
+
+{% tabs %}
+{% tab title="Desktop" %}
+To connect to a server using an SSH key on the desktop:
+
+1. Open the `Vault` tab, then `Hosts` screen
+2. Click `New Host`
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FAuTxFh2xMNq4kRK1HsW6%2FNew%20host.png?alt=media&amp;token=672ffd7f-bbb7-4993-9081-37dd9a1ffc41" alt=""><figcaption></figcaption></figure>
+3. Enter the IP address, port, and username
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F5DPXXvJvIoqRkTYoeKtn%2FNew%20host-1.png?alt=media&amp;token=8fb7bf57-4234-4b42-8f5c-e064e90fbd7a" alt=""><figcaption></figcaption></figure>
+4. Click `+ SSH ID, Key, Certificate, FIDO2` section and choose `Key`
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FmSt1507KIfljuyVqMx8p%2FNew%20host%20ssh%20key5.png?alt=media&amp;token=e65b57ec-c632-40ab-8430-9970eb166518" alt=""><figcaption></figcaption></figure>
+5. Enter the key name/label
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FRiYpz8xzPJhGsMfMZYHe%2FNew%20host%20ssh%20key-2.png?alt=media&amp;token=82a0758f-ecd4-4e8a-a0c4-e9169a88041c" alt=""><figcaption></figcaption></figure>
+6. Import or paste your private key, then click `Save`. Termius auto-saves your host
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FsTH59tGPwczm6HKPA1vb%2FNew%20host%20ssh%20key-3.png?alt=media&amp;token=92c22d35-3af2-4ed8-b8dc-8c51ab5bc121" alt=""><figcaption></figcaption></figure>
+7. Click `Connect`
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FlK8Ovm8iqPiXRzlorVlH%2FNew%20host%20ssh%20key.png?alt=media&amp;token=0beab666-c416-4da1-a653-efeeaa3c2706" alt=""><figcaption></figcaption></figure>
+
+{% endtab %}
+
+{% tab title="Mobile" %}
+To connect to a server using an SSH key on mobile:
+
+1. Tap the `+` button on the hosts screen and then tap `New Host`
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F6ysy5zpypAGGraIhL9UF%2FJump%20Host_iOS.png?alt=media&amp;token=5dd9fc7d-0055-4088-b590-6d0768648bc3" alt="" width="375"><figcaption></figcaption></figure></div>
+2. Enter the IP address, port, and username
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FpBoUm29DkVxcXqVs19oO%2FiOS02.png?alt=media&amp;token=c3540eb9-677d-4706-a8cb-b58848ad2087" alt="" width="375"><figcaption></figcaption></figure></div>
+3. Tap `SSH ID, Key, Certificate, FIDO2` in credential section
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F1wU5i0XOE5aQ01GRICG3%2FiOS_key_01.png?alt=media&amp;token=6c75e056-9fc5-4429-b3d9-58bcf9e4c76f" alt="" width="375"><figcaption></figcaption></figure></div>
+4. Choose a key
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FLvTVminKDb6ID0qDVpWF%2FiOS_key_02.png?alt=media&amp;token=e011eb17-3e67-464b-bfb5-9c000d8ece62" alt="" width="375"><figcaption></figcaption></figure></div>
+5. Tap `Save`
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2Fcwd8Ec2KNfGsxaGHWW5i%2FiOS03.png?alt=media&amp;token=26220aee-8fcf-40e9-b97c-1578e42eb506" alt="" width="375"><figcaption></figcaption></figure></div>
+6. Tap your host to `Connect`
+   {% endtab %}
+   {% endtabs %}
+
+{% hint style="info" %}
+See [Keychain](https://docs.termius.com/keychain/ssh-keys-and-certificates.md) to explore all Termius Keychain capabilities.
+{% endhint %}
+
+### SSH agent forwarding
+
+**SSH Agent Forwarding** allows you to securely use your local SSH keys on remote servers or intermediate jump hosts without needing to store your private keys on those remote machines.
+
+This allows you to use the `ssh -A` command and the host's private key, or any other key in the agent, for authenticating on a more distant server.
+
+{% hint style="info" %}
+Termius uses its own built-in SSH agent (not the OS agent). It keeps the connection experience consistent across all platforms where Termius is supported.
+{% endhint %}
+
+{% tabs %}
+{% tab title="Desktop" %}
+To enable SSH agent forwarding on the desktop:
+
+1. Open the Host details, scroll to the Credential section and click `Show more`
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FKCjrJx8jjACEhi1KzcqV%2FJump%20host01.png?alt=media&amp;token=3b63d707-19e1-4c72-a0e4-6c759692631a" alt=""><figcaption></figcaption></figure>
+2. Click `Agent Forwarding`, then select `Enabled`&#x20;
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FqdQUkxfNBCYFQFHdEhas%2FAgen_Forwarding.png?alt=media&amp;token=bd3cc596-9cfd-4495-823c-9aa98092a8a6" alt=""><figcaption></figcaption></figure>
+3. Once connected, the key used for authentication is added to the SSH agent in Termius
+   {% endtab %}
+
+{% tab title="Mobile" %}
+To enable SSH agent forwarding on mobile:
+
+1. Open the Host details, scroll to the Credential section and turn on `SSH Agent Forwarding`
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FGQ5888ba99Jd4U65GK0M%2FAgent%20forwarding.png?alt=media&amp;token=bbbd8b4a-30f4-4034-a36f-05ff43c24abf" alt="" width="375"><figcaption></figcaption></figure></div>
+2. Once connected, the key used for authentication is added to the SSH agent in Termius
+   {% endtab %}
+   {% endtabs %}
+
+## Connect through jump hosts
+
+Jump hosts provide secure access to a target machine that is not directly reachable. Termius makes it easy to configure multiple jump hosts in a sequence called a **host chain**. This lets you connect to the target machine in one click, automatically hopping through the chain of your hosts. To set up a host chain, follow the steps below.
+
+{% tabs %}
+{% tab title="Desktop" %}
+
+1. [Create a host](#ssh-with-a-password) or edit an existing one. This host is a target host
+2. In the Host details screen, scroll down and click `Show more`
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FKCjrJx8jjACEhi1KzcqV%2FJump%20host01.png?alt=media&amp;token=3b63d707-19e1-4c72-a0e4-6c759692631a" alt=""><figcaption></figcaption></figure>
+3. Click `Host Chaining` field
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FDgOuWftCWHLwmy3IcQeH%2FJump%20host02.png?alt=media&amp;token=425b0321-16a3-41a7-8d20-18ea5cd57451" alt=""><figcaption></figcaption></figure>
+4. Select an `intermediate host` from the list or create a new one. You can select multiple intermediate hosts, reflecting your network configuration and use case
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FsSEQccyRTAte4GGecfod%2FJump%20host04.png?alt=media&amp;token=ea0cec7b-4d3c-4f5a-8d8c-d1f0005ea226" alt=""><figcaption></figcaption></figure>
+5. Click `Save`. Then Termius auto-saves your host configuration
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FAIpg2G4zCP9PawsgkVNA%2FJump%20host05.png?alt=media&amp;token=5fdffa40-5592-4204-b33b-d8ead0b2aae2" alt=""><figcaption></figcaption></figure>
+6. Click `Connect`. Termius sets up SSH tunnels to the target host through all the chained hosts
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FXLuAdE1tFY6zgGwpSHdj%2FJump%20host03.png?alt=media&amp;token=dc509da7-619f-4043-867e-6dd7fc2ce76d" alt=""><figcaption></figcaption></figure>
+
+{% endtab %}
+
+{% tab title="Mobile" %}
+
+1. Create a host or edit an existing one. This host is a target host
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F6ysy5zpypAGGraIhL9UF%2FJump%20Host_iOS.png?alt=media&amp;token=5dd9fc7d-0055-4088-b590-6d0768648bc3" alt="" width="375"><figcaption></figcaption></figure></div>
+2. In the `Edit Host` screen, scroll down and tap `Host Chaining`
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FiTbhzfKxqPTWoxCEFtoh%2FJump%20Host_iOS.png?alt=media&amp;token=21303f24-6a42-433d-8a0a-33b64ec101c7" alt="" width="375"><figcaption></figcaption></figure></div>
+3. Select a `bastion host` from the list (if you already created one) or create a new one. You can select multiple intermediate hosts, reflecting your network configuration and use case
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FHKdSNOGH3aa0aQ3QZv6V%2FJump%20Host_iOS-1.png?alt=media&amp;token=a61188fd-13a0-4431-9a3f-8b549b666df0" alt="" width="375"><figcaption></figcaption></figure></div>
+4. Tap `Save`
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FTNUIpzS15YWxR3iZ0eoF%2FJump%20Host_iOS-2.png?alt=media&amp;token=e7fe0dac-6ea0-44f7-b363-b8bf88bcd72c" alt="" width="375"><figcaption></figcaption></figure></div>
+5. Tap your `Target host` to connect. Termius sets up SSH tunnels to a `Target host` through all the chain hosts.
+   {% endtab %}
+   {% endtabs %}
+
+{% hint style="info" %}
+**Pro tip:** If you need the same host chain for multiple hosts, configure it on a group instead of setting it on each host.
+
+Every host placed in this group inherits the host chaining settings from that group.
+{% endhint %}
+
+## Connect through a proxy
+
+Termius supports SSH connections through HTTP or SOCKS5 proxies.
+
+{% tabs %}
+{% tab title="Desktop" %}
+To connect through a proxy on the desktop:
+
+1. Open the `Vault` tab, then `Hosts` screen
+2. Click `New Host` or edit an existing one
+3. In the Host details screen, scroll down, and click `Show more` if you don't see the extra options
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FKCjrJx8jjACEhi1KzcqV%2FJump%20host01.png?alt=media&amp;token=3b63d707-19e1-4c72-a0e4-6c759692631a" alt=""><figcaption></figcaption></figure>
+4. Click the `Proxy` field
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F9OvAtQVCe12qyMhdJSDs%2FProxy01.png?alt=media&amp;token=85df0fb0-53d4-48de-bda0-6ac25538e865" alt=""><figcaption></figcaption></figure>
+5. In the `Type` drop-down, select the proxy server protocol: SOCKS5 or HTTP
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FsgJ0lLuMenUvfyxde6MG%2FProxy02.png?alt=media&amp;token=ff9287e5-1aa0-4237-baed-e221f624d708" alt=""><figcaption></figcaption></figure>
+6. Enter the hostname or address, port, and credentials of your proxy server
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FmDHG28Z17HOZPSBa0Bcq%2FProxy03-1.png?alt=media&amp;token=941d645e-a068-4d8d-9fa5-28866bc706aa" alt=""><figcaption></figcaption></figure>
+7. Click `Save`. Then Termius auto-saves your host configuration
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2Fm4CuD6AJwkOAfV2v8tnm%2FProxy04.png?alt=media&amp;token=a4548834-1eca-4b01-abd8-46ae7f947c73" alt=""><figcaption></figcaption></figure>
+8. Click `Connect`
+   {% endtab %}
+
+{% tab title="Mobile" %}
+To connect through a proxy on mobile:
+
+1. Create a host or edit an existing one
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F6ysy5zpypAGGraIhL9UF%2FJump%20Host_iOS.png?alt=media&amp;token=5dd9fc7d-0055-4088-b590-6d0768648bc3" alt="" width="375"><figcaption></figcaption></figure></div>
+2. In the `Edit host` screen, scroll down, and tap `Proxy`
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FLOjMUO7GQJuuOEwfDDmw%2FiOS_proxy_01.png?alt=media&amp;token=79ea93e2-1566-4454-b2dd-258eea6e7535" alt="" width="375"><figcaption></figcaption></figure></div>
+3. Choose the type of proxy server protocol: HTTP or SOCKS5
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FtzTw2yQAqr5Av3TtPTAO%2FiOS_proxy_02.png?alt=media&amp;token=456c160b-ee4b-4d26-9de4-c1187efb2863" alt="" width="375"><figcaption></figcaption></figure></div>
+4. Enter the hostname or address, port, and credentials of your proxy server
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F05ykfrxcYZIkDewUgbxG%2FiOS_proxy_03.png?alt=media&amp;token=e5977054-ccc1-4f56-8f90-d99926b12feb" alt="" width="375"><figcaption></figcaption></figure></div>
+5. Tap `Save`
+6. Then `Save` the host to apply the changes
+7. Tap your host to `Connect`
+   {% endtab %}
+   {% endtabs %}
+
+## Mosh (Mobile Shell)
+
+[Mosh](https://mosh.org/) is a companion protocol to SSH that maintains sessions when TCP connections are interrupted. It employs a parallel UDP session to keep the session alive. That also enables Mosh to maintain its own terminal buffer that intelligently echoes your input, even if the server is slow or the network lags.
+
+The enhancements provided by Mosh are really important for reliable mobile connectivity. If your device changes networks or loses connection, Mosh can keep your session alive until the connection is re-established.
+
+The Mosh service is distinct from SSH and must be installed and configured separately on your host system. Once the service is up and running, you can use it on your hosts in Termius.
+
+{% hint style="info" %}
+Termius uses its own library for Mosh compatibility. Mosh 1.3.0 and newer versions are supported.
+{% endhint %}
+
+{% tabs %}
+{% tab title="Desktop" %}
+To connect via Mosh on the desktop:
+
+1. Open the `Vault` tab, then the `Hosts` screen
+2. Click `New Host` or edit an existing one
+3. In the `Host Details` screen, scroll down, and click `Show more` if you don't see the extra options
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FKCjrJx8jjACEhi1KzcqV%2FJump%20host01.png?alt=media&amp;token=3b63d707-19e1-4c72-a0e4-6c759692631a" alt=""><figcaption></figcaption></figure>
+4. Enable `Mosh`
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F5k5ZkHTUZnJQxnaAMjCz%2FMosh02.png?alt=media&amp;token=668b4562-950f-453a-a471-973b4ce0f346" alt=""><figcaption></figcaption></figure>
+5. If your Mosh server is running on non-default ports, specify it accordingly:
+   1. Default command for starting the mosh session: `mosh-server new -s -l LANG=en_US.UTF-8`
+   2. In case you need to specify the custom port range: `mosh-server new -s -l LANG=en_US.UTF-8 -p [port from]:[port to]`
+6. Termius auto-saves your host
+7. Click `Connect`
+   {% endtab %}
+
+{% tab title="Mobile" %}
+To connect via Mosh on mobile:
+
+1. Create a host or edit an existing one
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F6ysy5zpypAGGraIhL9UF%2FJump%20Host_iOS.png?alt=media&amp;token=5dd9fc7d-0055-4088-b590-6d0768648bc3" alt="" width="375"><figcaption></figcaption></figure></div>
+2. Enable the `Use Mosh` setting
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FOgltr89yBWmJz0lSmlrJ%2FProxy_iOS.png?alt=media&amp;token=14fa8cd8-81e4-47fc-b792-616c2b767238" alt="" width="375"><figcaption></figcaption></figure></div>
+3. If your Mosh server is running on non-default ports, specify it accordingly:
+   1. Default command for starting the mosh session: `mosh-server new -s -l LANG=en_US.UTF-8`
+   2. In case you need to specify the custom port range: `mosh-server new -s -l LANG=en_US.UTF-8 -p [port from]:[port to]`
+4. Tap `Save`
+5. Tap your host to `Connect`
+   {% endtab %}
+   {% endtabs %}
+
+## Telnet
+
+{% tabs %}
+{% tab title="Desktop" %}
+
+1. Open the `Vault` tab, then the `Hosts` screen
+2. Click `New Host` or edit an existing one
+3. In the Host details screen, scroll down and click `+ Add Telnet`
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FClQYcXX3mpsN9KNAdC0E%2FTelnet01.png?alt=media&amp;token=a33a48f3-08e8-40cf-a5ae-d15329368e25" alt=""><figcaption></figcaption></figure>
+4. Enter the port, username, and password. Termius auto-saves your host
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FQ8xbnFomhhMaFuB2n5MC%2FTelnet01-1.png?alt=media&amp;token=3ca004e5-76b4-426e-bc1f-c947433a6ac2" alt=""><figcaption></figcaption></figure>
+5. Click `Connect`
+   {% endtab %}
+
+{% tab title="Mobile" %}
+
+1. Create a host or edit an existing one
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F6ysy5zpypAGGraIhL9UF%2FJump%20Host_iOS.png?alt=media&amp;token=5dd9fc7d-0055-4088-b590-6d0768648bc3" alt="" width="375"><figcaption></figcaption></figure></div>
+2. In the `Edit Host` screen, scroll down, and toggle `Telnet`
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FikZO8LqYUECzVDv6jQNv%2FiOS_telnet01.png?alt=media&amp;token=0824b4aa-966f-48bb-8333-c599bed2090c" alt="" width="375"><figcaption></figcaption></figure></div>
+3. Enter the port, username, and password
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FaQHglcI1VyVSVGWgypfh%2FiOS_telnet02.png?alt=media&amp;token=3821a27b-23f3-4524-9286-a3961d326ecf" alt="" width="375"><figcaption></figcaption></figure></div>
+4. Tap `Save`
+5. Tap your host to `Connect`
+   {% endtab %}
+   {% endtabs %}
+
+{% hint style="warning" %}
+Telnet transmits data in plaintext, so avoid using it for sensitive information.
+{% endhint %}
+
+## Serial
+
+Termius lets you connect to switches and routers over a serial port using a single cable: [Redpark's USB-C Serial Cable (C4-RJ45V)](https://redpark.com/usb-c-console-cable/) or [Redpark's Lightning Console Cable (L2RJ45V3)](https://redpark.com/lightning-console-cable-l2-rj45v/).
+
+{% hint style="info" %}
+Please note that serial connections may not work over USB hubs. Ensure to connect directly.&#x20;
+{% endhint %}
+
+{% tabs %}
+{% tab title="Desktop" %}
+
+1. Open the `Vault` tab, then the `Hosts` screen
+2. Click the `Serial` button, or use the hotkey `Cmd+Option+S/CTRL+Alt+S`
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FogOPvhGfoBbYk1JnVu3y%2FSerial01.png?alt=media&amp;token=a73ee708-1052-451d-8c0c-243bf16eb83e" alt=""><figcaption></figcaption></figure>
+3. Choose the serial port you want to connect to
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FUtwasJQl1mG2YSfLBTFr%2FSerial02.png?alt=media&amp;token=d92dbd4f-6884-48f3-869f-07a292b2ebe3" alt=""><figcaption></figcaption></figure>
+4. In the Advanced section set the required configuration: baud rate, data bits, stop bits, flow control, and parity
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FeQLoR5VKUAXqZcxjgz1u%2FSerial03.png?alt=media&amp;token=d8a81bad-8b72-4828-a37d-49898f965025" alt=""><figcaption></figcaption></figure>
+5. Click `Connect`
+
+{% hint style="warning" %}
+If you experience issues with serial connections in Termius downloaded from the Microsoft Windows Store, install Termius from our website instead - [Download Windows](https://termius.com/download/windows)
+{% endhint %}
+{% endtab %}
+
+{% tab title="Mobile" %}
+
+1. Open the `Connections` tab
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FoATNWsRxCeNnkCzpeyUM%2FSerial01%20(1).png?alt=media&amp;token=e964739f-7d37-450c-92e8-55168bd391a7" alt="" width="375"><figcaption></figcaption></figure></div>
+2. Search in the `Search` field or just scroll down to the bottom, and select `Start a serial connection`&#x20;
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FRgwtGkNGQuW0nPVUP4hK%2FSerial02%20(1).png?alt=media&amp;token=de936cbf-768c-4774-a472-461dfe0f766a" alt="" width="375"><figcaption></figcaption></figure></div>
+3. Enter the required configuration: baud rate, flow control, data bits, stop bits, and parity
+
+   <div align="left"><figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FC5wfG334obRObHsJxkVt%2FSerial03%20(1).png?alt=media&amp;token=2b277be8-ae7b-48a6-87e0-ef676b647921" alt="" width="375"><figcaption></figcaption></figure></div>
+4. Tap `Connect`
+   {% endtab %}
+   {% endtabs %}
+
+## Local Terminal
+
+To open a local terminal:
+
+1. Open the `Vault` tab, then the `Hosts` screen
+2. Click the `Terminal` button or use the hotkey `CTRL/Cmd+L`
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2FVJbtFiUg1GUy3VCniGyT%2FTerminal01.png?alt=media&amp;token=62fd3618-5474-420f-b912-529613c0c913" alt=""><figcaption></figcaption></figure>
+
+By default, the local terminal uses a shell specified in the system's settings. You can choose a different shell in settings:
+
+1. Open `Termius > Settings > Terminal`
+2. Scroll down to the `Local Terminal Path` section. Choose the preferred shell:
+
+   <figure><img src="https://1830966906-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F5PCLq8V6ZExygzYl6XVJ%2Fuploads%2F7AMEtrbikyYCNXLxfFZM%2FTerminal02.png?alt=media&amp;token=55500937-c6ee-4679-9de1-d343956583fd" alt=""><figcaption></figcaption></figure>
+
+{% hint style="warning" %}
+Termius from the Mac App Store and Snap Store do not include the Local Terminal feature due to sandbox limitations. Download Termius from the website for [macOS](https://termius.com/download/macos), [Windows](https://termius.com/download/windows), or [Linux](https://termius.com/download/linux) to use Local Terminal.
+{% endhint %}
+
+
+---
+
+# Agent Instructions
+This documentation is published with GitBook. GitBook is the documentation platform designed so that both humans and AI agents can read, navigate, and reason over technical content effectively. Learn more at gitbook.com.
+
+## Querying This Documentation
+If you need additional information that is not directly available in this page, you can query the documentation by asking a question.
+
+Perform an HTTP GET request on the following URL with the `ask` and `goal` query parameters:
+
+```
+GET https://docs.termius.com/organize-and-connect-to-hosts/connecting-to-a-server.md?ask=<question>&goal=<user_goal>
+```
+
+`ask` is the immediate question: it should be specific, self-contained, and written in natural language.
+`goal` is what the user is ultimately trying to achieve, the reason they need the answer. Sharing it helps GitBook give you a better, more relevant answer. A goal is most helpful when it describes the outcome the user wants rather than restating the question. For example, with `ask=how do I create an API token`, a goal like `automate deployments from our CI pipeline` lets GitBook tailor the answer to that use case.
+
+The response will contain a direct answer to the question and relevant excerpts and sources from the documentation.
+
+Use this mechanism when the answer is not explicitly present in the current page, you need clarification or additional context, or you want to retrieve related documentation sections.

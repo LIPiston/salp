@@ -1,11 +1,32 @@
+import 'webdav_fixture.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pointycastle/digests/sha256.dart';
 import 'package:salp/core/sync.dart';
 
 void main() {
+  test('put refuses a server that ignores conditional writes before creating any revision', () async {
+    final server = await startWebDavFixture(ignoreConditions: true);
+    final client = WebDavClient(
+      Uri.parse('http://127.0.0.1:${server.port}/vault'),
+      'u',
+      'p',
+    );
+    try {
+      await expectLater(
+        client.put(Uint8List.fromList([1, 2, 3]), etag: null),
+        throwsA(isA<SyncException>()),
+      );
+      expect(await client.fetch(), isNull);
+    } finally {
+      client.close();
+      await server.close(force: true);
+    }
+  });
   test('conditional-write capability rejects a server that ignores preconditions without touching vault', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final objects = <String, List<int>>{
@@ -109,41 +130,74 @@ void main() {
     final rewrapped = await opened.seal(content, 'new-password');
     final next = await SyncVault.open(rewrapped.bytes, 'new-password');
     expect(next.dataKey, opened.dataKey);
+    expect(next.openRelated(first.bytes).entries, content);
+    expect(
+      () => next.openRelated(
+        Uint8List.fromList(utf8.encode(jsonEncode(corrupted))),
+      ),
+      throwsA(isA<SyncException>()),
+    );
+    final unrelated = await SyncVault.create(content, 'new-password');
+    expect(
+      () => next.openRelated(unrelated.bytes),
+      throwsA(isA<SyncException>()),
+    );
     await expectLater(
       SyncVault.open(rewrapped.bytes, 'master-password'),
       throwsA(anything),
     );
   });
 
+  test(
+    'sync data key pin is stable, domain separated and survives rotation',
+    () async {
+      const password = 'master-password';
+      final first = await SyncVault.create({
+        'snippet:a': 'b',
+      }, password);
+      final opened = await SyncVault.open(first.bytes, password);
+      expect(first.keyPin, matches(RegExp(r'^[0-9a-f]{64}$')));
+      expect(opened.keyPin, first.keyPin);
+      expect(SyncVault.pinFor(first.dataKey), first.keyPin);
+      final plainDigest = SHA256Digest()
+          .process(first.dataKey)
+          .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+          .join();
+      expect(
+        first.keyPin,
+        isNot(plainDigest),
+        reason: 'the pin must be domain separated from a bare data-key hash',
+      );
+      final independent = await SyncVault.create({
+        'snippet:a': 'b',
+      }, password);
+      expect(
+        independent.keyPin,
+        isNot(first.keyPin),
+        reason: 'the same password must not imply the same random data key',
+      );
+      final rotated = await opened.seal(opened.entries, 'new-password');
+      expect(rotated.keyPin, first.keyPin);
+      final next = await SyncVault.open(rotated.bytes, 'new-password');
+      expect(next.keyPin, first.keyPin);
+      final envelope = utf8.decode(rotated.bytes).toLowerCase();
+      expect(envelope, isNot(contains(first.keyPin)));
+      expect(envelope, isNot(contains(base64.encode(first.dataKey))));
+      expect(
+        envelope,
+        isNot(
+          contains(
+            first.dataKey
+                .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+                .join(),
+          ),
+        ),
+      );
+    },
+  );
+
   test('WebDAV uses conditional creation/replacement and preserves competing update', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    Uint8List? stored;
-    var revision = 0;
-    final conditions = <String?>[];
-    server.listen((request) async {
-      final tag = '"$revision"';
-      final match = request.headers.value(HttpHeaders.ifMatchHeader);
-      final none = request.headers.value(HttpHeaders.ifNoneMatchHeader);
-      if ((match != null && (stored == null || match != tag)) ||
-          (none == '*' && stored != null)) {
-        request.response.statusCode = 412;
-      } else if (request.method == 'GET') {
-        request.response.statusCode = stored == null ? 404 : 200;
-        if (stored != null) {
-          request.response.headers.set(HttpHeaders.etagHeader, tag);
-          request.response.add(stored!);
-        }
-      } else if (request.method == 'PUT') {
-        conditions.add(match ?? none);
-        stored = Uint8List.fromList(
-          await request.fold<List<int>>([], (a, b) => a..addAll(b)),
-        );
-        revision++;
-        request.response.statusCode = 201;
-        request.response.headers.set(HttpHeaders.etagHeader, '"$revision"');
-      }
-      await request.response.close();
-    });
+    final server = await startWebDavFixture();
     final client = WebDavClient(
       Uri.parse('http://127.0.0.1:${server.port}/vault'),
       'user',
@@ -160,7 +214,6 @@ void main() {
         throwsA(isA<SyncRemoteChanged>()),
       );
       expect((await client.fetch())!.bytes, [4]);
-      expect(conditions, ['*', '"1"']);
     } finally {
       client.close();
       await server.close(force: true);

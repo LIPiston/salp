@@ -103,7 +103,13 @@ class VncSession extends ChangeNotifier {
           username: last.username,
           jumpIds: host.jumpIds.take(host.jumpIds.length - 1).toList(),
         );
-        _jump = await SshConnection.connect(repo, jump, verify, prompt);
+        _jump = await SshConnection.connect(
+          repo,
+          jump,
+          verify,
+          prompt,
+          authorize: check,
+        );
         check();
         _socket = await _jump!.client.forwardLocal(host.address, host.port);
       }

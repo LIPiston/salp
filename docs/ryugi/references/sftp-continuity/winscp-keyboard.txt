@@ -1,0 +1,207 @@
+https://winscp.net/eng/docs/ui_explorer_key
+
+Explorer Keyboard Shortcuts :: WinSCP
+Menu
+Toggle search
+WinSCP
+Free
+SFTP, SCP, S3 and FTP client
+for
+Windows
+Home
+News
+Introduction
+Download
+Install
+Documentation
+Forum
+Close
+Search
+Close
+Documentation
+» Using WinSCP »
+Main Window (Explorer Interface)
+»
+Explorer Keyboard Shortcuts
+Navigation
+File Selection
+File Management
+Tab Management
+Service Commands
+File Panels
+Custom
+Advertisement
+Navigation
+F5 – Re-read panel
+Backspace or Alt+Up – Open parent directory
+Ctrl+\ – Open root directory
+Ctrl+H – Open home directory
+Alt+Left – Go back
+Alt+Right – Go forward
+Ctrl+B – Bookmark current directory
+Ctrl+O, Ctrl+L, Alt+D – Display bookmark window
+Ctrl+Alt+T – Toggle tree panel
+File Selection
+Ctrl+Space – Select/deselect file
+Num+ – Select group
+Num- – Deselect group
+Num* – Invert selection
+Ctrl+A – Select all files
+Shift+Ctrl+L – Deselect all files
+Shift+Ctrl+S – Restore selection
+Advertisement
+File Management
+F2 – Rename focused file
+Ctrl+E – Edit focused file
+Shift+Ctrl+E – Edit (create) new file
+Ctrl+T – Download selected files
+Ctrl+M – Download selected files and delete original
+Ctrl+Alt+M – Move/rename selected files
+Ctrl+Alt+L – Add/edit link
+Ctrl+D – Create new folder
+Del – Delete selected files
+Shift+Del – Delete selected files (alternative)
+Alt+Enter – Change properties of selected files
+Shift+Alt+Enter – Calculate sizes of selected directories
+Ctrl+C – Copy the selected files to the clipboard
+Ctrl+V – Paste files, opens path from clipboard, opens
+session URL
+from clipboard
+Tab Management
+Shift+Ctrl+D, Ctrl+W – Close active tab
+Ctrl+N – Open a new tab
+Shift+Ctrl+R – Reconnect session
+Ctrl+Tab, Shift+Ctrl+Tab – Cycle opened tabs
+Alt+1, Alt+2 … Alt+9, Alt+0 – Switch to other opened tab
+Service Commands
+Ctrl+P – Open current session in PuTTY
+Ctrl+Alt+P – Open
+Preferences dialog
+Shift+Ctrl+Q –
+Process queue
+Ctrl+Alt+R –
+Toggle
+automatical refresh of remote directory after operation
+Ctrl+S – Synchronize directories
+Ctrl+U – Keep remote directory up to date
+Shift+Ctrl+T – Open terminal window
+F3 –
+Find file
+Alt+F4 – Quit
+F10 – Menu
+Esc – Cancels reading of remote directory
+Advertisement
+File Panels
+Ctrl+F3 – Sort files in the active panel by name
+Ctrl+F4 – Sort files in the active panel by extension
+Ctrl+F5 – Sort files in the active panel by modification time
+Ctrl+F6 – Sort files in the active panel by size
+Ctrl+F7 – Sort files in the active panel by permissions
+Ctrl+F8 – Sort files in the active panel by owner
+Ctrl+F9 – Sort files in the active panel by group
+Shift+Ctrl+C – Copy names of selected files to the clipboard
+Ctrl+Alt+C – Copy names of selected files including paths to the clipboard
+Shift+Ctrl+P – Copy current remote path to the clipboard
+Ctrl+Alt+H – Toggle hidden and system files displaying
+Ctrl+Alt+F –
+Filter files
+Ctrl+Q – Focus queue view (when visible)
+Ctrl+F – Open
+incremental search
+panel
+Custom
+You can associate
+custom keyboard shorcuts
+with some features.
+Contribute
+Donate
+$19
+$29
+$49
+$99
+$249
+User Approved Software
+Total Downloads:
+279,431,129
+Rating:
+4.8
+out of
+210
+reviews
+SourceForge Review
+Recommend
+Tweet
+Advertisement
+Most Read
+Login Dialog – Configuring Session
+Using Commander Interface
+Installing SFTP/SSH Server on Windows using OpenSSH
+Authentication Progress
+Automate file transfers or file synchronization
+Connect to FTP server or SFTP server
+Bookmark Dialog
+Set up SSH public key authentication
+Connecting to Amazon AWS S3 cloud storage
+Last modified:
+2025-03-31
+by
+martin
+Login
+English
+简体中文
+正體中文 (繁體)
+Česky
+Danish
+Deutsch
+English
+Español (Castellano)
+Eesti keel
+Français
+Hrvatski
+Magyar
+Italiano
+日本語
+한국어
+Lietuvių
+Nederlands
+Polski
+Română
+Русский
+Slovensky
+Srpski
+Українська
+Documentation
+Quick Start
+Guides
+FTP Client
+SFTP Client
+SSH Client
+S3 Client
+Languages
+Scripting
+.NET and COM Library
+Command Line Options
+Portable Use
+Support
+Get Support
+FAQ
+Troubleshooting
+Support Forum
+History
+Bug Tracker
+Associations
+GitHub
+SourceForge
+TeamForge.net
+DokuWiki
+phpBB
+Follow Us
+Facebook
+X
+Mastodon
+Bluesky
+LinkedIn
+RSS News
+© All rights reserved 2000–2026, WinSCP.net
+WinSCP License
+WinSCP Privacy Policy

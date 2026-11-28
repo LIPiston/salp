@@ -1,16 +1,21 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'appearance.dart';
+import 'system_fonts.dart';
+import 'recent_connections.dart';
 import 'host.dart';
+import 'log_policy.dart';
 import 'master_password.dart';
 import 'session_log.dart';
 import 'serial_profile.dart';
+import 'sensitive_authentication.dart';
 import 'vault_cipher.dart';
 
 class Repository {
@@ -18,6 +23,8 @@ class Repository {
   final Directory directory;
   final Uint8List key;
   final hosts = <Host>[];
+  final recentConnections = <RecentConnection>[];
+  final revision = ValueNotifier(0);
   final credentials = <String, Credential>{};
   final knownHosts = <String, String>{};
   final snippets = <String, String>{};
@@ -29,6 +36,8 @@ class Repository {
   Map<String, dynamic> syncBase = {};
   Map<String, dynamic> syncBackup = {};
   String syncEndpoint = '';
+  // Binds local sync history to the remote vault's data key. Never uploaded.
+  String syncKeyPin = '';
   final mcpAgents = <Map<String, dynamic>>[];
   final hostHighlight = <String, Map<String, dynamic>>{};
   bool highlightEnabled = true;
@@ -36,10 +45,15 @@ class Repository {
     {'pattern': 'ERROR', 'color': 0xffe98686},
     {'pattern': 'WARN', 'color': 0xffe1c480},
   ];
+  LogPolicy logPolicy = LogPolicy();
   bool startupAuthentication = false;
+  SensitiveAuthentication sensitiveAuthentication = SensitiveAuthentication();
   int autoLockMinutes = 15;
   bool locked = false;
   int epoch = 0;
+
+  /// Published only by the committed real repository, never by an update draft.
+  final appearance = ValueNotifier(const AppearanceSettings());
   void checkAuthority(int captured) {
     if (locked || captured != epoch) throw StateError("授权上下文已失效");
   }
@@ -77,7 +91,11 @@ class Repository {
     }
     final repo = Repository(directory, base64.decode(encoded));
     await repo.load();
-    await SessionLog.prune(Directory('${directory.path}/logs'));
+    await SystemFontService.instance.restore([repo.appearance.value.uiFontFamily, repo.appearance.value.terminalFontFamily]);
+    await SessionLog.prune(
+      Directory('${directory.path}/logs'),
+      policy: repo.logPolicy,
+    );
     return repo;
   }
 
@@ -93,18 +111,23 @@ class Repository {
 
   Map<String, dynamic> _snapshot() => {
     'version': 1,
+    'logPolicy': logPolicy.toJson(),
     'hosts': hosts.map((h) => h.toJson()).toList(),
+    'recentConnections': recentConnections.map((r) => r.toJson()).toList(),
     'credentials': credentials.map((k, v) => MapEntry(k, v.toJson())),
     'knownHosts': knownHosts,
     'snippets': snippets,
     'serialProfiles': serialProfiles,
     'masterPassword': masterPassword,
     'startupAuthentication': startupAuthentication,
+    'sensitiveAuthentication': sensitiveAuthentication.toJson(),
     'autoLockMinutes': autoLockMinutes,
+    'appearance': appearance.value.toJson(),
     'webDav': webDav,
     'syncBase': syncBase,
     'syncBackup': syncBackup,
     'syncEndpoint': syncEndpoint,
+    'syncKeyPin': syncKeyPin,
     'mcpAgents': mcpAgents,
     'highlightEnabled': highlightEnabled,
     'hostHighlight': hostHighlight,
@@ -118,6 +141,18 @@ class Repository {
         (data['hosts'] as List).map(
           (x) => Host.fromJson(Map<String, dynamic>.from(x as Map)),
         ),
+      );
+    recentConnections
+      ..clear()
+      ..addAll(
+        (data['recentConnections'] as List? ?? [])
+            .map(
+              (j) => RecentConnection.fromJson(
+                Map<String, dynamic>.from(j as Map),
+              ),
+            )
+            .where((r) => hosts.any((h) => h.id == r.hostId))
+            .take(50),
       );
     credentials.clear();
     for (final entry in (data['credentials'] as Map).entries) {
@@ -141,12 +176,20 @@ class Repository {
     masterPassword = data['masterPassword'] == null
         ? null
         : Map<String, String>.from(data['masterPassword'] as Map);
+    logPolicy = LogPolicy.fromJson(
+      Map<String, dynamic>.from(data['logPolicy'] as Map? ?? {}),
+    );
     startupAuthentication = data['startupAuthentication'] == true;
+    sensitiveAuthentication = SensitiveAuthentication(
+      Map<String, dynamic>.from(data['sensitiveAuthentication'] as Map? ?? {}),
+    );
     autoLockMinutes = data['autoLockMinutes'] as int? ?? 15;
+    appearance.value = AppearanceSettings.fromJson(data['appearance']);
     webDav = Map<String, String>.from(data['webDav'] as Map? ?? {});
     syncBase = Map<String, dynamic>.from(data['syncBase'] as Map? ?? {});
     syncBackup = Map<String, dynamic>.from(data['syncBackup'] as Map? ?? {});
     syncEndpoint = data['syncEndpoint'] as String? ?? '';
+    syncKeyPin = data['syncKeyPin'] as String? ?? '';
     hostHighlight
       ..clear()
       ..addAll(
@@ -175,15 +218,20 @@ class Repository {
   Future<void> update(
     void Function(Repository draft) change, {
     int? authority,
+    void Function()? authorize,
   }) {
     final captured = authority ?? epoch;
     final write = _writes.then((_) async {
       checkAuthority(captured);
+      authorize?.call();
       final draft = Repository(directory, key);
       draft._restore(
         jsonDecode(jsonEncode(_snapshot())) as Map<String, dynamic>,
       );
       change(draft);
+      draft.recentConnections.removeWhere(
+        (r) => !draft.hosts.any((h) => h.id == r.hostId),
+      );
       final data = draft._snapshot();
       final bytes = VaultCipher().seal(
         Uint8List.fromList(utf8.encode(jsonEncode(data))),
@@ -195,12 +243,14 @@ class Repository {
       // cannot run in the middle of this commit on the Dart event loop.
       try {
         checkAuthority(captured);
+        authorize?.call();
         temporary.renameSync('${directory.path}/vault.salp');
       } catch (_) {
         if (temporary.existsSync()) temporary.deleteSync();
         rethrow;
       }
       _restore(data);
+      revision.value++;
     });
     // A failed transaction must not poison the queue or become unhandled here.
     _writes = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
@@ -233,6 +283,68 @@ class Repository {
     }, authority: authority);
   }
 
+  bool requiresSensitiveAuthentication(SensitiveAction action) =>
+      masterPassword != null && sensitiveAuthentication.requires(action);
+
+  /// The returned guard remains tied to the password, policy and lock epoch
+  /// checked here. Asynchronous callers must check it before exposing data.
+  Future<void Function()> authorizeSensitive(
+    SensitiveAction action, {
+    required int authority,
+    String? password,
+  }) async {
+    checkAuthority(authority);
+    final verifier = masterPassword == null
+        ? null
+        : Map<String, String>.from(masterPassword!);
+    final policy = jsonEncode(sensitiveAuthentication.toJson());
+    final verification = jsonEncode(verifier);
+    void check() {
+      checkAuthority(authority);
+      if (jsonEncode(masterPassword) != verification ||
+          jsonEncode(sensitiveAuthentication.toJson()) != policy) {
+        throw StateError('保护设置或主密码已变化，请重新验证');
+      }
+    }
+
+    if (verifier != null && sensitiveAuthentication.requires(action)) {
+      if (password == null ||
+          !await MasterPassword.verify(password, verifier)) {
+        throw StateError('当前主密码不正确');
+      }
+    }
+    check();
+    return check;
+  }
+
+  Future<void> setSensitiveAuthentication(
+    SensitiveAction action,
+    bool enabled,
+    String password,
+    int authority,
+  ) async {
+    checkAuthority(authority);
+    final verifier = masterPassword == null
+        ? null
+        : Map<String, String>.from(masterPassword!);
+    if (verifier == null || !await MasterPassword.verify(password, verifier)) {
+      throw StateError('当前主密码不正确');
+    }
+    checkAuthority(authority);
+    await update((draft) {
+      if (!const DeepCollectionEquality().equals(
+        draft.masterPassword,
+        verifier,
+      )) {
+        throw StateError('主密码已变更，请重新验证');
+      }
+      draft.sensitiveAuthentication = draft.sensitiveAuthentication.withAction(
+        action,
+        enabled,
+      );
+    }, authority: authority);
+  }
+
   Future<void> upsert(Host host, Credential credential) {
     host.validate();
     return update((draft) {
@@ -245,6 +357,33 @@ class Repository {
       draft.credentials[host.id] = credential;
     });
   }
+
+  Future<void> recordConnection(String hostId, String kind, {int? authority}) =>
+      update((draft) {
+        if (!draft.hosts.any((h) => h.id == hostId)) return;
+        final previous = draft.recentConnections.firstWhereOrNull(
+          (r) => r.hostId == hostId && r.kind == kind,
+        );
+        draft.recentConnections.removeWhere(
+          (r) => r.hostId == hostId && r.kind == kind,
+        );
+        draft.recentConnections.insert(
+          0,
+          RecentConnection(
+            hostId,
+            kind,
+            DateTime.now().toUtc(),
+            (previous?.count ?? 0) + 1,
+          ),
+        );
+        if (draft.recentConnections.length > 50) {
+          draft.recentConnections.removeLast();
+        }
+      }, authority: authority);
+
+  Future<void> removeRecent(String? id) => update((draft) {
+    draft.recentConnections.removeWhere((r) => id == null || r.id == id);
+  });
 
   Future<void> saveSerialProfile(
     String name,
@@ -335,6 +474,7 @@ class Repository {
     Map<String, dynamic> entries, {
     required Map<String, dynamic> base,
     required String endpoint,
+    required String keyPin,
     required Map<String, dynamic> backup,
     required int authority,
     Map<String, String>? verifier,
@@ -342,6 +482,12 @@ class Repository {
   }) async {
     checkAuthority(authority);
     validateSyncEntries(entries);
+    if (keyPin.isNotEmpty && !RegExp(r'^[0-9a-f]{64}$').hasMatch(keyPin)) {
+      throw const FormatException('同步数据密钥指纹格式无效');
+    }
+    if (endpoint.isEmpty != keyPin.isEmpty) {
+      throw const FormatException('同步地址与数据密钥指纹不匹配');
+    }
     await update((draft) {
       if (expected != null &&
           !const DeepCollectionEquality().equals(
@@ -355,6 +501,7 @@ class Repository {
       draft.syncBase = base;
       draft.syncBackup = backup;
       draft.syncEndpoint = endpoint;
+      draft.syncKeyPin = keyPin;
     }, authority: authority);
   }
 
@@ -372,7 +519,8 @@ class Repository {
         jsonDecode(jsonEncode(expectedEntries)) as Map<String, dynamic>;
     final backup =
         jsonDecode(jsonEncode(expectedBackup)) as Map<String, dynamic>;
-    if (!{'local', 'remote', 'undo'}.contains(version) ||
+    if (!({'local', 'remote', 'undo'}.contains(version) ||
+            RegExp(r'^remote:[0-9]+$').hasMatch(version)) ||
         backup[version] is! Map) {
       throw const FormatException('所选备份不存在');
     }

@@ -8,8 +8,9 @@ import 'package:xterm/ui.dart';
 import '../core/vnc.dart';
 
 class VncView extends StatefulWidget {
-  const VncView({super.key, required this.session});
+  const VncView({super.key, required this.session, this.workspaceActions});
   final VncSession session;
+  final Widget? workspaceActions;
   @override
   State<VncView> createState() => _VncViewState();
 }
@@ -208,6 +209,7 @@ class _VncViewState extends State<VncView> {
                 ),
               ),
               Text('${session.width}×${session.height}'),
+              if (widget.workspaceActions != null) widget.workspaceActions!,
               IconButton(
                 tooltip: keyboardShown ? '隐藏键盘' : '显示键盘',
                 onPressed: session.connected && !session.locked

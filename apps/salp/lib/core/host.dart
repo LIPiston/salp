@@ -14,11 +14,13 @@ class Host {
     this.group = '',
     this.protocol = Protocol.ssh,
     this.jumpIds = const [],
+    this.probe = const HostProbeSettings(),
   });
   final String id, name, address, username, group;
   final int port;
   final Protocol protocol;
   final List<String> jumpIds;
+  final HostProbeSettings probe;
   String get endpoint => '[$address]:$port';
   String get label => name.isEmpty ? address : name;
   static String newId() => base64Url.encode(VaultCipher.randomBytes(12));
@@ -31,6 +33,7 @@ class Host {
     'group': group,
     'protocol': protocol.name,
     'jumps': jumpIds,
+    'probe': probe.toJson(),
   };
   factory Host.fromJson(Map<String, dynamic> j) => Host(
     id: j['id'] as String,
@@ -41,6 +44,7 @@ class Host {
     group: j['group'] as String? ?? '',
     protocol: Protocol.values.byName(j['protocol'] as String? ?? 'ssh'),
     jumpIds: List<String>.from(j['jumps'] as List? ?? []),
+    probe: HostProbeSettings.fromJson(j['probe']),
   );
   void validate() {
     if (address.trim().isEmpty ||
@@ -82,4 +86,24 @@ class Credential {
     passphrase: j['passphrase'] as String? ?? '',
     useAgent: j['useAgent'] == true,
   );
+}
+
+class HostProbeSettings {
+  const HostProbeSettings({this.enabled = false, this.intervalSeconds = 300});
+  static const intervals = [15, 30, 60, 300, 900, 1800];
+  final bool enabled;
+  final int intervalSeconds;
+  bool get persistent => intervalSeconds < 60;
+  Map<String, dynamic> toJson() => {
+    'enabled': enabled,
+    'intervalSeconds': intervalSeconds,
+  };
+  factory HostProbeSettings.fromJson(Object? json) => json is Map
+      ? HostProbeSettings(
+          enabled: json['enabled'] == true,
+          intervalSeconds: intervals.contains(json['intervalSeconds'])
+              ? json['intervalSeconds'] as int
+              : 300,
+        )
+      : const HostProbeSettings();
 }

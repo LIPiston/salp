@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/repository.dart';
 import '../core/session_log.dart';
 import 'dialogs.dart';
+import 'log_settings_dialog.dart';
 
 class LogsDialog extends StatefulWidget {
   const LogsDialog({super.key, required this.repository, this.audit = false});
@@ -30,7 +31,10 @@ class _LogsDialogState extends State<LogsDialog> {
       final dir = Directory(
         '${widget.repository.directory.path}/${widget.audit ? 'mcp-audit' : 'logs'}',
       );
-      await SessionLog.prune(dir);
+      await SessionLog.prune(
+        dir,
+        policy: widget.audit ? null : widget.repository.logPolicy,
+      );
       final list = await dir.exists()
           ? await dir
                 .list()
@@ -84,7 +88,7 @@ class _LogsDialogState extends State<LogsDialog> {
                 Text(
                   widget.audit
                       ? '只含调用元数据，不含命令、文件路径、输出或密钥；本机加密，保留7天。started缺少结果表示操作结果未知。'
-                      : '仅显示主动开启记录的会话。日志含原始输出，可能含机密；只保存在本机，7 天后自动清理。',
+                      : '仅显示主动开启记录的会话；已有日志可能包含原始机密。当前设置：${widget.repository.logPolicy.description}',
                 ),
                 if (error != null) Text(error!),
                 if (busy) const LinearProgressIndicator(),
@@ -100,8 +104,10 @@ class _LogsDialogState extends State<LogsDialog> {
                               onTap: busy ? null : () => open(file),
                               trailing: IconButton(
                                 icon: const Icon(Icons.delete_outline),
-                                tooltip: '删除日志',
-                                onPressed: busy
+                                tooltip: SessionLog.isActive(file)
+                                    ? '请先停止记录，再删除活动日志'
+                                    : '删除日志',
+                                onPressed: busy || SessionLog.isActive(file)
                                     ? null
                                     : () async {
                                         if (!await confirmDialog(
@@ -132,6 +138,23 @@ class _LogsDialogState extends State<LogsDialog> {
             ),
     ),
     actions: [
+      if (!widget.audit && content == null)
+        TextButton(
+          onPressed: busy
+              ? null
+              : () async {
+                  await showDialog<bool>(
+                    context: context,
+                    builder: (_) =>
+                        LogSettingsDialog(repository: widget.repository),
+                  );
+                  if (mounted) {
+                    await load();
+                    if (mounted) setState(() {});
+                  }
+                },
+          child: const Text('日志设置'),
+        ),
       if (content != null)
         TextButton(
           onPressed: () => setState(() => content = null),

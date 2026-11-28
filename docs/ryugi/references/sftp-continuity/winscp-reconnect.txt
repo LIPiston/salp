@@ -1,0 +1,197 @@
+https://winscp.net/eng/docs/ui_pref_resume
+
+The Endurance Page (Preferences Dialog) :: WinSCP
+Menu
+Toggle search
+WinSCP
+Free
+SFTP, SCP, S3 and FTP client
+for
+Windows
+Home
+News
+Introduction
+Download
+Install
+Documentation
+Forum
+Close
+Search
+Close
+Documentation
+» Configuration »
+Preferences Dialog
+»
+Transfer
+»
+The Endurance Page (Preferences Dialog)
+The
+Endurance page
+on the
+Preferences dialog
+allows you to configure support for automatic
+transfer resuming
+and reconnecting.
+Advertisement
+Refer to documentation of page sections:
+Transfer Resume / Transfer to Temporary Filename
+Automatic Reconnect
+Further Reading
+Transfer Resume / Transfer to Temporary Filename
+WinSCP is able to
+transfer files to temporary filename
+first, renaming it to the target name only once the transfer successfully finishes. This allows for
+automatic transfer resume
+; as well as preserving the existing target file for duration of the transfer (what is particularly useful when updating frequently accessed files on web sites).
+Transfer to temporary filename is supported with
+SFTP protocol
+only and only for
+binary transfers
+. However with other protocols you can resume transfers also
+manually
+. Though the option still has some effect with the
+FTP
+protocol, it controls whether a file transfer is automatically resumed, after a connection is restored, when it breaks in a middle of a file transfer, or if the transfer restarts from the beginning.
+In
+scripting
+,  use
+-resumesupport
+switch of
+file transfer commands
+. In .NET assembly, use
+TransferOptions.ResumeSupport
+property.
+Automatic Reconnect
+Use the
+Automatically reconnect session, if it breaks during transfer
+checkbox to enable reconnection of the session (and resuming transfer) when it breaks while transferring files. This is supported with
+SFTP
+and
+FTP
+protocols.
+Use the
+Automatically reconnect session, if it breaks while idle
+checkbox to enable automatic reconnection of the active session, while WinSCP is idle.
+Use the
+Automatically reconnect session, if it breaks while inactive
+checkbox to enable automatic reconnection of inactive sessions, while WinSCP is idle. If the reconnection needs any interactive with the user, it’s postponed until the session is activated.
+Advertisement
+In
+Reconnect after
+configure how long will WinSCP wait before reconnection attempt. Note that you can always force earlier attempt manually. The setting applies for foreground sessions only. For
+background transfers
+the interval is always 2 seconds.
+Use the
+Automatically reconnect session, if it stalls
+checkbox to enable automatic reconnection of session, when the server stopped responding. Use
+Reconnect after
+to set how long should WinSCP keep waiting for response. Note that this value should be higher than
+Server response timeout
+. This is supported with
+SFTP
+and
+SCP
+protocols.
+In
+Keep reconnecting for
+configure maximal time WinSCP should attempt to reconnect. Use
+Unlimited
+to allow WinSCP reconnect indefinitely.
+Further Reading
+Read more about
+Preferences dialog
+and its other
+pages
+.
+Contribute
+Donate
+$19
+$29
+$49
+$99
+$249
+User Approved Software
+Total Downloads:
+279,431,129
+Rating:
+4.8
+out of
+210
+reviews
+SourceForge Review
+Recommend
+Tweet
+Advertisement
+Most Read
+Login Dialog – Configuring Session
+Using Commander Interface
+Installing SFTP/SSH Server on Windows using OpenSSH
+Authentication Progress
+Automate file transfers or file synchronization
+Connect to FTP server or SFTP server
+Bookmark Dialog
+Set up SSH public key authentication
+Connecting to Amazon AWS S3 cloud storage
+Last modified:
+2026-10-14
+by
+martin
+Login
+English
+简体中文
+正體中文 (繁體)
+Česky
+Danish
+Deutsch
+English
+Español (Castellano)
+Eesti keel
+Français
+Hrvatski
+Magyar
+Italiano
+日本語
+한국어
+Lietuvių
+Nederlands
+Polski
+Română
+Русский
+Slovensky
+Srpski
+Українська
+Documentation
+Quick Start
+Guides
+FTP Client
+SFTP Client
+SSH Client
+S3 Client
+Languages
+Scripting
+.NET and COM Library
+Command Line Options
+Portable Use
+Support
+Get Support
+FAQ
+Troubleshooting
+Support Forum
+History
+Bug Tracker
+Associations
+GitHub
+SourceForge
+TeamForge.net
+DokuWiki
+phpBB
+Follow Us
+Facebook
+X
+Mastodon
+Bluesky
+LinkedIn
+RSS News
+© All rights reserved 2000–2026, WinSCP.net
+WinSCP License
+WinSCP Privacy Policy

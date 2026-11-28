@@ -1,0 +1,176 @@
+{
+  "environment": "niri nested on isolated Xvfb; app uses native Wayland",
+  "binary_sha256": "da026f56f55fef2d03abc25c0f7ae6c1fb576b9e2194f3c5ab9f120f1f6a9c15",
+  "checks": [
+    "launch while locked, render after unlock",
+    "release resize 600, 1000, 800 logical px",
+    "release closes normally",
+    "1.5→1→1.25→2→1.5: full surface, metrics, 20 native clicks, 5 native keys; Dart state survives remaps"
+  ],
+  "wayland_display": "wayland-2",
+  "outputs": {
+    "winit": {
+      "name": "winit",
+      "make": "Smithay",
+      "model": "Winit",
+      "serial": null,
+      "physical_size": null,
+      "modes": [
+        {
+          "width": 1280,
+          "height": 800,
+          "refresh_rate": 60000,
+          "is_preferred": true
+        }
+      ],
+      "current_mode": 0,
+      "is_custom_mode": true,
+      "vrr_supported": false,
+      "vrr_enabled": false,
+      "logical": {
+        "x": 0,
+        "y": 0,
+        "width": 853,
+        "height": 533,
+        "scale": 1.5,
+        "transform": "Flipped180"
+      }
+    }
+  },
+  "mapped_while_locked": true,
+  "renderer_started_while_locked": true,
+  "parent_buffer_precedes_flutter": true,
+  "scales": [
+    {
+      "pid": 361577,
+      "frames": 27,
+      "dpr": 2.0,
+      "physical": [
+        1706.0,
+        1066.0
+      ],
+      "logical": [
+        853.0,
+        533.0
+      ],
+      "taps": 4,
+      "keys": 1,
+      "target": "se",
+      "pointer": [
+        640.5,
+        400.5
+      ],
+      "output_scale": 1.5,
+      "screenshot_pixels": [
+        1280,
+        800
+      ],
+      "window_id": 3
+    },
+    {
+      "pid": 361577,
+      "frames": 51,
+      "dpr": 1.0,
+      "physical": [
+        1280.0,
+        800.0
+      ],
+      "logical": [
+        1280.0,
+        800.0
+      ],
+      "taps": 8,
+      "keys": 2,
+      "target": "se",
+      "pointer": [
+        960.0,
+        600.0
+      ],
+      "output_scale": 1,
+      "screenshot_pixels": [
+        1280,
+        800
+      ],
+      "window_id": 4
+    },
+    {
+      "pid": 361577,
+      "frames": 77,
+      "dpr": 2.0,
+      "physical": [
+        2048.0,
+        1280.0
+      ],
+      "logical": [
+        1024.0,
+        640.0
+      ],
+      "taps": 12,
+      "keys": 3,
+      "target": "se",
+      "pointer": [
+        768.0,
+        480.0
+      ],
+      "output_scale": 1.25,
+      "screenshot_pixels": [
+        1280,
+        800
+      ],
+      "window_id": 5
+    },
+    {
+      "pid": 361577,
+      "frames": 100,
+      "dpr": 2.0,
+      "physical": [
+        1280.0,
+        800.0
+      ],
+      "logical": [
+        640.0,
+        400.0
+      ],
+      "taps": 16,
+      "keys": 4,
+      "target": "se",
+      "pointer": [
+        480.0,
+        300.0
+      ],
+      "output_scale": 2,
+      "screenshot_pixels": [
+        1280,
+        800
+      ],
+      "window_id": 5
+    },
+    {
+      "pid": 361577,
+      "frames": 123,
+      "dpr": 2.0,
+      "physical": [
+        1706.0,
+        1066.0
+      ],
+      "logical": [
+        853.0,
+        533.0
+      ],
+      "taps": 20,
+      "keys": 5,
+      "target": "se",
+      "pointer": [
+        640.5,
+        400.5
+      ],
+      "output_scale": 1.5,
+      "screenshot_pixels": [
+        1280,
+        800
+      ],
+      "window_id": 5
+    }
+  ],
+  "passed": true
+}

@@ -1,0 +1,39 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:salp/ui/dialogs.dart';
+
+import 'settings_workspace_test.dart' show setup;
+
+void main() {
+  testWidgets('settings search locates MCP inside settings', (tester) async {
+    await setup(tester);
+    await tester.tap(find.byTooltip('设置'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings-search')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('settings-search')), 'MCP');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('settings-result-mcp')));
+    await tester.pumpAndSettle();
+    expect(find.text('MCP 服务与客户端'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('host editing occupies a page and preserves draft across tabs', (
+    tester,
+  ) async {
+    await setup(tester);
+    await tester.tap(find.text('前往主机'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新建主机').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(HostEditor), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.byTooltip('返回主机'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.pumpAndSettle();
+    expect(find.byType(HostEditor), findsNothing);
+    await tester.tap(find.byKey(const Key('page-tab-hosts')));
+    await tester.pumpAndSettle();
+    expect(find.byType(HostEditor), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+}
