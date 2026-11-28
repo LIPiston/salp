@@ -57,6 +57,7 @@ jobs:
   publish:
     name: Update nightly prerelease
     needs: [source, windows, linux, android]
+    if: ${{ !cancelled() && needs.source.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -65,8 +66,12 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       SOURCE_SHA: ${{ needs.source.outputs.sha }}
+      WINDOWS_RESULT: ${{ needs.windows.result }}
+      LINUX_RESULT: ${{ needs.linux.result }}
+      ANDROID_RESULT: ${{ needs.android.result }}
     steps:
       - name: Download all tested platform packages
+        continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: salp-nightly-*
@@ -77,21 +82,82 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          mv dist/salp-windows-x64.zip dist/salp-windows-x64-nightly.zip
-          for asset in \
-            salp-linux-x64-nightly.deb \
-            salp-linux-x64-nightly.pkg.tar.zst \
-            salp-linux-x64-nightly.flatpak \
-            salp-windows-x64-nightly.zip \
-            salp-windows-x64-nightly-setup.exe \
-            salp-android-arm64-v8a-nightly.apk \
-            salp-android-x86_64-nightly.apk; do
-            test -s "dist/$asset"
-          done
-          (
-            cd dist
-            sha256sum -- *.deb *.pkg.tar.zst *.flatpak *.zip *.exe *.apk > SHA256SUMS
+          mkdir -p dist
+          if [ -s dist/salp-windows-x64.zip ]; then
+            mv dist/salp-windows-x64.zip dist/salp-windows-x64-nightly.zip
+          fi
+
+          linux_assets=(
+            salp-linux-x64-nightly.deb
+            salp-linux-x64-nightly.pkg.tar.zst
+            salp-linux-x64-nightly.flatpak
           )
+          windows_assets=(
+            salp-windows-x64-nightly.zip
+            salp-windows-x64-nightly-setup.exe
+          )
+          android_assets=(
+            salp-android-arm64-v8a-nightly.apk
+            salp-android-x86_64-nightly.apk
+          )
+          all_assets=("${linux_assets[@]}" "${windows_assets[@]}" "${android_assets[@]}")
+
+          present=()
+          missing=()
+          for asset in "${all_assets[@]}"; do
+            if [ -s "dist/$asset" ]; then
+              present+=("$asset")
+            else
+              missing+=("$asset")
+            fi
+          done
+
+          if ((${#present[@]} > 0)); then
+            (cd dist && sha256sum -- "${present[@]}" > SHA256SUMS)
+          else
+            rm -f dist/SHA256SUMS
+          fi
+
+          join_with() {
+            local separator="$1"
+            shift
+            local first=1 item
+            for item in "$@"; do
+              if ((first)); then
+                printf '%s' "$item"
+                first=0
+              else
+                printf '%s%s' "$separator" "$item"
+              fi
+            done
+          }
+
+          platform_row() {
+            local label="$1"
+            local result="$2"
+            shift 2
+            local names=("$@")
+            local name
+            local -a found=()
+            local -a lost=()
+            local -a details=()
+            for name in "${names[@]}"; do
+              if [ -s "dist/$name" ]; then
+                found+=("$name")
+              else
+                lost+=("$name")
+              fi
+            done
+            if ((${#found[@]} > 0)); then
+              details+=("present: $(join_with ', ' "${found[@]}")")
+            fi
+            if ((${#lost[@]} > 0)); then
+              details+=("missing: $(join_with ', ' "${lost[@]}")")
+              details+=("build failed or artifact not uploaded")
+            fi
+            printf '| %s | %s | %s |\n' "$label" "$result" "$(join_with '; ' "${details[@]}")"
+          }
+
           built_at="$(date -u '+%Y-%m-%d %H:%M UTC')"
           {
             echo '# salp nightly'
@@ -100,23 +166,29 @@ jobs:
             echo "Build time: $built_at"
             echo "Workflow run: $RUN_URL"
             echo
-            echo '| Platform | Packages |'
-            echo '| --- | --- |'
-            echo '| Linux x86_64 | Debian/Ubuntu .deb, Arch .pkg.tar.zst, Flatpak .flatpak |'
-            echo '| Windows x64 | Portable .zip and per-user -setup.exe installer |'
-            echo '| Android | Separate arm64-v8a (ARMv8) and x86_64 APKs |'
+            echo '| Platform | Build result | Artifacts |'
+            echo '| --- | --- | --- |'
+            platform_row 'Linux x86_64' "$LINUX_RESULT" "${linux_assets[@]}"
+            platform_row 'Windows x64' "$WINDOWS_RESULT" "${windows_assets[@]}"
+            platform_row 'Android' "$ANDROID_RESULT" "${android_assets[@]}"
             echo
-            echo 'This prerelease is updated in place after all nightly platform builds succeed.'
+            echo 'A missing artifact means that platform build failed or did not upload it in this run.'
+            echo 'This prerelease is updated in place even when one or more platform builds fail or are skipped.'
             echo 'Android APKs use the persistent nightly signing key; desktop packages are not code-signed.'
             echo 'Linux native packages require glibc 2.35+, GTK 3 and Secret Service; Flatpak uses GNOME 49.'
             echo 'The Flatpak local terminal runs inside its sandbox.'
             echo 'Desktop packages include build-info.json, source archives and third-party licenses.'
-            echo 'Verify the download using the attached SHA256SUMS file.'
+            if ((${#present[@]} > 0)); then
+              echo 'Verify the download using the attached SHA256SUMS file.'
+            else
+              echo 'No platform packages were produced in this run, so this release carries release notes only.'
+            fi
           } > release-notes.md
-      - name: Update nightly branch and tag after a successful build
+      - name: Align nightly branch and tag with this run's source
         run: |
           set -euo pipefail
-          # Both refs intentionally track the same successfully tested main commit.
+          # The fixed nightly release is updated even when a platform job fails, so
+          # both refs must describe the source commit recorded in the release notes.
           for ref in heads/nightly tags/nightly; do
             if gh api "repos/$GH_REPO/git/ref/$ref" --silent; then
               gh api --method PATCH "repos/$GH_REPO/git/refs/$ref" \
@@ -129,19 +201,50 @@ jobs:
       - name: Create or update the fixed nightly prerelease
         run: |
           set -euo pipefail
+          known_assets=(
+            salp-linux-x64-nightly.deb
+            salp-linux-x64-nightly.pkg.tar.zst
+            salp-linux-x64-nightly.flatpak
+            salp-windows-x64-nightly.zip
+            salp-windows-x64-nightly-setup.exe
+            salp-android-arm64-v8a-nightly.apk
+            salp-android-x86_64-nightly.apk
+            SHA256SUMS
+          )
+
           if gh release view nightly > /dev/null 2>&1; then
-            gh release upload nightly dist/* --clobber
             gh release edit nightly \
               --title 'salp nightly' --notes-file release-notes.md \
               --prerelease --latest=false --draft=false --target "$SOURCE_SHA"
+            existing_assets="$(gh release view nightly --json assets --jq '.assets[].name')"
+            for asset in "${known_assets[@]}"; do
+              if [ -s "dist/$asset" ]; then
+                continue
+              fi
+              if printf '%s\n' "$existing_assets" | grep -Fxq -- "$asset"; then
+                gh release delete-asset nightly "$asset" --yes
+              fi
+            done
           else
-            gh release create nightly dist/* \
+            gh release create nightly \
               --title 'salp nightly' --notes-file release-notes.md \
-              --prerelease --latest=false --verify-tag --target "$SOURCE_SHA"
+              --prerelease --latest=false --draft=false --verify-tag --target "$SOURCE_SHA"
           fi
+
+          uploads=()
+          for asset in "${known_assets[@]}"; do
+            if [ -s "dist/$asset" ]; then
+              uploads+=("dist/$asset")
+            fi
+          done
+          if ((${#uploads[@]} > 0)); then
+            gh release upload nightly "${uploads[@]}" --clobber
+          fi
+
           {
             echo '### Nightly prerelease published'
             echo
             echo "Source commit: \`$SOURCE_SHA\`"
+            echo "Platform results: Linux=$LINUX_RESULT Windows=$WINDOWS_RESULT Android=$ANDROID_RESULT"
             gh release view nightly --json url --jq '.url'
           } >> "$GITHUB_STEP_SUMMARY"
