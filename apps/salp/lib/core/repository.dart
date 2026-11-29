@@ -47,6 +47,9 @@ class Repository {
   ];
   LogPolicy logPolicy = LogPolicy();
   bool startupAuthentication = false;
+  // Close-to-tray is a desktop window preference. It stays local and is not
+  // part of syncEntries().
+  bool closeToTray = false;
   SensitiveAuthentication sensitiveAuthentication = SensitiveAuthentication();
   int autoLockMinutes = 15;
   bool locked = false;
@@ -120,6 +123,7 @@ class Repository {
     'serialProfiles': serialProfiles,
     'masterPassword': masterPassword,
     'startupAuthentication': startupAuthentication,
+    'closeToTray': closeToTray,
     'sensitiveAuthentication': sensitiveAuthentication.toJson(),
     'autoLockMinutes': autoLockMinutes,
     'appearance': appearance.value.toJson(),
@@ -180,6 +184,7 @@ class Repository {
       Map<String, dynamic>.from(data['logPolicy'] as Map? ?? {}),
     );
     startupAuthentication = data['startupAuthentication'] == true;
+    closeToTray = data['closeToTray'] == true;
     sensitiveAuthentication = SensitiveAuthentication(
       Map<String, dynamic>.from(data['sensitiveAuthentication'] as Map? ?? {}),
     );

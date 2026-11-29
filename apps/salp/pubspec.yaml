@@ -24,6 +24,8 @@ dependencies:
   path_provider: ^2.1.6
   file_picker: ^13.4.1
   flutter_pty: ^0.4.2
+  tray_manager: 0.9.1
+  window_manager: 0.7.1
   dart_mosh:
     path: third_party/dart_mosh
 
@@ -37,5 +39,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/icons/tray.png
     - assets/licenses/FreeRDP.txt
     - assets/licenses/OpenSSL.txt

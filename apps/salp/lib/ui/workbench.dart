@@ -78,9 +78,53 @@ typedef MasterPasswordCheck = Future<bool> Function(
   Map<String, String> verifier,
 );
 
+/// Owns the workbench resource shutdown so the desktop tray can wait for MCP
+/// and its audit log before the native window destroys the isolate. The close
+/// hook runs at most once; every caller awaits the same future.
+class WorkbenchShutdown {
+  Future<void> Function()? _close;
+  Future<void>? _done;
+
+  /// Registers the mounted workbench's closer. A shutdown that already ran
+  /// cannot be undone, so the new hook is left unregistered.
+  @visibleForTesting
+  void attach(Future<void> Function() close) {
+    if (_done == null) _close = close;
+  }
+
+  /// Forgets [close] when that workbench is disposed without quitting.
+  @visibleForTesting
+  void detach(Future<void> Function() close) {
+    if (_close == close) _close = null;
+  }
+
+  /// Closes workbench resources once. Reentrant calls share the first future,
+  /// including calls made after it completed.
+  Future<void> shutdown() {
+    final done = _done;
+    if (done != null) return done;
+    return _done = _runClose();
+  }
+
+  Future<void> _runClose() async {
+    final close = _close;
+    _close = null;
+    if (close != null) await close();
+  }
+}
+
 class Workbench extends StatefulWidget {
-  const Workbench({super.key, required this.repository, this.verifyPassword});
+  const Workbench({
+    super.key,
+    required this.repository,
+    this.verifyPassword,
+    this.shutdown,
+  });
   final Repository repository;
+
+  /// Lets the desktop quit path await MCP/audit shutdown while the window may
+  /// still be hidden. Normal widget disposal also uses it, exactly once.
+  final WorkbenchShutdown? shutdown;
 
   /// Overridable only so lock-race tests can hold verification open at a
   /// deterministic barrier. Production always uses [MasterPassword.verify].
@@ -106,6 +150,11 @@ class _WorkbenchState extends State<Workbench>
   String? scriptSelection;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   late final McpServer mcp;
+  Future<void>? _shutdownFuture;
+
+  /// Test seam: lets lifecycle tests start/observe the MCP server owned here.
+  @visibleForTesting
+  McpServer get mcpServer => mcp;
   bool _approving = false;
   bool _recoveryReported = false;
   int _authGeneration = 0;
@@ -186,6 +235,7 @@ class _WorkbenchState extends State<Workbench>
   @override
   void initState() {
     super.initState();
+    widget.shutdown?.attach(_shutdownResources);
     _sessionEntry = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 240),
@@ -280,6 +330,17 @@ class _WorkbenchState extends State<Workbench>
     });
   }
 
+  @override
+  void didUpdateWidget(Workbench oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.shutdown != widget.shutdown) {
+      oldWidget.shutdown?.detach(_shutdownResources);
+      widget.shutdown?.attach(_shutdownResources);
+    }
+  }
+
+  Future<void> _shutdownResources() => _shutdownFuture ??= mcp.close();
+
   Future<void> reportRecovery() async {
     if (!Platform.isAndroid || _recoveryReported || locked || !mounted) return;
     try {
@@ -313,6 +374,7 @@ class _WorkbenchState extends State<Workbench>
 
   @override
   void dispose() {
+    widget.shutdown?.detach(_shutdownResources);
     _authGeneration++;
     idleTimer?.cancel();
     repo.revision.removeListener(reconcileProbes);
@@ -320,7 +382,7 @@ class _WorkbenchState extends State<Workbench>
       probe.dispose();
     }
     PlatformLock.stop();
-    unawaited(mcp.close());
+    unawaited(_shutdownResources());
     _activityFocus.dispose();
     for (final tab in tabs) {
       tab.paneFocus.dispose();

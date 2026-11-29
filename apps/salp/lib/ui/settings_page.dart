@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
 
 import '../core/appearance.dart';
+import '../core/desktop_tray.dart';
 import '../core/repository.dart';
 import '../core/master_password.dart';
 import '../core/sync_service.dart';
@@ -119,7 +120,7 @@ class SettingsPageState extends State<SettingsPage> {
     SettingsSection.security: '安全 主密码 锁定 敏感操作 身份核验',
     SettingsSection.sync: '同步 WebDAV 备份',
     SettingsSection.mcp: 'MCP 服务 客户端 agent 监听 审批 密钥',
-    SettingsSection.general: '关于 版本 许可证',
+    SettingsSection.general: '关于 版本 许可证 关闭 窗口 系统托盘',
   };
   bool busy = false;
   String? error;
@@ -683,6 +684,26 @@ class SettingsPageState extends State<SettingsPage> {
   );
 
   List<Widget> _general() => [
+    if (closeToTraySupported(isAndroid: Platform.isAndroid))
+      SettingsGroup(
+        key: _anchors.putIfAbsent('关闭窗口', GlobalKey.new),
+        title: '关闭窗口',
+        description: '仅桌面端。开启且系统托盘可用时，关闭窗口会隐藏到托盘，MCP 继续运行。',
+        children: [
+          SettingsRow(
+            label: '关闭后保留在系统托盘',
+            description: widget.repository.closeToTray
+                ? '关闭窗口只会隐藏；请从托盘菜单选择“退出”来结束应用。'
+                : '关闭窗口会退出应用。',
+            controlWidth: 64,
+            control: Switch(
+              key: const Key('settings-close-to-tray'),
+              value: widget.repository.closeToTray,
+              onChanged: busy ? null : _setCloseToTray,
+            ),
+          ),
+        ],
+      ),
     SettingsGroup(
       key: _anchors.putIfAbsent('关于 salp', GlobalKey.new),
       title: '关于 salp',
@@ -967,6 +988,16 @@ class SettingsPageState extends State<SettingsPage> {
       ],
     ),
   ];
+
+  Future<void> _setCloseToTray(bool value) async {
+    await _securityWrite(
+      () => widget.repository.update(
+        (draft) => draft.closeToTray = value,
+        authority: authority,
+      ),
+      '保留托盘设置未保存，已恢复上一值',
+    );
+  }
 
   Future<bool> _securityWrite(Future<void> Function() action, String failure) =>
       _track(() async {
