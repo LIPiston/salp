@@ -56,6 +56,7 @@ class _DeferredKeyPicker extends FilePickerPlatform {
 
 Future<void> chooseProtocol(WidgetTester tester, String protocol) async {
   await tester.ensureVisible(find.byType(DropdownButtonFormField<Protocol>));
+  await tester.pumpAndSettle();
   await tester.tap(find.byType(DropdownButtonFormField<Protocol>));
   await tester.pumpAndSettle();
   await tester.tap(find.text(protocol).last);
@@ -65,6 +66,7 @@ Future<void> chooseProtocol(WidgetTester tester, String protocol) async {
 Future<Repository> openEditor(
   WidgetTester tester, {
   Host? host,
+  Credential? credential,
   List<Host> others = const [],
 }) async {
   tester.view.physicalSize = const Size(1280, 1000);
@@ -77,6 +79,9 @@ Future<Repository> openEditor(
   addTearDown(() => dir.delete(recursive: true));
   final repo = Repository(dir, Uint8List(32));
   if (host != null) repo.hosts.add(host);
+  if (host != null && credential != null) {
+    repo.credentials[host.id] = credential;
+  }
   repo.hosts.addAll(others);
   await tester.pumpWidget(
     MaterialApp(
@@ -110,6 +115,75 @@ void main() {
     await tester.enterText(input('端口'), '2222');
     await chooseProtocol(tester, 'VNC');
     expect(tester.widget<TextField>(input('端口')).controller!.text, '2222');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('auth fields follow protocol and retain saved credentials', (
+    tester,
+  ) async {
+    final host = Host(id: 'desk', name: '桌面主机', address: 'desk.example.test');
+    final repo = await openEditor(
+      tester,
+      host: host,
+      credential: const Credential(
+        password: 'saved-password',
+        privateKey: 'saved-private-key',
+        passphrase: 'saved-passphrase',
+        useAgent: true,
+      ),
+    );
+    expect(input('密码'), findsOneWidget);
+    expect(input('私钥口令'), findsOneWidget);
+    expect(find.text('已加载私钥（加密保存）'), findsOneWidget);
+
+    await chooseProtocol(tester, 'VNC');
+    expect(input('密码'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(input('密码')).controller!.text,
+      'saved-password',
+    );
+    expect(input('私钥口令'), findsNothing);
+    expect(find.text('选择私钥'), findsNothing);
+    expect(find.text('使用本机 ssh-agent'), findsNothing);
+
+    await chooseProtocol(tester, 'RDP');
+    expect(input('密码'), findsOneWidget);
+    expect(input('私钥口令'), findsNothing);
+    expect(find.text('使用本机 ssh-agent'), findsNothing);
+
+    await chooseProtocol(tester, 'TELNET');
+    expect(input('密码'), findsNothing);
+    expect(input('私钥口令'), findsNothing);
+    expect(find.textContaining('Telnet 不内置认证'), findsOneWidget);
+
+    await chooseProtocol(tester, 'SSH');
+    expect(
+      tester.widget<TextField>(input('密码')).controller!.text,
+      'saved-password',
+    );
+    expect(
+      tester.widget<TextField>(input('私钥口令')).controller!.text,
+      'saved-passphrase',
+    );
+    expect(find.text('已加载私钥（加密保存）'), findsOneWidget);
+    await tester.enterText(input('密码'), 'updated-password');
+    await tester.runAsync(() async {
+      await tester.tap(find.widgetWithText(FilledButton, '保存主机'));
+      for (
+        var i = 0;
+        i < 200 && find.byType(HostEditor).evaluate().isNotEmpty;
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(find.byType(HostEditor), findsNothing);
+    expect(repo.credentials[host.id]!.password, 'updated-password');
+    expect(repo.credentials[host.id]!.privateKey, 'saved-private-key');
+    expect(repo.credentials[host.id]!.passphrase, 'saved-passphrase');
+    expect(repo.credentials[host.id]!.useAgent, isTrue);
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -115,7 +115,7 @@ class SettingsPageState extends State<SettingsPage> {
   bool _categoryDetail = false, _mcpAuthorized = false;
   final _mcpKey = GlobalKey();
   static const _searchTerms = {
-    SettingsSection.appearance: '外观 主题 颜色预设 界面字体 字号 背景 图片 URL',
+    SettingsSection.appearance: '外观 主题 颜色预设 界面字体 字号 背景 图片 URL 状态栏 详细提示 本地终端 串口',
     SettingsSection.terminal: '终端 字体 字号 输出 着色 快捷键',
     SettingsSection.security: '安全 主密码 锁定 敏感操作 身份核验',
     SettingsSection.sync: '同步 WebDAV 备份',
@@ -128,8 +128,11 @@ class SettingsPageState extends State<SettingsPage> {
   final terminalFont = TextEditingController();
   final preview = Terminal()
     ..write(
-      'salp@workbench:~\$ printf "终端预览 Terminal preview\\n"\r\n'
-      '终端预览 Terminal preview\r\n'
+      'salp@workbench:~\$ bash\r\n'
+      'bash-5.2\$ echo "The quick brown fox jumps over the lazy dog"\r\n'
+      'The quick brown fox jumps over the lazy dog\r\n'
+      'bash-5.2\$ echo "我可以吞下玻璃而不伤身体"\r\n'
+      '我可以吞下玻璃而不伤身体\r\n'
       '\x1b[32mOK\x1b[0m 对齐 0123456789',
     );
 
@@ -335,6 +338,13 @@ class SettingsPageState extends State<SettingsPage> {
         .toDouble();
     if (next == _appearance.terminalFontSize) return;
     unawaited(_saveAppearance(_appearance.copyWith(terminalFontSize: next)));
+  }
+
+  void _setStatusBarHints(bool value) {
+    if (_appearance.showStatusBarHints == value) return;
+    unawaited(
+      _saveAppearance(_appearance.copyWith(showStatusBarHints: value)),
+    );
   }
 
   Future<void> _resetAppearance() async {
@@ -886,10 +896,30 @@ class SettingsPageState extends State<SettingsPage> {
           onIncrease: () => _setUiSize(1),
         ),
         Text(
-          '连接你的工作空间  Aa 0123456789',
+          '连接你的工作空间 The quick brown fox jumps over the lazy dog '
+          '我可以吞下玻璃而不伤身体 Aa 0123456789',
+          key: const Key('ui-font-preview'),
           style: TextStyle(
             fontFamily: _appearance.uiFontFamily,
             fontSize: _appearance.uiFontSize,
+          ),
+        ),
+      ],
+    ),
+    SettingsGroup(
+      key: _anchors.putIfAbsent('状态栏', GlobalKey.new),
+      title: '状态栏',
+      description: '控制工作台底部状态栏的信息密度。',
+      children: [
+        SettingsRow(
+          label: '显示详细提示',
+          description:
+              '开启后显示资源探测指标、重试与主机/脚本计数，并为本地终端和串口入口显示文字。',
+          controlWidth: 64,
+          control: Switch(
+            key: const Key('status-bar-hints'),
+            value: _appearance.showStatusBarHints,
+            onChanged: busy ? null : _setStatusBarHints,
           ),
         ),
       ],
@@ -938,6 +968,7 @@ class SettingsPageState extends State<SettingsPage> {
             child: ExcludeFocus(
               child: TerminalView(
                 preview,
+                key: const Key('terminal-font-preview'),
                 readOnly: true,
                 textStyle: salpTerminalStyle(_appearance),
               ),

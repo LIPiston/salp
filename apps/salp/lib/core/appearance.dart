@@ -30,6 +30,7 @@ class AppearanceSettings {
     this.uiFontSize = defaultUiFontSize,
     this.terminalFontFamily,
     this.terminalFontSize = defaultTerminalFontSize,
+    this.showStatusBarHints = false,
   });
 
   static const double minUiFontSize = 12;
@@ -45,6 +46,11 @@ class AppearanceSettings {
   final double uiFontSize;
   final String? terminalFontFamily;
   final double terminalFontSize;
+
+  /// When false the workbench status bar keeps only a short status line and
+  /// icon-only launch entries, reducing noise. Detailed probe metrics, retry
+  /// and host/script counts plus the entry labels appear when enabled.
+  final bool showStatusBarHints;
 
   factory AppearanceSettings.fromJson(Object? json) {
     if (json is! Map) return const AppearanceSettings();
@@ -65,6 +71,8 @@ class AppearanceSettings {
         minimum: minTerminalFontSize,
         maximum: maxTerminalFontSize,
       ),
+      // Older vaults have no key at all; only an explicit true enables hints.
+      showStatusBarHints: json['showStatusBarHints'] == true,
     );
   }
 
@@ -75,6 +83,7 @@ class AppearanceSettings {
     'uiFontSize': uiFontSize,
     'terminalFontFamily': terminalFontFamily,
     'terminalFontSize': terminalFontSize,
+    'showStatusBarHints': showStatusBarHints,
   };
 
   AppearanceSettings copyWith({
@@ -86,6 +95,7 @@ class AppearanceSettings {
     String? terminalFontFamily,
     bool clearTerminalFontFamily = false,
     double? terminalFontSize,
+    bool? showStatusBarHints,
   }) => AppearanceSettings(
     preset: preset ?? this.preset,
     background: background ?? this.background,
@@ -97,6 +107,7 @@ class AppearanceSettings {
         ? null
         : (terminalFontFamily ?? this.terminalFontFamily),
     terminalFontSize: terminalFontSize ?? this.terminalFontSize,
+    showStatusBarHints: showStatusBarHints ?? this.showStatusBarHints,
   );
 
   static String? _family(Object? value) {
@@ -123,7 +134,8 @@ class AppearanceSettings {
       other.uiFontFamily == uiFontFamily &&
       other.uiFontSize == uiFontSize &&
       other.terminalFontFamily == terminalFontFamily &&
-      other.terminalFontSize == terminalFontSize;
+      other.terminalFontSize == terminalFontSize &&
+      other.showStatusBarHints == showStatusBarHints;
 
   @override
   int get hashCode => Object.hash(
@@ -133,5 +145,6 @@ class AppearanceSettings {
     uiFontSize,
     terminalFontFamily,
     terminalFontSize,
+    showStatusBarHints,
   );
 }

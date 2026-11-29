@@ -44,6 +44,7 @@ import 'vnc_view.dart';
 import 'highlight_dialog.dart';
 import 'sensitive_authentication.dart';
 import 'terminal_pane.dart';
+import 'server_status_panel.dart';
 import 'quick_switch.dart';
 
 class _Tab {
@@ -212,23 +213,66 @@ class _WorkbenchState extends State<Workbench>
     if (probe == null) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: probe,
-      builder: (_, _) => Tooltip(
-        message: probe.status,
-        child: TextButton.icon(
-          onPressed: probe.running ? null : () => restartProbe(host),
-          icon: Icon(
-            probe.running ? Icons.monitor_heart_outlined : Icons.refresh,
-            size: 16,
+      builder: (context, _) {
+        final theme = Theme.of(context);
+        final colors = theme.colorScheme;
+        final metrics = probe.metrics;
+        final style = theme.textTheme.bodySmall?.copyWith(
+          color: colors.onSurfaceVariant,
+        );
+        return Tooltip(
+          message: probe.status,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      metrics?.summary ?? 'CPU — · 内存 —',
+                      key: Key('host-metrics-${host.id}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style,
+                    ),
+                    Text(
+                      '运行 ${metrics?.uptime ?? '—'}',
+                      key: Key('host-uptime-${host.id}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style,
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: 36,
+                height: 36,
+                child: IconButton(
+                  tooltip: probe.running ? '正在采样' : '重试探测',
+                  onPressed: probe.running ? null : () => restartProbe(host),
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 36,
+                    height: 36,
+                  ),
+                  icon: Icon(
+                    probe.running
+                        ? Icons.monitor_heart_outlined
+                        : Icons.refresh,
+                    size: 18,
+                  ),
+                ),
+              ),
+            ],
           ),
-          label: Text(
-            probe.running
-                ? (probe.metrics == null
-                      ? '正在采样'
-                      : 'CPU ${probe.metrics!.cpu.toStringAsFixed(0)}%')
-                : '重试探测',
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -1724,19 +1768,33 @@ class _WorkbenchState extends State<Workbench>
       indicatorShape: const StadiumBorder(),
       groupAlignment: -1,
       scrollable: true,
-      leading: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 12, 8, 20),
-        child: IconButton.filledTonal(
-          tooltip: treeOpen ? '收起导航' : '展开导航',
-          onPressed: () => setState(() => treeOpen = !treeOpen),
-          style: IconButton.styleFrom(
-            fixedSize: const Size.square(48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+      leading: Builder(
+        builder: (context) {
+          final expansion = NavigationRail.extendedAnimation(context);
+          return AnimatedBuilder(
+            animation: expansion,
+            builder: (_, _) => SizedBox(
+              width: 80 + 128 * expansion.value,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 0, 20),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: IconButton.filledTonal(
+                    tooltip: treeOpen ? '收起导航' : '展开导航',
+                    onPressed: () => setState(() => treeOpen = !treeOpen),
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size.square(48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                    ),
+                    icon: const Text('s_', style: TextStyle(fontSize: 22)),
+                  ),
+                ),
+              ),
             ),
-          ),
-          icon: const Text('s_', style: TextStyle(fontSize: 22)),
-        ),
+          );
+        },
       ),
       destinations: [
         NavigationRailDestination(
@@ -1760,52 +1818,62 @@ class _WorkbenchState extends State<Workbench>
           label: railLabel('脚本', tooltip: '脚本管理'),
         ),
       ],
-      trailingAtBottom: false,
-      trailing: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 8),
-          SizedBox(
-            width: 32,
-            child: Divider(height: 17, color: colors.outlineVariant),
-          ),
-          railAction(Icons.search, '快速切换（Ctrl+Shift+K）', quickSwitch),
-          if (!Platform.isAndroid)
-            railAction(Icons.terminal_outlined, '本地终端', local),
-          if (!Platform.isAndroid) railAction(Icons.usb, '串口终端', serial),
-        ],
+      trailingAtBottom: true,
+      trailing: Builder(
+        builder: (context) {
+          final expansion = NavigationRail.extendedAnimation(context);
+          return AnimatedBuilder(
+            animation: expansion,
+            builder: (_, _) => Container(
+              key: const Key('rail-footer'),
+              width: 80 + 128 * expansion.value,
+              color: colors.surface,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: 18),
+                    child: SizedBox(
+                      width: 32,
+                      child: Divider(height: 17, color: colors.outlineVariant),
+                    ),
+                  ),
+                  railAction(Icons.search, '快速切换（Ctrl+Shift+K）', quickSwitch),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 18),
+                    child: SizedBox(
+                      width: 32,
+                      child: Divider(height: 17, color: colors.outlineVariant),
+                    ),
+                  ),
+                  railAction(
+                    Icons.settings_outlined,
+                    '设置',
+                    settings,
+                    iconKey: const Key('rail-action-settings-icon'),
+                  ),
+                  const SizedBox(height: 4),
+                  railAction(
+                    Icons.lock_outline,
+                    lockTooltip,
+                    repo.masterPassword == null ? null : () => lock(),
+                    iconKey: const Key('rail-action-lock-icon'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
-    return SizedBox(
+    return DecoratedBox(
       key: const Key('workbench-rail'),
-      child: Column(
-        children: [
-          // Let the rail retain the width needed by its collapsing labels.
-          Expanded(child: rail),
-          Container(
-            key: const Key('rail-footer'),
-            width: treeOpen ? 208 : 80,
-            color: colors.surface,
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 32,
-                  child: Divider(height: 16, color: colors.outlineVariant),
-                ),
-                railAction(Icons.settings_outlined, '设置', settings),
-                const SizedBox(height: 4),
-                railAction(
-                  Icons.lock_outline,
-                  lockTooltip,
-                  repo.masterPassword == null ? null : () => lock(),
-                ),
-              ],
-            ),
-          ),
-        ],
+      decoration: BoxDecoration(
+        border: Border(right: BorderSide(color: colors.outlineVariant)),
       ),
+      child: rail,
     );
   }
 
@@ -1815,37 +1883,64 @@ class _WorkbenchState extends State<Workbench>
     return Tooltip(message: tooltip, child: label);
   }
 
-  Widget railAction(IconData icon, String tooltip, VoidCallback? onTap) {
-    if (treeOpen) {
-      return SizedBox(
-        width: 192,
-        height: 44,
-        child: Tooltip(
-          message: tooltip,
-          child: TextButton.icon(
-            onPressed: onTap,
-            icon: Icon(icon, size: 20),
-            label: Text(tooltip.split('（').first),
-            style: TextButton.styleFrom(alignment: Alignment.centerLeft),
-          ),
-        ),
+  Widget railAction(
+    IconData icon,
+    String tooltip,
+    VoidCallback? onTap, {
+    Key? iconKey,
+  }) => Builder(
+    builder: (context) {
+      final expansion = NavigationRail.extendedAnimation(context);
+      return AnimatedBuilder(
+        animation: expansion,
+        builder: (_, _) {
+          final value = expansion.value;
+          final labelOpacity = ((value - 0.35) / 0.65).clamp(0.0, 1.0);
+          return SizedBox(
+            height: 44,
+            child: Row(
+              children: [
+                const SizedBox(width: 18),
+                SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: IconButton(
+                    key: iconKey,
+                    tooltip: tooltip,
+                    onPressed: onTap,
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size.square(44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: Icon(icon, size: 20),
+                  ),
+                ),
+                Expanded(
+                  child: value == 0
+                      ? const SizedBox.shrink()
+                      : ClipRect(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Opacity(
+                              opacity: labelOpacity,
+                              child: Text(
+                                tooltip.split('（').first,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          );
+        },
       );
-    }
-    return SizedBox(
-      width: 44,
-      height: 44,
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onTap,
-        padding: EdgeInsets.zero,
-        style: IconButton.styleFrom(
-          minimumSize: const Size.square(44),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        icon: Icon(icon, size: 20),
-      ),
-    );
-  }
+    },
+  );
 
   Widget navigationDrawer() => ListView(
     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -1945,6 +2040,9 @@ class _WorkbenchState extends State<Workbench>
       );
     }
     final session = tab.terminal!;
+    final group = workspaceFor(tab);
+    final showServerPanel =
+        group?.divided != true && MediaQuery.sizeOf(context).width >= 760;
     return ListenableBuilder(
       listenable: session,
       builder: (context, _) => Column(
@@ -2225,19 +2323,38 @@ class _WorkbenchState extends State<Workbench>
               ],
             ),
           Expanded(
-            child: BackgroundSurface(
-              repository: repo,
-              terminal: true,
-              child: McpExecutionView(
-                session: session,
-                child: TerminalPane(
-                  key: tab.terminalPane,
-                  autofocus: tab == currentTab,
-                  session: session,
-                  appearance: repo.appearance,
-                  onWorkspaceKey: workspaceKey,
+            child: Row(
+              children: [
+                Expanded(
+                  child: BackgroundSurface(
+                    repository: repo,
+                    terminal: true,
+                    child: McpExecutionView(
+                      session: session,
+                      child: TerminalPane(
+                        key: tab.terminalPane,
+                        autofocus: tab == currentTab,
+                        session: session,
+                        appearance: repo.appearance,
+                        onWorkspaceKey: workspaceKey,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                if (showServerPanel)
+                  ServerStatusPanel(
+                    session: session,
+                    enabled:
+                        _sessionsVisible && identical(_workspace, group),
+                    authorize: () {
+                      if (repo.locked ||
+                          session.closed ||
+                          !session.connected) {
+                        throw StateError('会话不可用');
+                      }
+                    },
+                  ),
+              ],
             ),
           ),
           if (Platform.isAndroid)
@@ -2282,20 +2399,29 @@ class _WorkbenchState extends State<Workbench>
       children: [
         SizedBox(
           key: const Key('session-tab-strip'),
-          height: 56,
+          height: 44,
           child: Row(
             children: [
               if (width < 760)
                 IconButton(
                   tooltip: '导航菜单',
                   onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 40,
+                    height: 40,
+                  ),
                   icon: const Icon(Icons.menu),
                 ),
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 4,
+                    vertical: 2,
                   ),
                   scrollDirection: Axis.horizontal,
                   children: [
@@ -2307,6 +2433,7 @@ class _WorkbenchState extends State<Workbench>
                       ),
                       child: TextButton.icon(
                         onPressed: showOverview,
+                        style: tabButtonStyle,
                         icon: const Icon(Icons.home_outlined, size: 18),
                         label: const Text('主页'),
                       ),
@@ -2419,6 +2546,25 @@ class _WorkbenchState extends State<Workbench>
     );
   }
 
+  ButtonStyle get tabButtonStyle => TextButton.styleFrom(
+    minimumSize: const Size(0, 40),
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    visualDensity: VisualDensity.compact,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  );
+
+  Widget tabCloseButton(String tooltip, VoidCallback onPressed) => IconButton(
+    tooltip: tooltip,
+    onPressed: onPressed,
+    padding: EdgeInsets.zero,
+    visualDensity: VisualDensity.compact,
+    style: IconButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+    icon: const Icon(Icons.close, size: 16),
+  );
+
   BoxDecoration tabDecoration(bool selected) {
     final colors = Theme.of(context).colorScheme;
     return BoxDecoration(
@@ -2449,11 +2595,13 @@ class _WorkbenchState extends State<Workbench>
       ),
       child: Row(
         children: [
-          TextButton(onPressed: () => choose(value), child: Text(label)),
-          IconButton(
-            tooltip: '关闭$label',
-            icon: const Icon(Icons.close, size: 16),
-            onPressed: () => setState(() {
+          TextButton(
+            onPressed: () => choose(value),
+            style: tabButtonStyle,
+            child: Text(label),
+          ),
+          tabCloseButton('关闭$label', () {
+            setState(() {
               _pageTabs.remove(value);
               if (section == value &&
                   !settingsSelected &&
@@ -2466,8 +2614,8 @@ class _WorkbenchState extends State<Workbench>
                 _settingsReturnSection = _Section.home;
                 _settingsReturnOverview = true;
               }
-            }),
-          ),
+            });
+          }),
         ],
       ),
     );
@@ -2509,6 +2657,7 @@ class _WorkbenchState extends State<Workbench>
                     child: TextButton(
                       key: Key('session-tab-${tabs.indexOf(tab)}'),
                       onPressed: () => selectTab(tab),
+                      style: tabButtonStyle,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 180),
                         child: Text(
@@ -2544,6 +2693,12 @@ class _WorkbenchState extends State<Workbench>
             IconButton(
               tooltip: group.divided ? '关闭分屏会话' : '关闭会话',
               onPressed: () => closeWorkspace(group),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
               icon: const Icon(Icons.close, size: 16),
             ),
           ],
@@ -2562,14 +2717,11 @@ class _WorkbenchState extends State<Workbench>
           TextButton.icon(
             key: const Key('settings-tab-select'),
             onPressed: settings,
+            style: tabButtonStyle,
             icon: const Icon(Icons.settings_outlined, size: 18),
             label: const Text('设置'),
           ),
-          IconButton(
-            tooltip: '关闭设置',
-            onPressed: closeSettings,
-            icon: const Icon(Icons.close, size: 16),
-          ),
+          tabCloseButton('关闭设置', closeSettings),
         ],
       ),
     );
@@ -2631,6 +2783,45 @@ class _WorkbenchState extends State<Workbench>
           );
   }
 
+  Widget _statusEntry(
+    String id,
+    IconData icon,
+    String label,
+    VoidCallback onPressed, {
+    required bool showLabel,
+  }) {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: Key('status-bar-$id'),
+          tooltip: label,
+          onPressed: onPressed,
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+          style: IconButton.styleFrom(
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+          icon: Icon(icon, size: 16),
+        ),
+        if (showLabel)
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Text(
+              label,
+              key: Key('status-bar-$id-label'),
+              maxLines: 1,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _statusBar() {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -2639,6 +2830,7 @@ class _WorkbenchState extends State<Workbench>
     final probe = host == null ? null : _probes[host.id];
     final width = MediaQuery.sizeOf(context).width;
     final narrow = width < 760;
+    final hints = repo.appearance.value.showStatusBarHints;
     final probeText =
         host == null ||
             (host.protocol != Protocol.ssh && host.protocol != Protocol.mosh)
@@ -2655,13 +2847,19 @@ class _WorkbenchState extends State<Workbench>
         : tab?.desktop != null
         ? tab!.desktop!.host.protocol.name.toUpperCase()
         : '终端';
+    // Keep the default footer to a short status line. Probe metrics, retry and
+    // counts are opt-in through AppearanceSettings.showStatusBarHints.
     final text = settingsSelected
         ? '设置 · 本机偏好与同步'
         : tab == null
-        ? '就绪 · ${repo.hosts.length} 台主机 · ${repo.snippets.length} 个脚本'
+        ? '就绪'
         : narrow
         ? '$kind · ${tab.status}'
         : '$kind · ${tab.title} · ${tab.status}';
+    final counts =
+        '${repo.hosts.length} 主机 · ${repo.snippets.length} 脚本';
+    final showEntries = !Platform.isAndroid;
+    final showLabels = hints;
     return Container(
       key: const Key('status-bar'),
       height: 32,
@@ -2692,7 +2890,7 @@ class _WorkbenchState extends State<Workbench>
               ),
             ),
           ),
-          if (probeText != null)
+          if (hints && probeText != null)
             Flexible(
               flex: 2,
               child: Text(
@@ -2702,7 +2900,7 @@ class _WorkbenchState extends State<Workbench>
                 style: theme.textTheme.labelSmall,
               ),
             ),
-          if (probe != null && !probe.running)
+          if (hints && probe != null && !probe.running)
             IconButton(
               tooltip: '重试探测',
               padding: EdgeInsets.zero,
@@ -2710,13 +2908,30 @@ class _WorkbenchState extends State<Workbench>
               icon: const Icon(Icons.refresh, size: 16),
               onPressed: () => restartProbe(host!),
             ),
-          if (probeText == null)
+          if (hints && probeText == null)
             Text(
-              '${repo.hosts.length} 主机 · ${repo.snippets.length} 脚本',
+              counts,
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
             ),
+          if (showEntries) ...[
+            const SizedBox(width: 4),
+            _statusEntry(
+              'local',
+              Icons.terminal_outlined,
+              '本地终端',
+              local,
+              showLabel: showLabels,
+            ),
+            _statusEntry(
+              'serial',
+              Icons.usb,
+              '串口终端',
+              () => unawaited(serial()),
+              showLabel: showLabels,
+            ),
+          ],
         ],
       ),
     );

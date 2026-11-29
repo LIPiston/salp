@@ -7,8 +7,10 @@ class ServerSample {
     required this.received,
     required this.transmitted,
     required this.at,
+    this.uptimeSeconds,
   });
   final int total, idle, memoryTotal, memoryAvailable, received, transmitted;
+  final int? uptimeSeconds;
   final DateTime at;
   factory ServerSample.parse(String text, DateTime at) {
     if (!text.startsWith('Linux\n')) throw UnsupportedError('资源采集仅支持 Linux 远端');
@@ -53,7 +55,21 @@ class ServerSample {
       received: received,
       transmitted: transmitted,
       at: at,
+      uptimeSeconds: _parseUptime(text),
     );
+  }
+
+  /// `/proc/uptime` is optional and may be absent in old samples. A malformed
+  /// or unsupported line must not discard the CPU/memory/network sample.
+  static int? _parseUptime(String text) {
+    final match = RegExp(
+      r'^(\d+(?:\.\d+)?)\s+\d+(?:\.\d+)?\s*$',
+      multiLine: true,
+    ).firstMatch(text);
+    if (match == null) return null;
+    final seconds = double.tryParse(match.group(1)!);
+    if (seconds == null || !seconds.isFinite || seconds < 0) return null;
+    return seconds.floor();
   }
 }
 
@@ -64,10 +80,12 @@ class ServerMetrics {
     this.memoryTotal,
     this.receiveRate,
     this.transmitRate,
-    this.at,
-  );
+    this.at, {
+    this.uptimeSeconds,
+  });
   final double cpu, receiveRate, transmitRate;
   final int memoryUsed, memoryTotal;
+  final int? uptimeSeconds;
   final DateTime at;
   static ServerMetrics? between(ServerSample first, ServerSample second) {
     final ticks = second.total - first.total, idle = second.idle - first.idle;
@@ -89,6 +107,7 @@ class ServerMetrics {
       (second.received - first.received) / seconds,
       (second.transmitted - first.transmitted) / seconds,
       second.at,
+      uptimeSeconds: second.uptimeSeconds,
     );
   }
 
@@ -96,4 +115,17 @@ class ServerMetrics {
       'CPU ${cpu.toStringAsFixed(0)}% · 内存 ${(memoryUsed / 1073741824).toStringAsFixed(1)}/${(memoryTotal / 1073741824).toStringAsFixed(1)} GiB';
   String get network =>
       '↓ ${(receiveRate / 1024).toStringAsFixed(1)} ↑ ${(transmitRate / 1024).toStringAsFixed(1)} KiB/s';
+  String get uptime => formatUptime(uptimeSeconds);
+
+  static String formatUptime(int? seconds) {
+    if (seconds == null) return '—';
+    final duration = Duration(seconds: seconds);
+    final days = duration.inDays;
+    final hours = duration.inHours % 24;
+    final minutes = duration.inMinutes % 60;
+    if (days > 0) return '$days天 $hours小时';
+    if (hours > 0) return '$hours小时 $minutes分';
+    if (minutes > 0) return '$minutes分';
+    return '${duration.inSeconds}秒';
+  }
 }

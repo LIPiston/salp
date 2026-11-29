@@ -34,6 +34,7 @@ void main() {
       });
       await repository.load();
       expect(repository.appearance.value, const AppearanceSettings());
+      expect(repository.appearance.value.showStatusBarHints, isFalse);
 
       await writeVault(directory, key, {
         'hosts': <Object>[],
@@ -54,6 +55,7 @@ void main() {
       expect(restored.uiFontSize, AppearanceSettings.defaultUiFontSize);
       expect(restored.terminalFontFamily, isNull);
       expect(restored.terminalFontSize, AppearanceSettings.maxTerminalFontSize);
+      expect(restored.showStatusBarHints, isFalse);
     } finally {
       await directory.delete(recursive: true);
     }
@@ -76,6 +78,7 @@ void main() {
           uiFontSize: 16,
           terminalFontFamily: 'Fixture Mono',
           terminalFontSize: 18,
+          showStatusBarHints: true,
         );
         await repository.update((draft) => draft.appearance.value = appearance);
 

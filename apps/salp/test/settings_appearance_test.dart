@@ -8,6 +8,7 @@ import 'package:salp/core/appearance.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/main.dart';
 import 'package:salp/ui/workbench.dart';
+import 'package:xterm/xterm.dart';
 
 Future<void> useSurface(WidgetTester tester, Size size) async {
   tester.view.physicalSize = size;
@@ -368,6 +369,41 @@ void main() {
     },
   );
 
+  testWidgets('status bar hints default off and persist across reopen', (
+    tester,
+  ) async {
+    await useSurface(tester, const Size(1440, 900));
+    final directory = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('salp-status-hints-'),
+    ))!;
+    addTearDown(
+      () => tester.runAsync(() => directory.delete(recursive: true)),
+    );
+    final repository = (await tester.runAsync(
+      () async => Repository(directory, Uint8List(32)),
+    ))!;
+    await tester.pumpWidget(SalpRepositoryApp(repository: repository));
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+    await openSection(tester, 'appearance');
+    final toggle = find.byKey(const Key('status-bar-hints'));
+    await tester.ensureVisible(toggle);
+    expect(tester.widget<Switch>(toggle).value, isFalse);
+    await tester.runAsync(() async {
+      await tester.tap(toggle);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    expect(repository.appearance.value.showStatusBarHints, isTrue);
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+
+    final reopened = Repository(directory, Uint8List(32));
+    await tester.runAsync(reopened.load);
+    expect(reopened.appearance.value.showStatusBarHints, isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('settings fits an 800x600 desktop window without overflow', (
     tester,
   ) async {
@@ -517,6 +553,38 @@ void main() {
       expect(repository.appearance.value, const AppearanceSettings());
       expect(notifications, 0);
       expect(find.textContaining('未保存'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'font and terminal previews include bilingual samples and a bash prompt',
+    (tester) async {
+      await useSurface(tester, const Size(1440, 900));
+      final repository = Repository(Directory.systemTemp, Uint8List(32));
+      await tester.pumpWidget(SalpRepositoryApp(repository: repository));
+      await tester.pumpAndSettle();
+      await openSettings(tester);
+      await openSection(tester, 'appearance');
+
+      expect(find.byKey(const Key('ui-font-preview')), findsOneWidget);
+      expect(
+        find.textContaining('The quick brown fox jumps over the lazy dog'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('我可以吞下玻璃而不伤身体'), findsOneWidget);
+
+      await openSection(tester, 'terminal');
+      final terminal = tester
+          .widget<TerminalView>(find.byKey(const Key('terminal-font-preview')))
+          .terminal;
+      final text = terminal.buffer.getText();
+      expect(text, contains('bash'));
+      expect(text, contains('echo'));
+      expect(text, contains('The quick brown fox jumps over the lazy dog'));
+      expect(text, contains('我可以吞下玻璃而不伤身体'));
+      expect(text, contains('OK'));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/repository.dart';
+import 'package:salp/core/server_metrics.dart';
 import 'package:salp/ui/workbench.dart';
 import 'package:xterm/xterm.dart';
 
@@ -14,6 +15,7 @@ Future<Repository> showWorkbench(
   WidgetTester tester, {
   Size size = const Size(1280, 844),
   bool reduceMotion = false,
+  List<Host> hosts = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -23,6 +25,7 @@ Future<Repository> showWorkbench(
   repo.hosts.addAll([
     Host(id: 'docs', name: '文档服务器', address: 'docs.example', group: '文档'),
     Host(id: 'build', name: '构建服务器', address: 'build.example', group: '构建'),
+    ...hosts,
   ]);
   await tester.pumpWidget(
     MaterialApp(
@@ -133,4 +136,67 @@ void main() {
       },
     );
   }
+
+  testWidgets('host card shows CPU, memory and uptime from probe metrics', (
+    tester,
+  ) async {
+    final host = Host(
+      id: 'health',
+      name: '健康检查',
+      address: 'health.example',
+      probe: const HostProbeSettings(enabled: true, intervalSeconds: 15),
+    );
+    await showWorkbench(tester, hosts: [host]);
+    await navigate(tester, '主机');
+    final dynamic state = tester.state(find.byType(Workbench));
+    final dynamic probe = state.probes['health'];
+    probe.metrics = ServerMetrics(
+      40,
+      2 * 1024 * 1024 * 1024,
+      8 * 1024 * 1024 * 1024,
+      128,
+      256,
+      DateTime.utc(2026),
+      uptimeSeconds: 90061,
+    );
+    probe.running = true;
+    probe.status = '已更新';
+    probe.notifyListeners();
+    await tester.pump();
+
+    final card = find.byKey(const Key('host-card-health'));
+    expect(
+      find.descendant(of: card, matching: find.textContaining('CPU 40%')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.textContaining('内存 2.0/8.0 GiB'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('运行 1天 1小时')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+
+    probe.metrics = ServerMetrics(
+      40,
+      2 * 1024 * 1024 * 1024,
+      8 * 1024 * 1024 * 1024,
+      128,
+      256,
+      DateTime.utc(2026),
+    );
+    probe.notifyListeners();
+    await tester.pump();
+    expect(
+      find.descendant(of: card, matching: find.text('运行 —')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

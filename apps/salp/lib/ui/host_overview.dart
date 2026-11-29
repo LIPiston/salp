@@ -174,7 +174,7 @@ class _HostOverviewState extends State<HostOverview> {
                     crossAxisCount: columns,
                     mainAxisSpacing: 16,
                     crossAxisSpacing: 16,
-                    mainAxisExtent: 188 + math.max(0, scale - 1) * 92,
+                    mainAxisExtent: 204 + math.max(0, scale - 1) * 96,
                   ),
                   itemCount: hosts.length,
                   itemBuilder: (context, index) {

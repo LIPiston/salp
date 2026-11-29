@@ -5,9 +5,11 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:salp/core/appearance.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/core/server_metrics.dart';
+import 'package:salp/ui/serial_dialog.dart';
 import 'package:salp/ui/workbench.dart';
 
 Future<void> useSurface(WidgetTester tester, Size size) async {
@@ -96,11 +98,24 @@ void main() {
       final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
       expect(rail.destinations, hasLength(4));
       expect(rail.scrollable, isTrue);
-      for (final tooltip in ['本地终端', '串口终端', '设置', '未设置主密码，无法锁定']) {
+      for (final tooltip in ['设置', '未设置主密码，无法锁定']) {
         expect(
           inRail(find.byTooltip(tooltip)),
           findsOneWidget,
           reason: '$tooltip must appear exactly once in the rail',
+        );
+      }
+      final status = find.byKey(const Key('status-bar'));
+      for (final tooltip in ['本地终端', '串口终端']) {
+        expect(
+          find.descendant(of: status, matching: find.byTooltip(tooltip)),
+          findsOneWidget,
+          reason: '$tooltip must appear exactly once in the status bar',
+        );
+        expect(
+          inRail(find.byTooltip(tooltip)),
+          findsNothing,
+          reason: '$tooltip moved out of the desktop rail',
         );
       }
       expect(
@@ -149,9 +164,12 @@ void main() {
       );
       expect(find.byIcon(Icons.shield_outlined), findsNothing);
 
-      await tester.ensureVisible(inRail(find.byTooltip('本地终端')));
+      await tester.ensureVisible(find.byKey(const Key('status-bar-local')));
       await tester.pumpAndSettle();
-      expect(inRail(find.byTooltip('本地终端')).hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const Key('status-bar-local')).hitTestable(),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
@@ -163,8 +181,7 @@ void main() {
       await useSurface(tester, const Size(1440, 900));
       final repo = Repository(Directory.systemTemp, Uint8List(32));
       await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
-      await tester.ensureVisible(inRail(find.byTooltip('本地终端')));
-      await tester.tap(inRail(find.byTooltip('本地终端')));
+      await tester.tap(find.byKey(const Key('status-bar-local')));
       await tester.pump(const Duration(milliseconds: 100));
 
       final tab = find.byKey(const Key('session-tab-0'));
@@ -186,13 +203,59 @@ void main() {
       expect((indicator.decoration! as BoxDecoration).color, colors.primary);
       expect(
         tester.getSize(find.byKey(const Key('session-tab-strip'))).height,
-        56,
+        44,
       );
+      expect(tester.getSize(tab).height, lessThanOrEqualTo(40));
       expect(find.byTooltip('关闭会话'), findsWidgets);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('rail divider and icon anchors stay fixed while expanding', (
+    tester,
+  ) async {
+    await useSurface(tester, const Size(1440, 900));
+    final repo = Repository(Directory.systemTemp, Uint8List(32));
+    await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+    await tester.pumpAndSettle();
+
+    final rail = find.byKey(const Key('workbench-rail'));
+    BoxBorder? border() {
+      final decoration =
+          tester.widget<DecoratedBox>(rail).decoration as BoxDecoration?;
+      return decoration?.border;
+    }
+
+    expect((border() as Border).right.width, 1);
+    final leading = find.byTooltip('展开导航');
+    final settingsIcon = find.byKey(const Key('rail-action-settings-icon'));
+    final leadingX = tester.getCenter(leading).dx;
+    final settingsX = tester.getCenter(settingsIcon).dx;
+    await tester.tap(leading);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final midWidth = tester.getSize(rail).width;
+    expect(midWidth, greaterThan(80));
+    expect(midWidth, lessThan(208));
+    expect(
+      tester.getCenter(find.byTooltip('收起导航')).dx,
+      closeTo(leadingX, 0.01),
+    );
+    expect(tester.getCenter(settingsIcon).dx, closeTo(settingsX, 0.01));
+    expect((border() as Border).right.width, 1);
+
+    await tester.pumpAndSettle();
+    expect(tester.getSize(rail).width, 208);
+    expect(
+      tester.getCenter(find.byTooltip('收起导航')).dx,
+      closeTo(leadingX, 0.01),
+    );
+    expect(tester.getCenter(settingsIcon).dx, closeTo(settingsX, 0.01));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets(
     'navigation logo toggles labels without leaving the current page',
@@ -282,6 +345,9 @@ void main() {
       (tester) async {
         await useSurface(tester, size);
         final repo = Repository(Directory.systemTemp, Uint8List(32));
+        repo.appearance.value = const AppearanceSettings(
+          showStatusBarHints: true,
+        );
         final host = Host(
           id: 'probe',
           name: 'Long session name that must yield',
@@ -353,6 +419,87 @@ void main() {
       },
     );
   }
+
+  testWidgets('status bar entries sit on the right and hints gate detail', (
+    tester,
+  ) async {
+    await useSurface(tester, const Size(1440, 900));
+    final repo = seededRepository();
+    await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+    await tester.pumpAndSettle();
+
+    final status = find.byKey(const Key('status-bar'));
+    expect(
+      find.descendant(
+        of: status,
+        matching: find.byKey(const Key('status-bar-local')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: status,
+        matching: find.byKey(const Key('status-bar-serial')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getCenter(find.byKey(const Key('status-bar-serial'))).dx,
+      greaterThan(tester.getRect(status).center.dx),
+    );
+    // Default is quiet: no entry labels and no host/script counts.
+    expect(
+      find.descendant(of: status, matching: find.text('本地终端')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: status, matching: find.text('串口终端')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: status, matching: find.textContaining('主机')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: status, matching: find.text('就绪')),
+      findsOneWidget,
+    );
+
+    // Enabling hints restores labels and the detailed counts.
+    repo.appearance.value = const AppearanceSettings(showStatusBarHints: true);
+    await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('status-bar-local-label')), findsOneWidget);
+    expect(find.byKey(const Key('status-bar-serial-label')), findsOneWidget);
+    expect(
+      find.descendant(of: status, matching: find.text('本地终端')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: status, matching: find.text('串口终端')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: status,
+        matching: find.textContaining('1 主机 · 1 脚本'),
+      ),
+      findsOneWidget,
+    );
+
+    // Entries reuse the existing actions: serial opens the dialog.
+    await tester.tap(find.byKey(const Key('status-bar-serial')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SerialDialog), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+
+    // Local opens the same terminal session as the rail/drawer entry.
+    await tester.tap(find.byKey(const Key('status-bar-local')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('本地终端 1'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets(
     'scripts panel keeps MD3E cards and the newline execution warning',

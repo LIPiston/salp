@@ -43,7 +43,9 @@ class SshProbeTransport implements ProbeTransport {
   @override
   Future<ServerSample> sample() async {
     final bytes = await connection.client
-        .run('uname -s; cat /proc/stat /proc/meminfo /proc/net/dev')
+        .run(
+          'uname -s; cat /proc/stat /proc/meminfo /proc/net/dev /proc/uptime',
+        )
         .timeout(const Duration(seconds: 10));
     return ServerSample.parse(utf8.decode(bytes), DateTime.now());
   }
@@ -113,12 +115,14 @@ class HostProbeController extends ChangeNotifier {
         unawaited(
           transport.done.then(
             (_) {
-              if (identical(_transport, transport) && generation == _generation) {
+              if (identical(_transport, transport) &&
+                  generation == _generation) {
                 pause('探测已暂停，请手动重试');
               }
             },
             onError: (Object _) {
-              if (identical(_transport, transport) && generation == _generation) {
+              if (identical(_transport, transport) &&
+                  generation == _generation) {
                 pause('探测已暂停，请手动重试');
               }
             },

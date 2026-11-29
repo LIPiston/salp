@@ -659,67 +659,81 @@ class _HostEditorState extends State<HostEditor> {
                 ],
               ],
               section('认证'),
-              if (!Platform.isAndroid)
-                SwitchListTile(
-                  title: const Text('使用本机 ssh-agent'),
-                  subtitle: const Text('使用已加载密钥进行本机签名'),
-                  value: useAgent,
-                  onChanged: saving
-                      ? null
-                      : (value) => setState(() => useAgent = value),
-                ),
-              field(password, '密码', secret: true),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      privateKey.text.isEmpty ? '未选择私钥' : '已加载私钥（加密保存）',
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: saving
+              if (protocol == Protocol.ssh || protocol == Protocol.mosh) ...[
+                if (!Platform.isAndroid)
+                  SwitchListTile(
+                    title: const Text('使用本机 ssh-agent'),
+                    subtitle: const Text('使用已加载密钥进行本机签名'),
+                    value: useAgent,
+                    onChanged: saving
                         ? null
-                        : () async {
-                            void check() {
-                              if (!mounted) throw StateError('窗口已关闭');
-                              if (saving) throw StateError('正在保存');
-                              widget.repository.checkAuthority(authority);
-                            }
-
-                            try {
-                              check();
-                              final files = await PlatformFiles.pickFiles();
-                              check();
-                              if (files.isEmpty) return;
-                              final bytes = await readBounded(
-                                files.first.readAsByteStream(),
-                                maxBytes: 1024 * 1024,
-                                authorize: check,
-                              );
-                              setState(
-                                () => privateKey.text = utf8.decode(bytes),
-                              );
-                            } catch (_) {
-                              if (mounted) {
-                                setState(
-                                  () => error = '私钥读取失败、超过 1 MiB 或授权已失效',
-                                );
-                              }
-                            }
-                          },
-                    child: const Text('选择私钥'),
+                        : (value) => setState(() => useAgent = value),
                   ),
-                  if (privateKey.text.isNotEmpty)
-                    IconButton(
-                      tooltip: '移除私钥',
+                field(password, '密码', secret: true),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        privateKey.text.isEmpty ? '未选择私钥' : '已加载私钥（加密保存）',
+                      ),
+                    ),
+                    TextButton(
                       onPressed: saving
                           ? null
-                          : () => setState(() => privateKey.clear()),
-                      icon: const Icon(Icons.clear),
+                          : () async {
+                              void check() {
+                                if (!mounted) throw StateError('窗口已关闭');
+                                if (saving) throw StateError('正在保存');
+                                widget.repository.checkAuthority(authority);
+                              }
+
+                              try {
+                                check();
+                                final files = await PlatformFiles.pickFiles();
+                                check();
+                                if (files.isEmpty) return;
+                                final bytes = await readBounded(
+                                  files.first.readAsByteStream(),
+                                  maxBytes: 1024 * 1024,
+                                  authorize: check,
+                                );
+                                setState(
+                                  () => privateKey.text = utf8.decode(bytes),
+                                );
+                              } catch (_) {
+                                if (mounted) {
+                                  setState(
+                                    () => error = '私钥读取失败、超过 1 MiB 或授权已失效',
+                                  );
+                                }
+                              }
+                            },
+                      child: const Text('选择私钥'),
                     ),
-                ],
-              ),
-              field(passphrase, '私钥口令', secret: true),
+                    if (privateKey.text.isNotEmpty)
+                      IconButton(
+                        tooltip: '移除私钥',
+                        onPressed: saving
+                            ? null
+                            : () => setState(() => privateKey.clear()),
+                        icon: const Icon(Icons.clear),
+                      ),
+                  ],
+                ),
+                field(passphrase, '私钥口令', secret: true),
+              ] else if (protocol == Protocol.vnc ||
+                  protocol == Protocol.rdp) ...[
+                field(password, '密码', secret: true),
+                Text(
+                  '${protocol.name.toUpperCase()} 仅使用密码认证；不会使用 SSH 私钥或本机 ssh-agent。',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ] else ...[
+                Text(
+                  'Telnet 不内置认证；连接后在终端输入登录凭据。',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
               if (jumps.isNotEmpty ||
                   widget.repository.hosts.any(
                     (h) => h.id != hostId && canJump(h),
