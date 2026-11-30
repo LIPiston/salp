@@ -1,6 +1,6 @@
 # 当前工作台交接入口
 
-更新：2026-11-27。当前源码与Linux运行包以[工作台重整交接](2026-11-27-workspace-refresh.md)为准，已加入固定主页、组合标签、单侧导航、字体／背景、服务器探测和MCP标注，并落实后续批注。
+更新：2026-11-30。当前源码与Linux运行包以[工作台重整交接](2026-11-27-workspace-refresh.md)为准，已加入固定主页、组合标签、单侧导航、字体／背景、服务器探测和MCP标注，并落实后续批注。
 
 ```text
 /home/lipiston/Documents/codes/salp/apps/salp/build/linux/x64/release/bundle/salp
@@ -13,6 +13,7 @@
 | 批次 | 记录 |
 | --- | --- |
 | 当前：工作台重整与新增批注 | [工作台重整交接](2026-11-27-workspace-refresh.md) |
+| Flutter Linux GTK vsync 上游跟进 | [vsync 上游交接](2026-11-30-flutter-linux-gtk-vsync-upstream.md) |
 | 分屏定位与设置返回焦点 | [分屏交接](2026-11-27-split-session.md) |
 | 终端选择、剪贴板与shell控制键 | [终端输入交接](2026-11-27-terminal-input.md) |
 | 主机编辑与复制配置 | [主机管理交接](2026-11-27-host-management.md) |
