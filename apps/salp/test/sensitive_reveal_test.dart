@@ -9,6 +9,7 @@ import 'package:salp/core/sync.dart';
 import 'package:salp/ui/sync_dialog.dart';
 
 import 'webdav_fixture.dart';
+import 'support/localized_app.dart';
 
 void main() {
   setUp(() => HttpOverrides.global = null);
@@ -45,7 +46,7 @@ void main() {
         );
         try {
           await tester.pumpWidget(
-            MaterialApp(
+            localizedTestApp(
               home: Scaffold(body: SyncDialog(repository: repository)),
             ),
           );

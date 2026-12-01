@@ -5,6 +5,8 @@ import 'package:salp/core/host.dart';
 import 'package:salp/core/vnc.dart';
 import 'package:salp/ui/vnc_view.dart';
 
+import 'support/localized_app.dart';
+
 // Observe the view's protocol boundary; actual RFB/RDP transport has its own
 // loopback integration fixtures. Never send input to a real user's desktop.
 class InputSession extends VncSession {
@@ -34,7 +36,7 @@ void main() {
     (tester) async {
       final session = InputSession();
       await tester.pumpWidget(
-        MaterialApp(
+        localizedTestApp(
           home: Scaffold(body: VncView(session: session)),
         ),
       );

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:salp/ui/workbench.dart';
 
 import 'daily_ssh_ux_test.dart' show setup;
+import 'workspace_navigation.dart' show openLocal;
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -9,14 +10,14 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salp/core/connection.dart';
 import 'package:salp/core/mcp_identity.dart';
+import 'package:salp/l10n/localization.dart';
 
 void main() {
   testWidgets('full-screen terminal programs keep their terminal area', (
     tester,
   ) async {
     await setup(tester);
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
     final dynamic state = tester.state(find.byType(Workbench));
     final dynamic session = state.tabs.first.terminal;
     session.executions
@@ -65,7 +66,10 @@ void main() {
     );
     log.appendInteractive('hi\n');
     record.markSent();
-    expect(record.resultLabel, contains('未知'));
+    expect(
+      record.resultLabel,
+      contains(appStrings.mcpExecutionInteractiveUnknown),
+    );
     log.endInteractive();
     expect(record.finished, isTrue);
     expect(record.exitCode, isNull);
@@ -77,6 +81,6 @@ void main() {
     long.finish();
     expect(long.byteLength, 262144);
     expect(long.truncated, isTrue);
-    expect(long.resultLabel, contains('未知'));
+    expect(long.resultLabel, contains(appStrings.mcpExecutionExitUnknown));
   });
 }

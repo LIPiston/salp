@@ -1,29 +1,99 @@
 import 'package:flutter/services.dart';
 
+import '../l10n/localization.dart';
+
+/// A [PlatformException] whose [message] follows the active app language while
+/// its [code] is preserved for callers that branch on it.
+class LocalizedPlatformException extends PlatformException
+    implements LocalizedException {
+  LocalizedPlatformException(
+    this._message, {
+    required super.code,
+    super.details,
+    super.stacktrace,
+  }) : super(message: '');
+
+  final String Function(AppLocalizations) _message;
+
+  @override
+  String? get message => _message(appStrings);
+}
+
 /// Android SAF streams. A content URI is never treated as a filesystem path.
 class AndroidDocuments {
   static const channel = MethodChannel('dev.salp/documents');
-  static Future<Map<String, int>> recoveryStatus() async =>
-      await channel.invokeMapMethod<String, int>('recovery') ?? {};
-  static Future<String?> chooseDirectory() =>
-      channel.invokeMethod<String>('chooseDirectory');
+
+  /// Replaces the native prose with deferred text but keeps the stable code:
+  /// `sftp_session` catches `conflict` to offer skip/keep-both.
+  static PlatformException _localized(PlatformException error) {
+    String Function(AppLocalizations) message;
+    switch (error.code) {
+      case 'conflict':
+        message = (l10n) => l10n.storageDocumentsConflict;
+        break;
+      case 'busy':
+        message = (l10n) => l10n.storageDocumentsPickerBusy;
+        break;
+      case 'unavailable':
+        message = (l10n) => l10n.storageDocumentsPickerUnavailable;
+        break;
+      case 'permission':
+        message = (l10n) => l10n.storageDocumentsPermission;
+        break;
+      case 'closed':
+        message = (l10n) => l10n.storageDocumentsClosed;
+        break;
+      case 'document_io':
+        message = (l10n) => l10n.storageDocumentsIoFailed;
+        break;
+      default:
+        message = (l10n) => l10n.storageDocumentsFailed;
+    }
+    return LocalizedPlatformException(
+      message,
+      code: error.code,
+      details: error.details,
+      stacktrace: error.stacktrace,
+    );
+  }
+
+  static Future<T?> _invoke<T>(String method, [Object? arguments]) async {
+    try {
+      return await channel.invokeMethod<T>(method, arguments);
+    } on PlatformException catch (error) {
+      throw _localized(error);
+    }
+  }
+
+  static Future<Map<String, int>> recoveryStatus() async {
+    try {
+      return await channel.invokeMapMethod<String, int>('recovery') ?? {};
+    } on PlatformException catch (error) {
+      throw _localized(error);
+    }
+  }
+
+  static Future<String?> chooseDirectory() => _invoke<String>('chooseDirectory');
+
   static Future<String> create(
     String directory,
     String name, {
     bool keepBoth = false,
   }) async {
-    final id = await channel.invokeMethod<String>('create', {
+    final id = await _invoke<String>('create', {
       'directory': directory,
       'name': name,
       'keepBoth': keepBoth,
     });
-    if (id == null) throw StateError('无法创建目标文件');
+    if (id == null) {
+      throw LocalizedStateError((l10n) => l10n.storageDocumentCreateFailed);
+    }
     return id;
   }
 
   static Future<void> write(String id, Uint8List bytes) async {
     for (var offset = 0; offset < bytes.length; offset += 65536) {
-      await channel.invokeMethod<void>('write', {
+      await _invoke<void>('write', {
         'id': id,
         'bytes': Uint8List.sublistView(
           bytes,
@@ -34,8 +104,7 @@ class AndroidDocuments {
     }
   }
 
-  static Future<void> finish(String id) =>
-      channel.invokeMethod<void>('finish', {'id': id});
-  static Future<void> abort(String id) =>
-      channel.invokeMethod<void>('abort', {'id': id});
+  static Future<void> finish(String id) => _invoke<void>('finish', {'id': id});
+
+  static Future<void> abort(String id) => _invoke<void>('abort', {'id': id});
 }

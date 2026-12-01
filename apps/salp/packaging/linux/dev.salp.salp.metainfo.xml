@@ -3,11 +3,14 @@
   <id>dev.salp.salp</id>
   <name>salp</name>
   <summary>SSH and remote access workbench</summary>
+  <summary xml:lang="zh_CN">SSH 与远程访问工作台</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <description>
     <p>A workbench for SSH, SFTP, Mosh, Telnet, RDP, VNC and local terminals,
     with an encrypted credential vault and host management.</p>
+    <p xml:lang="zh_CN">用于 SSH、SFTP、Mosh、Telnet、RDP、VNC 和本地终端的工作台，
+    提供加密凭据保险库和主机管理。</p>
   </description>
   <launchable type="desktop-id">dev.salp.salp.desktop</launchable>
   <url type="homepage">https://github.com/LIPiston/salp</url>

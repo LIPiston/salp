@@ -48,15 +48,14 @@ void main() {
     await tester.enterText(field('名称'), 'Native fixture');
     await tester.enterText(field('地址'), 'fixture.invalid');
     await tester.enterText(field('密码'), 'fixture-only-not-real-secret');
-    await tester.tap(find.text('保存主机'));
-    // '保存主机' flips to '正在保存…' as soon as the async save starts, so its
-    // absence alone does not prove that the dialog has closed. Wait for the
-    // saving label to vanish (immediately if it never rendered) and for the
-    // dialog itself to be removed before touching the sidebar behind it.
-    await until(() => find.text('正在保存…').evaluate().isEmpty);
-    await tester.pumpAndSettle();
-    await until(() => find.text('保存主机').evaluate().isEmpty);
-    await until(() => find.byType(AlertDialog).evaluate().isEmpty);
+    await tester.ensureVisible(find.byKey(const Key('host-editor-save')));
+    await tester.tap(find.byKey(const Key('host-editor-save')));
+    // The embedded editor hides its save action as soon as the async save
+    // starts. Wait for that action and the editor itself to disappear before
+    // touching the library behind it.
+    await until(
+      () => find.byKey(const Key('host-editor-save')).evaluate().isEmpty,
+    );
     final reopened = await Repository.open();
     expect(reopened.hosts.single.name, 'Native fixture');
     expect(
@@ -71,9 +70,13 @@ void main() {
     );
 
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byTooltip('本地终端'));
+    await tester.tap(find.byKey(const Key('home-tab')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('本地终端'));
+    await tester.ensureVisible(
+      find.byKey(const Key('home-local-terminal')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home-local-terminal')));
     await until(() => find.byType(TerminalView).evaluate().isNotEmpty);
     // Native input needs the final on-screen coordinates after the slide.
     await tester.pumpAndSettle();
@@ -241,14 +244,14 @@ void main() {
       draft.snippets['current'] = 'current fixture secret';
       draft.syncBackup = {'local': backup, 'remote': backup};
     });
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-section-security')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('敏感操作再认证'));
     await tester.tap(find.text('敏感操作再认证'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(SwitchListTile, '查看本地日志'));
+    await tester.tap(find.byKey(const Key('sensitive-action-logView')));
     await tester.pumpAndSettle();
     await tester.enterText(field('当前主密码'), 'fixture-backup-password');
     await tester.tap(find.text('确定'));
@@ -301,7 +304,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('关闭').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('串口终端'));
+    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home-serial')));
     await tester.pumpAndSettle();
     await tester.enterText(field('配置名称'), 'Native serial fixture');
     await tester.enterText(field('设备路径'), '/dev/salp-fixture-only');
@@ -313,7 +318,9 @@ void main() {
     await tester.pumpAndSettle();
     final serialRepo = await Repository.open();
     expect(serialRepo.serialProfiles['Native serial fixture']?['baud'], 9600);
-    await tester.tap(find.byTooltip('串口终端'));
+    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home-serial')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('载入：Native serial fixture'));
     await tester.pumpAndSettle();
@@ -323,12 +330,7 @@ void main() {
     );
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('主机'),
-      ),
-    );
+    await tester.tap(find.byKey(const Key('library-tab')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('主机操作'));
     await tester.pumpAndSettle();

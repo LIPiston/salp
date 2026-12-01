@@ -27,10 +27,12 @@ import 'package:salp/core/host.dart';
 import 'package:salp/core/appearance.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/main.dart';
+import 'package:salp/core/local_browser.dart';
 import 'package:salp/core/sftp_session.dart';
 import 'package:salp/ui/app_theme.dart';
 import 'package:salp/ui/sftp_view.dart';
 import 'package:salp/ui/workbench.dart';
+import 'package:salp/l10n/localization.dart';
 
 const desktopSize = Size(1280, 844);
 const mediumSize = Size(1024, 768);
@@ -231,7 +233,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('设置'));
+      await tester.tap(find.byKey(const Key('settings-open-button')));
       await tester.pumpAndSettle();
       for (final size in [
         const Size(1440, 900),
@@ -298,17 +300,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     await _shot(tester, root, '14-empty-host-tree.png', desktopSize);
-    for (final label in ['新建主机', '本地终端']) {
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('host-tree')),
-          matching: find.text(label),
-        ),
-        findsNothing,
-      );
-      expect(find.byTooltip(label), findsOneWidget);
-      expect(find.text(label), label == '新建主机' ? findsOneWidget : findsNothing);
-    }
+    expect(find.byKey(const Key('host-overview')), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '新建主机'), findsOneWidget);
+    expect(find.byKey(const Key('library-nav')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home-local-terminal')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -330,9 +327,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.shield_outlined), findsNothing);
-    expect(tester.getSize(find.byKey(const Key('rail-footer'))).width, 80);
+    expect(find.byKey(const Key('library-nav')), findsOneWidget);
     expect(find.byTooltip('未设置主密码，无法锁定'), findsOneWidget);
-    await _shot(tester, root, '12-rail-footer.png', desktopSize);
+    await _shot(tester, root, '12-library-nav.png', desktopSize);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -357,7 +354,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await _settingsSection(tester, 'appearance');
     final field = find.byKey(const Key('ui-font-family'));
@@ -400,29 +397,28 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.byKey(const Key('workbench-rail')), findsOneWidget);
-    expect(find.byKey(const Key('tree-section-label')), findsNothing);
+    expect(find.byKey(const Key('session-tab-strip')), findsOneWidget);
+    expect(find.byKey(const Key('library-nav')), findsOneWidget);
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
     expect(find.text('文档服务器'), findsWidgets);
     expect(find.text('构建服务器'), findsWidgets);
     await _shot(tester, root, '01-desktop-hosts.png', desktopSize);
 
-    await tester.tap(find.text('主机'));
+    await tester.tap(find.byKey(const Key('library-nav-hosts')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('host-tree')), findsOneWidget);
+    expect(find.byKey(const Key('host-overview')), findsOneWidget);
     await _shot(tester, root, '15-desktop-sidebar-open.png', desktopSize);
-    await tester.tap(find.text('主机'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('host-tree')), findsNothing);
 
-    await tester.tap(find.byTooltip('本地终端'));
+    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home-local-terminal')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
     await _shot(tester, root, '16-terminal-opened.png', desktopSize);
     await _until(tester, () => find.byType(TerminalView).evaluate().isNotEmpty);
     await _until(
       tester,
-      () => find.textContaining('本地终端 · 已连接').evaluate().isNotEmpty,
+      () => find.textContaining('· 已连接').evaluate().isNotEmpty,
     );
     expect(find.byType(TerminalView), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -433,7 +429,9 @@ void main() {
     await _until(tester, () => find.byType(TerminalView).evaluate().isEmpty);
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
 
-    await tester.tap(find.text('密钥'));
+    await tester.tap(find.byKey(const Key('library-tab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('library-nav-keys')));
     await tester.pumpAndSettle();
     expect(find.text('密钥管理'), findsOneWidget);
     expect(find.text('密钥示例主机'), findsWidgets);
@@ -445,7 +443,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await _shot(tester, root, '03-desktop-keys.png', desktopSize);
 
-    await tester.tap(find.text('脚本'));
+    await tester.tap(find.byKey(const Key('library-nav-scripts')));
     await tester.pumpAndSettle();
     expect(find.text('脚本管理'), findsOneWidget);
     expect(find.byKey(const Key('script-editor-card')), findsOneWidget);
@@ -454,7 +452,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await _shot(tester, root, '04-desktop-scripts.png', desktopSize);
 
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await _settingsSection(tester, 'appearance');
     expect(find.text('深岩天青'), findsOneWidget);
@@ -490,11 +488,11 @@ void main() {
 
     await _surface(tester, const Size(800, 480));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('workbench-rail')), findsOneWidget);
+    expect(find.byKey(const Key('session-tab-strip')), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(const Key('session-tab-strip')),
-        matching: find.byTooltip('设置'),
+        matching: find.byKey(const Key('settings-open-button')),
       ),
       findsOneWidget,
     );
@@ -503,27 +501,30 @@ void main() {
 
     await _surface(tester, mediumSize);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('page-tab-hosts')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('workbench-rail')), findsOneWidget);
-    expect(find.byKey(const Key('workbench-bottom-nav')), findsNothing);
-    expect(find.byKey(const Key('workbench-drawer')), findsNothing);
+    expect(find.byKey(const Key('library-tab')), findsOneWidget);
+    expect(find.byKey(const Key('home-tab')), findsOneWidget);
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _shot(tester, root, '05-medium-1024-hosts.png', mediumSize);
 
     await _surface(tester, compactSize);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('workbench-rail')), findsNothing);
-    expect(find.byKey(const Key('workbench-bottom-nav')), findsOneWidget);
+    expect(find.byKey(const Key('session-tab-strip')), findsOneWidget);
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
+    expect(find.byKey(const Key('library-nav-button')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _shot(tester, root, '06-compact-390-hosts.png', compactSize);
 
-    await tester.tap(find.byTooltip('主机列表'));
+    await tester.tap(find.byKey(const Key('library-nav-button')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workbench-drawer')), findsOneWidget);
-    expect(find.widgetWithText(ListTile, '本地终端'), findsWidgets);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('workbench-drawer')),
+        matching: find.byKey(const Key('library-nav-settings')),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('文档服务器'), findsWidgets);
     expect(tester.takeException(), isNull);
     await _shot(tester, root, '07-compact-390-drawer.png', compactSize);
@@ -532,10 +533,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workbench-drawer')), findsNothing);
 
-    await tester.tap(find.byTooltip('主机列表'));
+    await tester.tap(find.byKey(const Key('library-nav-button')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.widgetWithText(ListTile, '设置'));
-    await tester.tap(find.widgetWithText(ListTile, '设置'));
+    await tester.tap(find.byKey(const Key('library-nav-settings')));
     await tester.pumpAndSettle();
     await _settingsSection(tester, 'appearance');
     expect(tester.takeException(), isNull);
@@ -601,8 +601,14 @@ void main() {
         username: 'operator',
         group: '文档',
       );
-      final session = SftpSession(host);
+      final session = SftpSession(
+        host,
+        local: LocalBrowser()..initialized = true,
+      );
       try {
+        session.local
+          ..path = '/workspace'
+          ..selectionPath = '/workspace';
         session.status = '测试数据 · 未连接';
         session.path = Uint8List.fromList(utf8.encode('/srv/fixture'));
         session.entries = [
@@ -636,6 +642,9 @@ void main() {
             key: root,
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
+              locale: const Locale('zh'),
+              localizationsDelegates: salpLocalizationDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               theme: salpTheme(),
               home: _SftpFixture(session: session),
             ),

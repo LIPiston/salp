@@ -222,12 +222,13 @@ void main() {
       }
       tester.view.physicalSize = const Size(390, 300);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, '保存主机'));
+      await tester.ensureVisible(find.byKey(const Key('host-editor-save')));
+      await tester.tap(find.byKey(const Key('host-editor-save')));
       await tester.pumpAndSettle();
       await shot(tester, root, 'editor-short-large');
       expect(tester.takeException(), isNull);
       expect(
-        find.widgetWithText(FilledButton, '保存主机').hitTestable(),
+        find.byKey(const Key('host-editor-save')).hitTestable(),
         findsOneWidget,
       );
       expect(find.text('请输入主机名或 IP 地址').hitTestable(), findsOneWidget);

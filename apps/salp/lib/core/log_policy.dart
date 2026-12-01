@@ -1,3 +1,5 @@
+import '../l10n/localization.dart';
+
 /// Local-only policy. It never enables recording automatically.
 class LogPolicy {
   LogPolicy({
@@ -10,7 +12,7 @@ class LogPolicy {
         !sizeChoices.contains(maxTotalBytes) ||
         secrets.length > 32 ||
         secrets.any((s) => s.isEmpty || s.length > 256)) {
-      throw const FormatException('日志设置无效：最多32个敏感词，每词1–256字符');
+      throw LocalizedFormatException((l10n) => l10n.storageLogPolicyInvalid);
     }
   }
 
@@ -38,8 +40,14 @@ class LogPolicy {
     'secrets': secrets,
   };
 
-  String get description =>
-      '${redact ? '按${secrets.length}个字面敏感词脱敏（不自动识别其他机密）' : '不脱敏，记录原始输出'}；'
-      '只在本机加密保存，不同步；单份最多16 MiB，总量最多${maxTotalBytes ~/ (1024 * 1024)} MiB，'
-      '保留$retentionDays天。达到总量时先清理最旧的已停止日志，活动日志达到上限会停止记录。';
+  String get description {
+    final totalMiB = maxTotalBytes ~/ (1024 * 1024);
+    return redact
+        ? appStrings.storageLogPolicyDescriptionRedacted(
+            secrets.length,
+            totalMiB,
+            retentionDays,
+          )
+        : appStrings.storageLogPolicyDescriptionPlain(totalMiB, retentionDays);
+  }
 }

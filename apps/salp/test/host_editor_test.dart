@@ -1,3 +1,4 @@
+import 'support/localized_app.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -84,7 +85,7 @@ Future<Repository> openEditor(
   }
   repo.hosts.addAll(others);
   await tester.pumpWidget(
-    MaterialApp(
+    localizedTestApp(
       home: Builder(
         builder: (context) => Scaffold(
           body: TextButton(
@@ -257,7 +258,7 @@ void main() {
       await tester.runAsync(repo.save);
       await tester.tap(find.widgetWithText(TextButton, '取消'));
       await tester.pumpAndSettle();
-      await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+      await tester.pumpWidget(localizedTestApp(home: Workbench(repository: repo)));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('主机操作'));
       await tester.pumpAndSettle();

@@ -10,6 +10,7 @@ import 'package:salp/core/host.dart';
 import 'package:salp/core/mcp.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/core/session_log.dart';
+import 'package:salp/l10n/localization.dart';
 
 void main() {
   final fixture = Platform.environment['SALP_SSH_FIXTURE'];
@@ -384,7 +385,7 @@ void main() {
         'sessionId': id,
         'commandId': started['commandId'],
       });
-      expect(locked['error']['message'], '需要解锁 salp');
+      expect(locked['error']['message'], appStrings.mcpErrorLocked);
       await server.close();
       final auditFiles = await Directory('${repo.directory.path}/mcp-audit')
           .list()

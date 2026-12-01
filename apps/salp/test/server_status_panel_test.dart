@@ -12,12 +12,14 @@ import 'package:salp/ui/workbench.dart';
 import 'package:xterm/xterm.dart';
 
 import 'session_probe_fixture.dart';
+import 'support/localized_app.dart';
 
 TerminalSession sshSession() =>
     TerminalSession(
         'fixture',
         host: Host(id: 'h', name: 'fixture', address: '127.0.0.1'),
       )
+      ..setPhaseForTesting(TerminalConnectionPhase.connected)
       ..connected = true
       ..status = '已连接';
 
@@ -36,7 +38,7 @@ Future<void> pumpPanel(
 }) async {
   await useSurface(tester);
   await tester.pumpWidget(
-    MaterialApp(
+    localizedTestApp(
       home: Scaffold(
         body: Row(
           children: [
@@ -196,6 +198,7 @@ void main() {
     expect(runner.count(kProbeMetricsCommand), 1);
 
     session.connected = false;
+    session.setPhaseForTesting(TerminalConnectionPhase.disconnected);
     session.notifyListeners();
     await tester.pump();
     expect(controller.running, isFalse);
@@ -220,7 +223,7 @@ void main() {
     late StateSetter setHarness;
     await useSurface(tester);
     await tester.pumpWidget(
-      MaterialApp(
+      localizedTestApp(
         home: Scaffold(
           body: StatefulBuilder(
             builder: (context, setState) {
@@ -270,10 +273,17 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final repo = Repository(Directory.systemTemp, Uint8List(32));
-    await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
-    await tester.tap(find.byKey(const Key('status-bar-local')));
+    await tester.pumpWidget(
+      localizedTestApp(home: Workbench(repository: repo)),
+    );
+    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home-local-terminal')));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('session-panel')), findsNothing);
+    await tester.tap(find.byKey(const Key('session-server-panel-toggle')));
+    await tester.pumpAndSettle();
     final panel = find.byKey(const Key('session-panel'));
     expect(panel, findsOneWidget);
     expect(tester.getSize(panel).width, kServerStatusPanelWidth);
@@ -281,7 +291,9 @@ void main() {
     // Local terminals cannot run server probes, but the panel explains it.
     expect(find.textContaining('不支持服务器状态'), findsWidgets);
 
-    await tester.tap(find.byTooltip('本地终端'));
+    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home-local-terminal')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('切换分屏'));
     await tester.pumpAndSettle();
@@ -298,8 +310,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final repo = Repository(Directory.systemTemp, Uint8List(32));
-    await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
-    await tester.tap(find.byKey(const Key('status-bar-local')));
+    await tester.pumpWidget(
+      localizedTestApp(home: Workbench(repository: repo)),
+    );
+    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home-local-terminal')));
     await tester.pumpAndSettle();
     expect(find.byType(TerminalView), findsOneWidget);
     expect(find.byKey(const Key('session-panel')), findsNothing);

@@ -166,7 +166,9 @@ void main() {
     await shot(tester, root, 'overview');
     final dynamic state = tester.state(find.byType(Workbench));
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byTooltip('本地终端'));
+      await tester.tap(find.byKey(const Key('home-tab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('home-local-terminal')));
       await tester.pumpAndSettle();
       state.tabs.last.terminal.terminal.write(
         '\r\nSESSION ${i + 1} · 窗口验收\r\n',
@@ -224,7 +226,7 @@ void main() {
     await shot(tester, root, 'quick-switch-wide');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('主机总览').first);
+    await tester.tap(find.byKey(const Key('library-tab')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('host-group-开发')));
     await tester.pumpAndSettle();
@@ -248,25 +250,11 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       if (size.width == 800) {
-        await tester.tap(
-          find.descendant(
-            of: find.byType(NavigationRail),
-            matching: find.text('主机'),
-          ),
-        );
-        await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('切换分屏'));
         await tester.pumpAndSettle();
         await shot(tester, root, 'terminal-search-split-sidebar');
         expect(tester.takeException(), isNull);
         await tester.tap(find.byTooltip('切换分屏'));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.descendant(
-            of: find.byType(NavigationRail),
-            matching: find.text('主机'),
-          ),
-        );
         await tester.pumpAndSettle();
       }
     }
@@ -331,6 +319,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('host-card-loopback')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('host-detail-connect')));
     final dynamic state = tester.state(find.byType(Workbench));
     await until(tester, () => state.tabs.first.terminal.connected as bool);
     final videoRoot = Platform.environment['SALP_UI_EVIDENCE'];

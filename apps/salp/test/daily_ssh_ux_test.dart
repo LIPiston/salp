@@ -52,8 +52,7 @@ void main() {
     tester,
   ) async {
     await setup(tester);
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
     var view = tester.widget<TerminalView>(find.byType(TerminalView));
     for (var i = 0; i < 150; i++) {
       view.terminal.write(
@@ -79,7 +78,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(
-    'search and terminal tools fit a narrow split with sidebar open',
+    'search and terminal tools fit a narrow split with the library hidden',
     (tester) async {
       final repo = await setup(tester);
       tester.view.physicalSize = const Size(760, 700);
@@ -90,8 +89,7 @@ void main() {
       await state.terminal(repo.hosts.first);
       await state.terminal(repo.hosts.first);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('展开导航'));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('library-nav')), findsNothing);
       await tester.tap(find.byTooltip('切换分屏'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(SimpleDialogOption).first);
@@ -107,8 +105,7 @@ void main() {
   ) async {
     await setup(tester);
     for (var i = 0; i < 2; i++) {
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
     }
     final dynamic state = tester.state(find.byType(Workbench));
     await chord(tester, LogicalKeyboardKey.pageUp, shift: false);
@@ -161,8 +158,7 @@ void main() {
   ) async {
     await setup(tester);
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
     }
     final dynamic state = tester.state(find.byType(Workbench));
     await tester.tap(find.byKey(const Key('session-tab-1')));
@@ -190,8 +186,7 @@ void main() {
     tester,
   ) async {
     await setup(tester);
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
     final terminal = tester
         .widget<TerminalView>(find.byType(TerminalView))
         .terminal;
@@ -221,8 +216,7 @@ void main() {
     tester,
   ) async {
     await setup(tester);
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
     final dynamic state = tester.state(find.byType(Workbench));
     state.tabs.first.terminal.status = '已断开';
     state.tabs.first.terminal.connected = false;
@@ -242,8 +236,7 @@ void main() {
   ) async {
     await setup(tester);
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
     }
     await tester.tap(find.byKey(const Key('session-tab-1')));
     await tester.pumpAndSettle();
@@ -271,7 +264,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('host-card-build')), findsOneWidget);
     expect(find.byKey(const Key('host-card-docs')), findsNothing);
-    await tester.tap(find.byTooltip('清空主机搜索'));
+    await tester.tap(find.byTooltip('清除主机搜索'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('host-group-测试')));
     await tester.pumpAndSettle();
@@ -287,8 +280,7 @@ void main() {
     'quick switch keyboard opens an existing session without duplicates',
     (tester) async {
       await setup(tester);
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
       final dynamic workbench = tester.state(find.byType(Workbench));
       final session = workbench.tabs.first.terminal;
       final output = <String>[];
@@ -314,8 +306,7 @@ void main() {
     tester,
   ) async {
     await setup(tester);
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
     final terminal = tester
         .widget<TerminalView>(find.byType(TerminalView))
         .terminal;

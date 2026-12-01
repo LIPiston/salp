@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:salp/core/master_password.dart';
 import 'package:salp/core/repository.dart';
+import 'package:salp/l10n/localization.dart';
 import 'package:salp/ui/workbench.dart';
 
 void main() {
@@ -22,7 +23,14 @@ void main() {
       repo.masterPassword = await MasterPassword.create(
         'fixture-only-password',
       );
-      await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: salpLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Workbench(repository: repo),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, '新建主机'));
       await tester.pumpAndSettle();
@@ -35,7 +43,7 @@ void main() {
         false,
         reason: 'An app-owned document picker must not be treated as OS lock',
       );
-      expect(find.text('保存主机'), findsOneWidget);
+      expect(find.byKey(const Key('host-editor-save')), findsOneWidget);
       await tester.tap(find.text('选择私钥'));
       await tester.pump(const Duration(seconds: 1));
       expect(repo.locked, false);

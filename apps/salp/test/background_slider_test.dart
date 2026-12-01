@@ -11,6 +11,8 @@ import 'package:salp/core/repository.dart';
 import 'package:salp/ui/background_settings.dart';
 import 'package:salp/ui/background_surface.dart';
 
+import 'support/localized_app.dart';
+
 const _pngBase64 =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
@@ -166,7 +168,7 @@ Future<_Fixture> _buildFixture(Repository repository) async {
 
 Future<void> _pumpPanel(WidgetTester tester, Repository repository) async {
   await tester.pumpWidget(
-    MaterialApp(
+    localizedTestApp(
       home: Scaffold(
         body: SingleChildScrollView(
           child: BackgroundSettingsPanel(repository: repository),

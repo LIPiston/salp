@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/sftp_session.dart';
+import 'package:salp/l10n/localization.dart';
 
 import 'support/sftp_fixture.dart';
 
@@ -70,7 +71,7 @@ void main() {
           final oldAction = files.captureAction();
           env.gate.disconnect();
           await waitFor(() => !files.available);
-          expect(files.status, '已断开');
+          expect(files.phase, SftpPhase.disconnected);
           expect(utf8.decode(files.path), env.remote);
           expect(files.entries.single.filename, 'readme.txt');
           expect(oldAction, throwsStateError);
@@ -82,7 +83,7 @@ void main() {
         () async {
           await files.client!.close();
           await waitFor(() => !files.available);
-          expect(files.status, '已断开');
+          expect(files.phase, SftpPhase.disconnected);
         },
       );
 
@@ -123,13 +124,13 @@ void main() {
           env.gate.rejectConnections = true;
           await connect();
           expect(files.available, isFalse);
-          expect(files.status, '连接失败');
+          expect(files.phase, SftpPhase.connectFailed);
           expect(files.connecting, isFalse);
           env.gate.rejectConnections = false;
           await connect();
           expect(files.available, isTrue);
           expect(files.directoryReady, isTrue);
-          expect(files.status, '已连接');
+          expect(files.phase, SftpPhase.connected);
         },
       );
 
@@ -158,7 +159,10 @@ void main() {
         await connect();
         expect(files.available, isFalse);
         expect(env.gate.accepted, accepted);
-        expect(files.error, contains('配置已更改'));
+        expect(
+          files.errorText,
+          contains(appStrings.filesErrorHostConfigChanged),
+        );
       });
 
       test('an upload paused in its local source cannot commit through a new connection', () async {
@@ -225,6 +229,120 @@ void main() {
             expect(action, throwsStateError);
           }
           expect(env.gate.accepted, 11);
+        },
+      );
+
+      test(
+        'local upload uses the remote directory captured when queued',
+        () async {
+          final local = await Directory('${env.root.path}/upload-source')
+              .create();
+          await File('${local.path}/capture.txt').writeAsString('capture');
+          await files.local.open(local.path);
+          final source = files.local.entries.singleWhere(
+            (entry) => entry.name == 'capture.txt',
+          );
+          final other = await Directory('${env.root.path}/remote-two').create();
+          await files.goTo(env.remote);
+          files.uploadLocal(source, (_) async => ConflictChoice.skip);
+          await files.goTo(other.path);
+          await waitFor(
+            () => files.jobs.any(
+              (job) =>
+                  job.name == 'capture.txt' &&
+                  job.state == TransferState.complete,
+            ),
+          );
+          expect(
+            await File('${env.remote}/capture.txt').readAsString(),
+            'capture',
+          );
+          expect(await File('${other.path}/capture.txt').exists(), isFalse);
+        },
+      );
+
+      test(
+        'an upload source replaced by a symlink fails before execution',
+        () async {
+          final local = await Directory('${env.root.path}/symlink-source')
+              .create();
+          final sourceFile = File('${local.path}/symlink-source.txt');
+          await sourceFile.writeAsString('original');
+          await files.local.open(local.path);
+          final source = files.local.entries.singleWhere(
+            (entry) => entry.name == 'symlink-source.txt',
+          );
+          final release = Completer<void>();
+          addTearDown(() {
+            if (!release.isCompleted) release.complete();
+          });
+          files.upload(PausedUpload(release), (_) async => ConflictChoice.skip);
+          await waitFor(() => files.jobs.any((job) => job.bytes == 5));
+          files.uploadLocal(source, (_) async => ConflictChoice.skip);
+          final secret = File('${env.root.path}/secret.txt');
+          await secret.writeAsString('secret');
+          await sourceFile.delete();
+          await Link(source.path).create(secret.path);
+          release.complete();
+          await waitFor(
+            () => files.jobs.any(
+              (job) =>
+                  job.name == 'symlink-source.txt' &&
+                  job.state != TransferState.queued &&
+                  job.state != TransferState.running,
+            ),
+          );
+          final job = files.jobs.singleWhere(
+            (job) => job.name == 'symlink-source.txt',
+          );
+          expect(job.state, TransferState.failed);
+          expect(
+            await File('${env.remote}/symlink-source.txt').exists(),
+            isFalse,
+          );
+        },
+      );
+
+      test(
+        'download writes into the local directory captured when queued',
+        () async {
+          final first = await Directory('${env.root.path}/download-target-a')
+              .create();
+          final second = await Directory('${env.root.path}/download-target-b')
+              .create();
+          await File('${first.path}/readme.txt').writeAsString('keep-local');
+          await files.goTo(env.remote);
+          final entry = files.entries.singleWhere(
+            (entry) => remoteLabel(entry.filenameBytes) == 'readme.txt',
+          );
+          final release = Completer<ConflictChoice>();
+          final prompted = Completer<void>();
+          files.download(entry, first.path, (_) {
+            prompted.complete();
+            return release.future;
+          });
+          await prompted.future;
+          await files.local.open(second.path);
+          release.complete(ConflictChoice.keepBoth);
+          await waitFor(
+            () => files.jobs.any(
+              (job) =>
+                  job.name == 'readme.txt' &&
+                  job.state == TransferState.complete,
+            ),
+          );
+          expect(
+            await File('${first.path}/readme.txt').readAsString(),
+            'keep-local',
+          );
+          expect(
+            Directory(first.path)
+                .listSync()
+                .whereType<File>()
+                .where((file) => file.path.contains('.copy-')),
+            hasLength(1),
+          );
+          expect(await Directory(second.path).list().isEmpty, isTrue);
         },
       );
 

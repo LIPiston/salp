@@ -17,6 +17,7 @@ import 'session_log.dart';
 import 'serial_profile.dart';
 import 'sensitive_authentication.dart';
 import 'vault_cipher.dart';
+import '../l10n/localization.dart';
 import 'vault_sealer.dart';
 
 class Repository {
@@ -63,7 +64,9 @@ class Repository {
   /// Published only by the committed real repository, never by an update draft.
   final appearance = ValueNotifier(const AppearanceSettings());
   void checkAuthority(int captured) {
-    if (locked || captured != epoch) throw StateError("授权上下文已失效");
+    if (locked || captured != epoch) {
+      throw LocalizedStateError((l10n) => l10n.repoAuthorityExpired);
+    }
   }
 
   bool _syncBusy = false;
@@ -71,7 +74,7 @@ class Repository {
   /// Shared across service instances: syncing, restoring and rewrapping a
   /// password may never race each other's network or local commits.
   Future<T> withSyncOperation<T>(Future<T> Function() action) async {
-    if (_syncBusy) throw StateError('同步、恢复或主密码变更正在进行');
+    if (_syncBusy) throw LocalizedStateError((l10n) => l10n.repoSyncBusy);
     _syncBusy = true;
     try {
       return await action();
@@ -92,13 +95,19 @@ class Repository {
     var encoded = await storage.read(key: keyName);
     if (encoded == null) {
       if (await File('${directory.path}/vault.salp').exists()) {
-        throw StateError('系统安全存储缺少解密密钥；现有保险库已保留');
+        throw LocalizedStateError((l10n) => l10n.repoVaultKeyMissing);
       }
       encoded = base64.encode(VaultCipher.randomBytes(32));
       await storage.write(key: keyName, value: encoded);
     }
     final repo = Repository(directory, base64.decode(encoded));
-    await repo.load();
+    if (await File('${directory.path}/vault.salp').exists()) {
+      await repo.load();
+    } else {
+      repo.appearance.value = const AppearanceSettings(
+        preset: AppearancePreset.termiusBlueGray,
+      );
+    }
     await SystemFontService.instance.restore([repo.appearance.value.uiFontFamily, repo.appearance.value.terminalFontFamily]);
     await SessionLog.prune(
       Directory('${directory.path}/logs'),
@@ -286,12 +295,12 @@ class Repository {
     checkAuthority(authority);
     final verifier = masterPassword;
     if (verifier == null || !await MasterPassword.verify(password, verifier)) {
-      throw StateError('当前主密码不正确');
+      throw LocalizedStateError((l10n) => l10n.repoWrongMasterPassword);
     }
     checkAuthority(authority);
     await update((draft) {
       if (jsonEncode(draft.masterPassword) != jsonEncode(verifier)) {
-        throw StateError('主密码已变更，请重新验证');
+        throw LocalizedStateError((l10n) => l10n.repoMasterPasswordChanged);
       }
       draft.startupAuthentication = enabled;
     }, authority: authority);
@@ -317,19 +326,31 @@ class Repository {
       checkAuthority(authority);
       if (jsonEncode(masterPassword) != verification ||
           jsonEncode(sensitiveAuthentication.toJson()) != policy) {
-        throw StateError('保护设置或主密码已变化，请重新验证');
+        throw LocalizedStateError((l10n) => l10n.repoProtectionChanged);
       }
     }
 
     if (verifier != null && sensitiveAuthentication.requires(action)) {
       if (password == null ||
           !await MasterPassword.verify(password, verifier)) {
-        throw StateError('当前主密码不正确');
+        throw LocalizedStateError((l10n) => l10n.repoWrongMasterPassword);
       }
     }
     check();
     return check;
   }
+
+  /// Removes only future-connection trust; active transports keep their own
+  /// authenticated connection. Publish the removal only after durable commit.
+  Future<void> removeKnownHost(
+    String endpoint, {
+    required int expectedEpoch,
+    required void Function() authorize,
+  }) => update(
+    (draft) => draft.knownHosts.remove(endpoint),
+    authority: expectedEpoch,
+    authorize: authorize,
+  );
 
   Future<void> setSensitiveAuthentication(
     SensitiveAction action,
@@ -342,7 +363,7 @@ class Repository {
         ? null
         : Map<String, String>.from(masterPassword!);
     if (verifier == null || !await MasterPassword.verify(password, verifier)) {
-      throw StateError('当前主密码不正确');
+      throw LocalizedStateError((l10n) => l10n.repoWrongMasterPassword);
     }
     checkAuthority(authority);
     await update((draft) {
@@ -350,7 +371,7 @@ class Repository {
         draft.masterPassword,
         verifier,
       )) {
-        throw StateError('主密码已变更，请重新验证');
+        throw LocalizedStateError((l10n) => l10n.repoMasterPasswordChanged);
       }
       draft.sensitiveAuthentication = draft.sensitiveAuthentication.withAction(
         action,
@@ -475,12 +496,12 @@ class Repository {
     if (label.isEmpty ||
         label.length > 100 ||
         label.contains(RegExp(r'[\x00-\x1f]'))) {
-      throw const FormatException('配置名称必须为1–100字符且不含控制字符');
+      throw LocalizedFormatException((l10n) => l10n.repoInvalidProfileName);
     }
     await update((draft) {
       if (!draft.serialProfiles.containsKey(label) &&
           draft.serialProfiles.length >= 100) {
-        throw StateError('最多保存100份串口配置');
+        throw LocalizedStateError((l10n) => l10n.repoSerialProfileLimit);
       }
       draft.serialProfiles[label] = settings.toJson();
     }, authority: authority);
@@ -502,7 +523,9 @@ class Repository {
 
   static void validateSyncEntries(Map<String, dynamic> entries) {
     final hosts = <String, Host>{};
-    if (entries.length > 20000) throw const FormatException('同步条目过多');
+    if (entries.length > 20000) {
+      throw LocalizedFormatException((l10n) => l10n.repoTooManySyncEntries);
+    }
     for (final entry in entries.entries) {
       if (entry.key.startsWith('host:')) {
         final value = Map<String, dynamic>.from(entry.value as Map);
@@ -511,19 +534,19 @@ class Repository {
         );
         host.validate();
         if (entry.key != 'host:${host.id}') {
-          throw const FormatException('主机身份不匹配');
+          throw LocalizedFormatException((l10n) => l10n.repoHostIdentityMismatch);
         }
         Credential.fromJson(
           Map<String, dynamic>.from(value['credential'] as Map),
         );
         hosts[host.id] = host;
       } else if (!entry.key.startsWith('snippet:') || entry.value is! String) {
-        throw const FormatException('未知同步条目，不会覆盖本地数据');
+        throw LocalizedFormatException((l10n) => l10n.repoUnknownSyncEntry);
       }
     }
     for (final host in hosts.values) {
       if (host.jumpIds.any((id) => !hosts.containsKey(id))) {
-        throw const FormatException('同步主机引用了缺失的跳板，请保留相应跳板或修改主机');
+        throw LocalizedFormatException((l10n) => l10n.repoMissingJumpHost);
       }
     }
   }
@@ -562,10 +585,10 @@ class Repository {
     checkAuthority(authority);
     validateSyncEntries(entries);
     if (keyPin.isNotEmpty && !RegExp(r'^[0-9a-f]{64}$').hasMatch(keyPin)) {
-      throw const FormatException('同步数据密钥指纹格式无效');
+      throw LocalizedFormatException((l10n) => l10n.repoInvalidSyncFingerprint);
     }
     if (endpoint.isEmpty != keyPin.isEmpty) {
-      throw const FormatException('同步地址与数据密钥指纹不匹配');
+      throw LocalizedFormatException((l10n) => l10n.repoSyncIdentityMismatch);
     }
     await update((draft) {
       if (expected != null &&
@@ -573,7 +596,7 @@ class Repository {
             expected,
             draft.syncEntries(),
           )) {
-        throw StateError('本地配置已修改，请重新生成同步预览');
+        throw LocalizedStateError((l10n) => l10n.repoSyncPreviewOutdated);
       }
       draft._replaceSyncEntries(entries);
       if (verifier != null) draft.masterPassword = verifier;
@@ -601,11 +624,11 @@ class Repository {
     if (!({'local', 'remote', 'undo'}.contains(version) ||
             RegExp(r'^remote:[0-9]+$').hasMatch(version)) ||
         backup[version] is! Map) {
-      throw const FormatException('所选备份不存在');
+      throw LocalizedFormatException((l10n) => l10n.repoMissingBackup);
     }
     final verifier = masterPassword;
     if (verifier == null || !await MasterPassword.verify(password, verifier)) {
-      throw StateError('当前主密码不正确');
+      throw LocalizedStateError((l10n) => l10n.repoWrongMasterPassword);
     }
     checkAuthority(authority);
     final entries = Map<String, dynamic>.from(backup[version] as Map);
@@ -615,7 +638,7 @@ class Repository {
       if (!equality.equals(draft.masterPassword, verifier) ||
           !equality.equals(draft.syncEntries(), expected) ||
           !equality.equals(draft.syncBackup, backup)) {
-        throw StateError('本地数据、备份或主密码已变化，请重新预览');
+        throw LocalizedStateError((l10n) => l10n.repoRestorePreviewOutdated);
       }
       draft.syncBackup = {
         ...backup,

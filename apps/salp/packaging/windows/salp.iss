@@ -30,8 +30,18 @@ WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+
+[CustomMessages]
+english.CreateDesktopShortcut=Create a desktop shortcut
+chinesesimplified.CreateDesktopShortcut=创建桌面快捷方式
+english.LaunchApplication=Launch salp
+chinesesimplified.LaunchApplication=启动 salp
+
 [Tasks]
-Name: desktopicon; Description: "Create a desktop shortcut"; Flags: unchecked
+Name: desktopicon; Description: "{cm:CreateDesktopShortcut}"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -41,4 +51,4 @@ Name: "{autoprograms}\salp nightly"; Filename: "{app}\salp.exe"
 Name: "{autodesktop}\salp nightly"; Filename: "{app}\salp.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\salp.exe"; Description: "Launch salp"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\salp.exe"; Description: "{cm:LaunchApplication}"; Flags: nowait postinstall skipifsilent

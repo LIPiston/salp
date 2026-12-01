@@ -60,12 +60,19 @@ void main() {
     final dynamic workbench = tester.state(find.byType(Workbench));
     final files = workbench.tabs.single.files as SftpSession;
     addTearDown(files.close);
-    await until(tester, () => files.status == '已连接' && !files.loading);
+    await until(
+      tester,
+      () => files.phase == SftpPhase.connected && !files.loading,
+    );
     await files.goTo(directory.path);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('sftp-filter')), 'beta');
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(Checkbox));
+    final remoteCheckboxes = find.descendant(
+      of: find.byKey(const Key('sftp-remote-pane')),
+      matching: find.byType(Checkbox),
+    );
+    await tester.tap(remoteCheckboxes);
     await tester.pumpAndSettle();
     await shot(tester, root, 'before-leaving');
     final evidence = Platform.environment['SALP_UI_EVIDENCE'];
@@ -90,7 +97,7 @@ void main() {
           .text,
       'beta',
     );
-    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+    expect(tester.widget<Checkbox>(remoteCheckboxes).value, isTrue);
     await chord(tester, LogicalKeyboardKey.keyF, shift: false);
     expect(
       tester

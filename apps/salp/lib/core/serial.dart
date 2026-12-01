@@ -5,9 +5,16 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import '../l10n/localization.dart';
+
 class SerialException implements Exception {
-  const SerialException(this.message);
-  final String message;
+  SerialException(String Function(AppLocalizations l10n) message)
+    : _message = LocalizedException(message);
+
+  final LocalizedException _message;
+
+  String get message => _message.toString();
+
   @override
   String toString() => message;
 }
@@ -74,11 +81,11 @@ class SerialConnection {
   Stream<Uint8List> get output => _output.stream;
 
   static _SerialApi _load() {
-    if (Platform.isAndroid) throw const SerialException('Android 不提供本地串口');
+    if (Platform.isAndroid) throw SerialException((l10n) => l10n.transportErrorSerialAndroid);
     try {
       return _SerialApi();
     } catch (_) {
-      throw const SerialException('无法加载 libserialport；请安装系统串口库');
+      throw SerialException((l10n) => l10n.transportErrorSerialLibrary);
     }
   }
 
@@ -121,7 +128,7 @@ class SerialConnection {
         parity > 4 ||
         flowControl < 0 ||
         flowControl > 2) {
-      throw const FormatException('串口参数无效');
+      throw LocalizedFormatException((l10n) => l10n.transportErrorSerialInvalid);
     }
     final api = _load();
     final out = calloc<Pointer<Void>>();
@@ -154,7 +161,11 @@ class SerialConnection {
   }
 
   static void _check(int result) {
-    if (result < 0) throw SerialException('串口操作失败（$result），请检查设备、占用情况和用户权限');
+    if (result < 0) {
+      throw SerialException(
+        (l10n) => l10n.transportErrorSerialOperation(result),
+      );
+    }
   }
 
   void _read() {
@@ -174,8 +185,12 @@ class SerialConnection {
   }
 
   Future<void> write(Uint8List bytes, {void Function()? authorize}) async {
-    if (_closed) throw const SerialException('串口已关闭');
-    if (bytes.length > 65536) throw const SerialException('串口输入超过 64 KiB 上限');
+    if (_closed) {
+      throw SerialException((l10n) => l10n.transportErrorSerialClosed);
+    }
+    if (bytes.length > 65536) {
+      throw SerialException((l10n) => l10n.transportErrorSerialWriteLimit);
+    }
     final buffer = calloc<Uint8>(bytes.length);
     final deadline = DateTime.now().add(const Duration(seconds: 8));
     try {
@@ -183,12 +198,18 @@ class SerialConnection {
       var offset = 0;
       while (offset < bytes.length) {
         authorize?.call();
-        if (_closed) throw const SerialException('串口已关闭，输入结果未知');
+        if (_closed) {
+          throw SerialException(
+            (l10n) => l10n.transportErrorSerialClosedUnknown,
+          );
+        }
         final count = _api.write(_port, buffer + offset, bytes.length - offset);
         _check(count);
         offset += count;
         if (DateTime.now().isAfter(deadline)) {
-          throw const SerialException('串口写入超时，部分数据可能已发送');
+          throw SerialException(
+            (l10n) => l10n.transportErrorSerialWriteTimeout,
+          );
         }
         if (offset < bytes.length) {
           await Future<void>.delayed(const Duration(milliseconds: 5));

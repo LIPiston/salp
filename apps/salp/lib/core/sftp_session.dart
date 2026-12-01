@@ -11,6 +11,8 @@ import 'host.dart';
 import 'repository.dart';
 import 'local_commit.dart';
 import 'android_documents.dart';
+import '../l10n/localization.dart';
+import 'local_browser.dart';
 import 'sftp_browser_state.dart';
 
 import 'package:flutter/services.dart';
@@ -18,6 +20,15 @@ import 'package:flutter/services.dart';
 enum ConflictChoice { skip, keepBoth }
 
 enum TransferState { queued, running, complete, cancelled, failed }
+
+enum SftpPhase {
+  connecting,
+  reconnecting,
+  connected,
+  connectFailed,
+  disconnected,
+  closed,
+}
 
 typedef ConflictPrompt = Future<ConflictChoice> Function(String name);
 
@@ -27,7 +38,7 @@ Uint8List remoteChild(Uint8List directory, List<int> name) {
       name.contains(47) ||
       listEquals(name, [46]) ||
       listEquals(name, [46, 46])) {
-    throw const FormatException('无效远端文件名');
+    throw LocalizedFormatException((l10n) => l10n.filesErrorInvalidRemoteName);
   }
   return Uint8List.fromList([
     ...directory,
@@ -58,7 +69,8 @@ class TransferJob {
   TransferState state = TransferState.queued;
   int bytes = 0;
   int? total;
-  String? error;
+  Object? error;
+  String? get errorText => error == null ? null : '$error';
   bool cancelled = false;
   bool interrupted = false;
   bool _active = false;
@@ -74,16 +86,36 @@ class _Cancelled implements Exception {
 class _ChangedHostRoute implements Exception {}
 
 class SftpSession extends ChangeNotifier {
-  SftpSession(this.host);
+  SftpSession(this.host, {LocalBrowser? local})
+    : local = local ?? LocalBrowser();
   final Host host;
   final browser = SftpBrowserState();
+  final LocalBrowser local;
   SshConnection? connection;
   SftpClient? client;
   Uint8List path = Uint8List.fromList([46]);
   List<SftpName> entries = [];
   final jobs = <TransferJob>[];
-  String status = '连接中';
-  String? error;
+  SftpPhase _phase = SftpPhase.connecting;
+  String? _statusOverride;
+  Object? error;
+  String? get errorText => error == null ? null : '$error';
+  SftpPhase get phase => _phase;
+  String get status => _statusOverride ?? statusLabel;
+  String get statusLabel => switch (_phase) {
+    SftpPhase.connecting => appStrings.filesStatusConnecting,
+    SftpPhase.reconnecting => appStrings.filesStatusReconnecting,
+    SftpPhase.connected => appStrings.filesStatusConnected,
+    SftpPhase.connectFailed => appStrings.filesStatusConnectFailed,
+    SftpPhase.disconnected => appStrings.filesStatusDisconnected,
+    SftpPhase.closed => appStrings.filesStatusClosed,
+  };
+  set status(String value) => _statusOverride = value;
+  void _setStatus(SftpPhase phase) {
+    _phase = phase;
+    _statusOverride = null;
+  }
+
   bool loading = false, closed = false, locked = false, _running = false;
   bool connecting = false;
   bool directoryReady = false;
@@ -132,7 +164,7 @@ class SftpSession extends ChangeNotifier {
     final transport = ++_transport;
     _listing++;
     _interruptTransfers();
-    status = restore ? '重新连接中' : '连接中';
+    _setStatus(restore ? SftpPhase.reconnecting : SftpPhase.connecting);
     error = null;
     final authority = repo.epoch;
     final generation = ++_authority;
@@ -142,7 +174,9 @@ class SftpSession extends ChangeNotifier {
           locked ||
           generation != _authority ||
           transport != _transport) {
-        throw StateError('文件连接上下文已失效');
+        throw LocalizedStateError(
+          (l10n) => l10n.filesErrorConnectionContextExpired,
+        );
       }
     }
 
@@ -168,7 +202,9 @@ class SftpSession extends ChangeNotifier {
       subsystem = await opened.client.sftp(
         authorize: () {
           if (closed || locked || repo.locked || transport != _transport) {
-            throw StateError('文件连接上下文已失效');
+            throw LocalizedStateError(
+              (l10n) => l10n.filesErrorConnectionContextExpired,
+            );
           }
         },
         captureAuthorization: () {
@@ -180,7 +216,9 @@ class SftpSession extends ChangeNotifier {
                 transport != _transport ||
                 epoch != _authority ||
                 (connecting && epoch != generation)) {
-              throw StateError('文件操作上下文已失效');
+              throw LocalizedStateError(
+                (l10n) => l10n.filesErrorOperationContextExpired,
+              );
             }
           };
         },
@@ -188,7 +226,9 @@ class SftpSession extends ChangeNotifier {
       check();
       final home = await subsystem.absoluteBytes('.');
       check();
-      if (subsystem.isClosed) throw StateError('文件连接已经结束');
+      if (subsystem.isClosed) {
+        throw LocalizedStateError((l10n) => l10n.filesErrorConnectionClosed);
+      }
       connection = opened;
       client = subsystem;
       final observed = subsystem;
@@ -202,7 +242,7 @@ class SftpSession extends ChangeNotifier {
       );
       _initialPath = Uint8List.fromList(home);
       if (!restore) path = Uint8List.fromList(home);
-      status = '已连接';
+      _setStatus(SftpPhase.connected);
       await list(restore ? target : home);
     } catch (e) {
       await _quietClose(subsystem, opened);
@@ -210,12 +250,14 @@ class SftpSession extends ChangeNotifier {
         client = null;
         connection = null;
         directoryReady = false;
-        status = '连接失败';
+        _setStatus(SftpPhase.connectFailed);
         error = e is TrustSaved
-            ? e.toString()
-            : e is _ChangedHostRoute
-            ? '主机连接配置已更改，请从主机总览重新打开文件传输。'
-            : 'SFTP 连接失败，请检查网络、凭据和主机密钥后重试。';
+            ? e
+            : LocalizedException(
+                (l10n) => e is _ChangedHostRoute
+                    ? l10n.filesErrorHostConfigChanged
+                    : l10n.filesErrorConnectFailed,
+              );
       }
     } finally {
       if (transport == _transport) {
@@ -246,8 +288,8 @@ class SftpSession extends ChangeNotifier {
     _listing++;
     loading = false;
     directoryReady = false;
-    status = '已断开';
-    error = '连接已断开，列表尚未刷新。重新连接后可继续浏览；未完成的传输需要手动重试。';
+    _setStatus(SftpPhase.disconnected);
+    error = LocalizedException((l10n) => l10n.filesErrorDisconnected);
     _interruptTransfers();
     unawaited(_quietClose(observed, connection));
     notifyListeners();
@@ -260,18 +302,22 @@ class SftpSession extends ChangeNotifier {
         job.interrupted = true;
         job.cancelled = true;
         job.state = TransferState.failed;
-        job.error = '连接已中断，传输结果未确认。请检查目标文件，再决定是否重试。';
+        job.error = LocalizedException((l10n) => l10n.filesErrorInterrupted);
       }
     }
   }
 
   void guard() {
-    if (!available) throw StateError('文件会话不可用');
+    if (!available) {
+      throw LocalizedStateError((l10n) => l10n.filesErrorSessionUnavailable);
+    }
   }
 
   void _guardDirectory() {
     guard();
-    if (!directoryReady || connecting) throw StateError('请先重新读取目录');
+    if (!directoryReady || connecting) {
+      throw LocalizedStateError((l10n) => l10n.filesErrorNeedReload);
+    }
   }
 
   /// Captures the session and directory a user action was started in. A picker
@@ -293,7 +339,9 @@ class SftpSession extends ChangeNotifier {
       if (authority != _authority ||
           navigation != _navigation ||
           !listEquals(path, directory)) {
-        throw StateError('文件操作上下文已变化，请重新选择');
+        throw LocalizedStateError(
+          (l10n) => l10n.filesErrorOperationContextChanged,
+        );
       }
     };
   }
@@ -302,7 +350,9 @@ class SftpSession extends ChangeNotifier {
 
   Future<void> goTo(String target) async {
     if (target.isEmpty || target.contains('\x00')) {
-      throw const FormatException('请输入有效的远端路径');
+      throw LocalizedFormatException(
+        (l10n) => l10n.filesErrorInvalidRemotePath,
+      );
     }
     await list(Uint8List.fromList(utf8.encode(target)));
   }
@@ -350,7 +400,11 @@ class SftpSession extends ChangeNotifier {
                 !listEquals(e.filenameBytes, [46, 46]),
           ),
         );
-        if (found.length > 10000) throw StateError('目录超过 10000 项上限，请进入较小的子目录');
+        if (found.length > 10000) {
+          throw LocalizedStateError(
+            (l10n) => l10n.filesErrorDirectoryTooLarge(10000),
+          );
+        }
       }
       found.sort((a, b) {
         if (a.attr.isDirectory != b.attr.isDirectory) {
@@ -375,7 +429,9 @@ class SftpSession extends ChangeNotifier {
       }
     } catch (_) {
       if (request == _listing && !closed && !locked) {
-        error = '无法读取目标目录，请检查路径与权限（最多 10000 项）。已保留当前列表。';
+        error = LocalizedException(
+          (l10n) => l10n.filesErrorReadDirectory(10000),
+        );
       }
     } finally {
       if (request == _listing) {
@@ -392,16 +448,20 @@ class SftpSession extends ChangeNotifier {
 
   Future<Uint8List> preview(SftpName entry) async {
     final check = captureAction();
-    if (entry.attr.isSymbolicLink) throw StateError('预览不跟随符号链接');
+    if (entry.attr.isSymbolicLink) {
+      throw LocalizedStateError((l10n) => l10n.filesErrorPreviewSymlink);
+    }
     final file = await client!.open(remoteChild(path, entry.filenameBytes));
     try {
       check();
       if (((await file.stat()).size ?? 0) > 1048576) {
-        throw StateError('预览上限为 1 MiB');
+        throw LocalizedStateError((l10n) => l10n.filesErrorPreviewLimit);
       }
       check();
       final bytes = await file.readBytes(length: 1048577);
-      if (bytes.length > 1048576) throw StateError('预览上限为 1 MiB');
+      if (bytes.length > 1048576) {
+        throw LocalizedStateError((l10n) => l10n.filesErrorPreviewLimit);
+      }
       check();
       return bytes;
     } finally {
@@ -448,7 +508,7 @@ class SftpSession extends ChangeNotifier {
             )
             .length >=
         128) {
-      throw StateError('传输队列已满');
+      throw LocalizedStateError((l10n) => l10n.filesErrorQueueFull);
     }
     jobs.add(job);
     notifyListeners();
@@ -498,7 +558,7 @@ class SftpSession extends ChangeNotifier {
   void retry(TransferJob job) {
     _guardDirectory();
     if (!canRetry(job)) {
-      throw StateError("此任务不能重试");
+      throw LocalizedStateError((l10n) => l10n.filesErrorCannotRetry);
     }
     job.cancelled = false;
     job.interrupted = false;
@@ -523,16 +583,22 @@ class SftpSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  String _transferFailure(Object error) {
+  LocalizedException _transferFailure(Object error) {
     if (error is FileSystemException) {
-      return '无法读写本地文件，请检查保存位置、权限或可用空间。现有目标文件未覆盖。';
+      return LocalizedException((l10n) => l10n.filesTransferLocalIo);
     }
     if (error is SftpStatusError) {
-      if (error.code == 2) return '远端文件或目录不存在，请刷新目录后重试。';
-      if (error.code == 3) return '远端拒绝访问，请检查文件和目录权限。';
+      if (error.code == 2) {
+        return LocalizedException((l10n) => l10n.filesTransferMissing);
+      }
+      if (error.code == 3) {
+        return LocalizedException((l10n) => l10n.filesTransferAccess);
+      }
     }
-    if (error is TimeoutException) return '传输等待超时，请检查连接后重试。';
-    return '传输未完成，请检查连接与文件权限后重试。现有目标文件未覆盖。';
+    if (error is TimeoutException) {
+      return LocalizedException((l10n) => l10n.filesTransferTimeout);
+    }
+    return LocalizedException((l10n) => l10n.filesTransferGeneric);
   }
 
   (SftpClient, void Function()) _transferContext(TransferJob job) {
@@ -560,22 +626,54 @@ class SftpSession extends ChangeNotifier {
     }
   }
 
-  void upload(PlatformFile local, ConflictPrompt conflict) {
+  void upload(PlatformFile source, ConflictPrompt conflict) {
+    _enqueueUpload(
+      source.name,
+      conflict,
+      source.length,
+      source.readAsByteStream,
+    );
+  }
+
+  /// Queues a regular local file discovered by the desktop local pane. The
+  /// source is revalidated when the task actually runs, so a file replaced by
+  /// a symbolic link cannot silently upload different bytes.
+  void uploadLocal(LocalEntry source, ConflictPrompt conflict) {
+    _enqueueUpload(
+      source.name,
+      conflict,
+      () async {
+        await verifyLocalTransferSource(source.path);
+        return File(source.path).length();
+      },
+      () async* {
+        await verifyLocalTransferSource(source.path);
+        yield* File(source.path).openRead().map(Uint8List.fromList);
+      },
+    );
+  }
+
+  void _enqueueUpload(
+    String name,
+    ConflictPrompt conflict,
+    Future<int?> Function() length,
+    Stream<Uint8List> Function() read,
+  ) {
     final directory = Uint8List.fromList(path);
     enqueue(
-      TransferJob(local.name, true, (job) async {
+      TransferJob(name, true, (job) async {
         final (owner, check) = _transferContext(job);
-        job.total = await local.length();
+        job.total = await length();
         check();
-        var target = remoteChild(directory, utf8.encode(local.name));
+        var target = remoteChild(directory, utf8.encode(name));
         if (await _exists(owner, target)) {
           check();
-          if (await conflict(local.name) == ConflictChoice.skip) {
+          if (await conflict(name) == ConflictChoice.skip) {
             throw const _Cancelled();
           }
           target = remoteChild(
             directory,
-            utf8.encode('${local.name}.copy-${Host.newId()}'),
+            utf8.encode('$name.copy-${Host.newId()}'),
           );
         }
         check();
@@ -592,7 +690,7 @@ class SftpSession extends ChangeNotifier {
         );
         var committed = false;
         try {
-          await for (final chunk in local.readAsByteStream()) {
+          await for (final chunk in read()) {
             check();
             await output.writeBytes(
               chunk,
@@ -629,7 +727,9 @@ class SftpSession extends ChangeNotifier {
     enqueue(
       TransferJob(name, false, (job) async {
         final (owner, check) = _transferContext(job);
-        if (entry.attr.isSymbolicLink) throw StateError('下载不跟随符号链接');
+        if (entry.attr.isSymbolicLink) {
+          throw LocalizedStateError((l10n) => l10n.filesErrorDownloadSymlink);
+        }
         var target = File('$directory/$name');
         if (await target.exists()) {
           check();
@@ -685,7 +785,9 @@ class SftpSession extends ChangeNotifier {
       TransferJob(name, false, (job) async {
         final (owner, check) = _transferContext(job);
         check();
-        if (entry.attr.isSymbolicLink) throw StateError('下载不跟随符号链接');
+        if (entry.attr.isSymbolicLink) {
+          throw LocalizedStateError((l10n) => l10n.filesErrorDownloadSymlink);
+        }
         String? document;
         SftpFile? source;
         var committed = false;
@@ -743,6 +845,7 @@ class SftpSession extends ChangeNotifier {
         }
       }
     }
+    local.setLocked(value);
     notifyListeners();
   }
 
@@ -757,10 +860,21 @@ class SftpSession extends ChangeNotifier {
     for (final job in jobs) {
       cancel(job);
     }
+    local.close();
     closed = true;
     await _quietClose(client, connection);
     client = null;
-    status = '已关闭';
+    _setStatus(SftpPhase.closed);
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    if (!closed) {
+      closed = true;
+      local.close();
+    }
+    local.dispose();
+    super.dispose();
   }
 }

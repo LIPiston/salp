@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/connection.dart';
 import '../core/host.dart';
 import '../core/session_probe.dart';
+import '../l10n/localization.dart';
 
 const double kServerStatusPanelWidth = 320;
 
@@ -81,7 +82,9 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
     if (_ownsProbe) {
       _probe.dispose();
     } else {
-      _probe.pause('面板已关闭');
+      // The injected probe outlives this panel; no localized reason is frozen
+      // here because the reason is only meaningful while the panel is shown.
+      _probe.pause();
     }
     super.dispose();
   }
@@ -107,19 +110,19 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
   bool get _canCollect =>
       widget.enabled && _protocolSupported && _transportReady;
 
-  String get _transportStatus => widget.session.status == '连接中'
-      ? '正在建立采样通道…'
-      : widget.session.connected
-      ? '正在建立采样通道…'
-      : '连接已断开，状态面板已暂停';
+  /// Structural pause reason. The localized text is resolved in the build so
+  /// a language change does not leave a frozen message in the probe.
+  bool get _connecting =>
+      widget.session.phase == TerminalConnectionPhase.connecting ||
+      widget.session.connected;
 
   void _sync() {
     if (!_protocolSupported) {
-      _probe.pause('此会话不支持服务器状态（仅 SSH/Mosh）');
+      _probe.pause();
     } else if (!widget.enabled) {
-      _probe.pause('面板已暂停');
+      _probe.pause();
     } else if (!_transportReady) {
-      _probe.pause(_transportStatus);
+      _probe.pause();
     } else if (!_probe.running) {
       _probe.start();
     }
@@ -131,7 +134,7 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
   ) async {
     final ssh = widget.session.ssh;
     if (ssh == null || widget.session.closed || !widget.session.connected) {
-      throw StateError('连接已断开');
+      throw LocalizedStateError((l10n) => l10n.auxServerStatusDisconnected);
     }
     final result = await ssh.client.runWithResult(
       command,
@@ -144,10 +147,14 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
     );
   }
 
-  String get _statusText {
-    if (!_protocolSupported) return '此会话不支持服务器状态（仅 SSH/Mosh）';
-    if (!widget.enabled) return '面板已暂停';
-    if (!_transportReady) return _transportStatus;
+  String _statusText(AppLocalizations l10n) {
+    if (!_protocolSupported) return l10n.auxServerStatusUnsupported;
+    if (!widget.enabled) return l10n.auxServerStatusPaused;
+    if (!_transportReady) {
+      return _connecting
+          ? l10n.auxServerStatusConnectingProbe
+          : l10n.auxServerStatusDisconnectedPaused;
+    }
     return _probe.status;
   }
 
@@ -155,6 +162,7 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final l10n = context.l10n;
     return Container(
       key: const Key('session-panel'),
       width: kServerStatusPanelWidth,
@@ -179,13 +187,13 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      '服务器状态',
+                      l10n.auxServerStatusTitle,
                       style: theme.textTheme.titleSmall,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  _statusDot(colors),
+                  _statusDot(colors, l10n),
                 ],
               ),
             ),
@@ -215,7 +223,7 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
                       _metricCard(
                         context,
                         key: const Key('session-panel-memory'),
-                        label: '内存',
+                        label: l10n.auxServerStatusMemory,
                         value: _probe.metrics == null
                             ? '—'
                             : '${_gib(_probe.metrics!.memoryUsed)} / ${_gib(_probe.metrics!.memoryTotal)} GiB',
@@ -234,16 +242,16 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
                           ),
                         ),
                         Text(
-                          '运行 ${_probe.metrics!.uptime}',
+                          l10n.auxServerStatusUptime(_probe.metrics!.uptime),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colors.onSurfaceVariant,
                           ),
                         ),
                       ],
                       const SizedBox(height: 12),
-                      _processes(context),
+                      _processes(context, l10n),
                       const SizedBox(height: 4),
-                      _docker(context),
+                      _docker(context, l10n),
                     ],
                   ),
                 ),
@@ -255,10 +263,10 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
     );
   }
 
-  Widget _statusDot(ColorScheme colors) {
+  Widget _statusDot(ColorScheme colors, AppLocalizations l10n) {
     final active = _probe.running && _transportReady;
     return Tooltip(
-      message: _statusText,
+      message: _statusText(l10n),
       child: Icon(
         Icons.circle,
         size: 8,
@@ -270,6 +278,7 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
   Widget _statusLine(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final l10n = context.l10n;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -284,7 +293,7 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
         const SizedBox(width: 6),
         Expanded(
           child: Text(
-            _statusText,
+            _statusText(l10n),
             key: const Key('session-panel-status'),
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
@@ -339,17 +348,17 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
     );
   }
 
-  Widget _processes(BuildContext context) {
+  Widget _processes(BuildContext context, AppLocalizations l10n) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final list = _probe.processes ?? const <ProcessInfo>[];
     final summary = _probe.loadingProcesses
-        ? '正在采集…'
+        ? l10n.auxServerStatusLoading
         : _probe.processError != null
         ? _probe.processError!
         : _probe.processesLoaded
-        ? '${list.length} 项 · 最多 50 行'
-        : '默认折叠 · 展开后采集';
+        ? l10n.auxServerStatusProcessCount(list.length)
+        : l10n.auxServerStatusCollapsed;
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: colors.outlineVariant),
@@ -363,7 +372,10 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
         tilePadding: const EdgeInsets.symmetric(horizontal: 10),
         childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
         leading: const Icon(Icons.list_alt_outlined, size: 18),
-        title: Text('进程', style: theme.textTheme.titleSmall),
+        title: Text(
+          l10n.auxServerStatusProcesses,
+          style: theme.textTheme.titleSmall,
+        ),
         subtitle: Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis),
         onExpansionChanged: (open) {
           if (open && _canCollect) _probe.loadProcesses();
@@ -373,6 +385,7 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
           if (_probe.processError != null)
             _retryRow(
               context,
+              l10n,
               _probe.processError!,
               _probe.processesLoaded
                   ? () => _probe.loadProcesses(retry: true)
@@ -380,7 +393,9 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
             )
           else if (list.isEmpty)
             Text(
-              _probe.processesLoaded ? '没有可显示的进程' : '展开后读取进程列表',
+              _probe.processesLoaded
+                  ? l10n.auxServerStatusNoProcesses
+                  : l10n.auxServerStatusExpandProcesses,
               style: theme.textTheme.bodySmall,
             )
           else
@@ -399,17 +414,17 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
     );
   }
 
-  Widget _docker(BuildContext context) {
+  Widget _docker(BuildContext context, AppLocalizations l10n) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final list = _probe.docker ?? const <DockerContainer>[];
     final summary = _probe.loadingDocker
-        ? '正在采集…'
+        ? l10n.auxServerStatusLoading
         : _probe.dockerError != null
         ? _probe.dockerError!
         : _probe.dockerLoaded
-        ? '${list.length} 个容器 · 最多 50 行'
-        : '默认折叠 · 展开后采集';
+        ? l10n.auxServerStatusDockerCount(list.length)
+        : l10n.auxServerStatusCollapsed;
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: colors.outlineVariant),
@@ -433,12 +448,15 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
           if (_probe.dockerError != null)
             _retryRow(
               context,
+              l10n,
               _probe.dockerError!,
               _probe.dockerLoaded ? () => _probe.loadDocker(retry: true) : null,
             )
           else if (list.isEmpty)
             Text(
-              _probe.dockerLoaded ? '没有运行中的容器' : '展开后读取容器列表',
+              _probe.dockerLoaded
+                  ? l10n.auxServerStatusNoContainers
+                  : l10n.auxServerStatusExpandContainers,
               style: theme.textTheme.bodySmall,
             )
           else
@@ -470,7 +488,12 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
     );
   }
 
-  Widget _retryRow(BuildContext context, String message, VoidCallback? retry) {
+  Widget _retryRow(
+    BuildContext context,
+    AppLocalizations l10n,
+    String message,
+    VoidCallback? retry,
+  ) {
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -484,7 +507,10 @@ class _ServerStatusPanelState extends State<ServerStatusPanel> {
         if (retry != null)
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton(onPressed: retry, child: const Text('重试')),
+            child: TextButton(
+              onPressed: retry,
+              child: Text(l10n.auxServerStatusRetry),
+            ),
           ),
       ],
     );

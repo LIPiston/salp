@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:dartssh2/dartssh2.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,59 +14,9 @@ import 'package:salp/ui/app_theme.dart';
 import 'package:salp/ui/sftp_view.dart';
 import 'package:salp/main.dart';
 import 'package:salp/ui/workbench.dart';
+import 'package:salp/l10n/localization.dart';
 
 import 'daily_ssh_visual_test.dart' show shot, until, UiRecording;
-
-// Only the OS chooser response is controlled. Upload/download and their bytes
-// use real files and a real loopback OpenSSH connection.
-final class _PickedFile extends PlatformFile {
-  _PickedFile(this.file);
-  final File file;
-  @override
-  String get name => file.uri.pathSegments.last;
-  @override
-  Uri get uri => file.uri;
-  @override
-  int? lengthSync() => file.lengthSync();
-  @override
-  Future<int?> length() => file.length();
-  @override
-  Future<Uint8List> readAsBytes() => file.readAsBytes();
-  @override
-  Stream<Uint8List> readAsByteStream() =>
-      file.openRead().map(Uint8List.fromList);
-  @override
-  Never get xFile => throw UnimplementedError();
-}
-
-class _Picker extends FilePickerPlatform {
-  _Picker(this.file, this.destination);
-  final File file;
-  Directory destination;
-  @override
-  Future<List<PlatformFile>> pickFiles({
-    String? dialogTitle,
-    String? initialDirectory,
-    FileType type = FileType.any,
-    List<String>? allowedExtensions,
-    Function(FilePickerStatus)? onFileLoading,
-    int compressionQuality = 0,
-    AndroidOptions androidOptions = const AndroidOptions(),
-    DarwinOptions darwinOptions = const DarwinOptions(),
-    WindowsOptions windowsOptions = const WindowsOptions(),
-    LinuxOptions linuxOptions = const LinuxOptions(),
-    WebOptions webOptions = const WebOptions(),
-  }) async => [_PickedFile(file)];
-  @override
-  Future<Uri?> pickDirectory({
-    String? dialogTitle,
-    String? initialDirectory,
-    AndroidOptions androidOptions = const AndroidOptions(),
-    WindowsOptions windowsOptions = const WindowsOptions(),
-    LinuxOptions linuxOptions = const LinuxOptions(),
-    WebOptions webOptions = const WebOptions(),
-  }) async => destination.uri;
-}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized().framePolicy =
@@ -107,6 +56,9 @@ void main() {
         key: root,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
+          locale: const Locale('zh'),
+          localizationsDelegates: salpLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: salpTheme(
             touch: true,
             appearance: const AppearanceSettings(uiFontSize: 18),
@@ -141,6 +93,14 @@ void main() {
     await File('${directory.path}/release.tar')
         .writeAsBytes(List.filled(2048, 0));
     await File('${directory.path}/.env.example').writeAsString('MODE=test');
+    final localDirectory = Directory('$fixture/browser-local');
+    if (await localDirectory.exists()) {
+      await localDirectory.delete(recursive: true);
+    }
+    await localDirectory.create();
+    await File('${localDirectory.path}/local-upload.txt')
+        .writeAsString('local fixture\n');
+    await Directory('${localDirectory.path}/本地资料').create();
     final repo = Repository(Directory('$fixture/repository'), Uint8List(32));
     await repo.directory.create(recursive: true);
     final host = Host(
@@ -163,20 +123,32 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final root = GlobalKey();
-    await tester.pumpWidget(
-      RepaintBoundary(
-        key: root,
-        child: MaterialApp(
-          theme: salpTheme(),
-          home: Scaffold(body: SftpView(session: files)),
-        ),
+    Widget surface(Locale locale) => RepaintBoundary(
+      key: root,
+      child: MaterialApp(
+        locale: locale,
+        localizationsDelegates: salpLocalizationDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: salpTheme(),
+        home: Scaffold(body: SftpView(session: files)),
       ),
     );
+    await tester.pumpWidget(surface(const Locale('zh')));
     await tester.pumpAndSettle();
-    await shot(tester, root, 'browser-wide');
+    await files.local.open(localDirectory.path);
+    await tester.pumpAndSettle();
+    await shot(tester, root, 'browser-wide-zh');
+    await tester.pumpWidget(surface(const Locale('en')));
+    await tester.pumpAndSettle();
+    await shot(tester, root, 'browser-wide-en');
+    await tester.pumpWidget(surface(const Locale('zh')));
+    await tester.pumpAndSettle();
     // A file selected in one directory must never remain downloadable after
     // navigation, even when the old selection is no longer visible.
-    final checkboxes = find.byType(Checkbox);
+    final checkboxes = find.descendant(
+      of: find.byKey(const Key('sftp-remote-pane')),
+      matching: find.byType(Checkbox),
+    );
     await tester.tap(checkboxes.last);
     await tester.pump();
     await files.parent();
@@ -205,7 +177,7 @@ void main() {
     addTearDown(activeFiles.close);
     await until(
       tester,
-      () => activeFiles.status == '已连接' && !activeFiles.loading,
+      () => activeFiles.phase == SftpPhase.connected && !activeFiles.loading,
     );
     await tester.pumpAndSettle();
 
@@ -234,7 +206,14 @@ void main() {
     addTearDown(() async {
       if (!recordingStopped) await recording?.stop();
     });
-    await tester.tap(find.text('配置'));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('sftp-remote-pane')),
+        matching: find.text('配置'),
+      ),
+    );
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await until(
       tester,
       () =>
@@ -266,24 +245,38 @@ void main() {
     await tester.tap(find.byTooltip('清空筛选'));
     await tester.pumpAndSettle();
 
-    final upload = File('$fixture/upload.txt');
     const content = '真实 SFTP 上传下载验证\n0123456789\n';
+    final uploadDirectory = await Directory('$fixture/local-upload').create();
+    final downloadDirectory = await Directory('$fixture/downloaded').create();
+    final upload = File('${uploadDirectory.path}/upload.txt');
     await upload.writeAsString(content);
-    final local = await Directory('$fixture/downloaded').create();
-    final picker = _Picker(upload, local);
-    final previousPicker = FilePickerPlatform.instance;
-    FilePickerPlatform.instance = picker;
-    addTearDown(() => FilePickerPlatform.instance = previousPicker);
-    await tester.tap(find.byTooltip('上传文件'));
+    await activeFiles.local.open(uploadDirectory.path);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sftp-local-pane-header')));
+    await tester.pump();
+    final localRow = find.byKey(ValueKey('sftp-local-entry-${upload.path}'));
+    await tester.tap(
+      find.descendant(of: localRow, matching: find.byType(Checkbox)),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('上传所选'));
     await until(
       tester,
       () =>
-          activeFiles.jobs.isNotEmpty &&
+          activeFiles.jobs.length == 1 &&
           activeFiles.jobs.last.state == TransferState.complete,
     );
     expect(await File('${directory.path}/upload.txt').readAsString(), content);
-    await until(tester, () => find.text('upload.txt').evaluate().length >= 2);
-    final row = find.byKey(const ValueKey('sftp-entry-dXBsb2FkLnR4dA=='));
+    final row = find.descendant(
+      of: find.byKey(const Key('sftp-remote-pane')),
+      matching: find.byKey(const ValueKey('sftp-entry-dXBsb2FkLnR4dA==')),
+    );
+    await until(tester, () => row.evaluate().isNotEmpty);
+
+    await activeFiles.local.open(downloadDirectory.path);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sftp-remote-pane-header')));
+    await tester.pump();
     await tester.tap(find.descendant(of: row, matching: find.byType(Checkbox)));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('下载所选'));
@@ -293,10 +286,14 @@ void main() {
           activeFiles.jobs.length == 2 &&
           activeFiles.jobs.last.state == TransferState.complete,
     );
-    expect(await File('${local.path}/upload.txt').readAsString(), content);
+    expect(
+      await File('${downloadDirectory.path}/upload.txt').readAsString(),
+      content,
+    );
 
     // The same download prompts for a collision and keeps both files.
-    await File('${local.path}/upload.txt').writeAsString('keep-original');
+    await File('${downloadDirectory.path}/upload.txt')
+        .writeAsString('keep-original');
     await tester.tap(find.byTooltip('下载所选'));
     await until(tester, () => find.text('目标文件已存在').evaluate().isNotEmpty);
     await tester.pumpAndSettle();
@@ -310,15 +307,18 @@ void main() {
           activeFiles.jobs.last.state == TransferState.complete,
     );
     expect(
-      await File('${local.path}/upload.txt').readAsString(),
+      await File('${downloadDirectory.path}/upload.txt').readAsString(),
       'keep-original',
     );
-    final copy = local.listSync().whereType<File>().singleWhere(
+    final copy = downloadDirectory.listSync().whereType<File>().singleWhere(
       (file) => file.path.contains('.copy-'),
     );
     expect(await copy.readAsString(), content);
 
-    picker.destination = Directory('$fixture/missing-local');
+    final failureDirectory = await Directory('$fixture/missing-local').create();
+    await activeFiles.local.open(failureDirectory.path);
+    await tester.pumpAndSettle();
+    await failureDirectory.delete(recursive: true);
     await tester.tap(find.byTooltip('下载所选'));
     await until(
       tester,
@@ -339,14 +339,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(activeFiles.jobs.length, 1);
     expect(activeFiles.jobs.single.state, TransferState.failed);
-    await picker.destination.create();
+    await failureDirectory.create();
     await tester.tap(find.byTooltip('重试'));
     await until(
       tester,
       () => activeFiles.jobs.single.state == TransferState.complete,
     );
     expect(
-      await File('${picker.destination.path}/upload.txt').readAsString(),
+      await File('${failureDirectory.path}/upload.txt').readAsString(),
       content,
     );
     await tester.pumpAndSettle();

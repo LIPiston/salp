@@ -372,11 +372,14 @@ void main() {
             await response.timeout(const Duration(seconds: 5));
             // Stopping HTTP can finish the response before its opening callback.
             final deadline = DateTime.now().add(const Duration(seconds: 5));
-            while (terminal!.status == '连接中' &&
+            while (terminal!.phase == TerminalConnectionPhase.connecting &&
                 DateTime.now().isBefore(deadline)) {
               await Future<void>.delayed(const Duration(milliseconds: 10));
             }
-            expect(terminal!.status, isNot('连接中'));
+            expect(
+              terminal!.phase,
+              isNot(TerminalConnectionPhase.connecting),
+            );
             expect(
               spy.signs,
               0,

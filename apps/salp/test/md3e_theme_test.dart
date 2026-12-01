@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:salp/l10n/localization.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/ui/app_theme.dart';
@@ -188,6 +189,9 @@ void main() {
       Host? edited;
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: salpLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: salpTheme(),
           home: Scaffold(
             body: KeyInventory(
@@ -234,6 +238,9 @@ void main() {
       repo.credentials['keyed'] = const Credential(privateKey: 'SECRET-KEY');
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: salpLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: salpTheme(),
           home: Scaffold(
             body: KeyInventory(repository: repo, onEdit: (_) async {}),
@@ -256,6 +263,9 @@ void main() {
       final repo = Repository(Directory.systemTemp, Uint8List(32));
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: salpLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: salpTheme(),
           home: Scaffold(
             body: KeyInventory(repository: repo, onEdit: (_) async {}),

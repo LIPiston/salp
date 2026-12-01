@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../l10n/localization.dart';
 import 'repository.dart';
 
 enum WindowCloseAction { hide, allowClose }
@@ -24,7 +26,7 @@ bool closeToTraySupported({required bool isAndroid}) => !isAndroid;
 
 /// Owns the desktop window close interception and tray lifecycle. Android
 /// never constructs this runtime.
-class DesktopTrayRuntime {
+class DesktopTrayRuntime with WidgetsBindingObserver {
   DesktopTrayRuntime(this.repository);
 
   static const iconAsset = 'assets/icons/tray.png';
@@ -45,6 +47,8 @@ class DesktopTrayRuntime {
   bool _enabled = false;
   bool _trayReady = false;
   bool _quitting = false;
+  bool _observingLocale = false;
+  bool _observingAppearance = false;
 
   bool get enabled => _enabled;
   bool get trayReady => _trayReady;
@@ -71,12 +75,43 @@ class DesktopTrayRuntime {
       return;
     }
     repository.revision.addListener(_settingsChanged);
+    repository.appearance.addListener(_languageChanged);
+    _observingAppearance = true;
+    WidgetsBinding.instance.addObserver(this);
+    _observingLocale = true;
     _applyEnabled(repository.closeToTray);
   }
 
   void _settingsChanged() {
     if (_quitting) return;
     _applyEnabled(repository.closeToTray);
+  }
+
+  /// Native menu labels are rebuilt from the active language instead of
+  /// keeping the text captured when the tray was created.
+  void _languageChanged() {
+    if (_quitting) return;
+    _refreshLanguage();
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    // An explicit language does not depend on the platform locale.
+    if (_quitting ||
+        AppLanguage.fromId(repository.appearance.value.language) !=
+            AppLanguage.system) {
+      return;
+    }
+    _refreshLanguage();
+  }
+
+  void _refreshLanguage() {
+    final strings = LocaleController.synchronize(
+      repository.appearance.value.language,
+    );
+    _openItem?.label = strings.auxTrayOpen(strings.appName);
+    _quitItem?.label = strings.auxTrayQuit;
+    _trayIcon?.setTooltip(strings.appName);
   }
 
   void _onWindowEvent(WindowEvent event) {
@@ -111,6 +146,9 @@ class DesktopTrayRuntime {
   }
 
   void _createTray() {
+    final strings = LocaleController.synchronize(
+      repository.appearance.value.language,
+    );
     if (!TrayManager.instance.isSupported()) {
       throw StateError('系统托盘不可用');
     }
@@ -122,10 +160,16 @@ class DesktopTrayRuntime {
     final menu = Menu.create();
     if (menu == null) throw StateError('无法创建托盘菜单');
     _menu = menu;
-    final open = MenuItem.createWithLabelAndType('打开 salp', MenuItemType.normal);
+    final open = MenuItem.createWithLabelAndType(
+      strings.auxTrayOpen(strings.appName),
+      MenuItemType.normal,
+    );
     if (open == null) throw StateError('无法创建托盘菜单项');
     _openItem = open;
-    final quit = MenuItem.createWithLabelAndType('退出', MenuItemType.normal);
+    final quit = MenuItem.createWithLabelAndType(
+      strings.auxTrayQuit,
+      MenuItemType.normal,
+    );
     if (quit == null) throw StateError('无法创建托盘菜单项');
     _quitItem = quit;
 
@@ -140,7 +184,7 @@ class DesktopTrayRuntime {
     menu.addItem(quit);
 
     trayIcon.icon = icon;
-    trayIcon.setTooltip('salp');
+    trayIcon.setTooltip(strings.appName);
     trayIcon.setContextMenu(menu);
     // Linux panels draw the exported menu; other platforms open it on click.
     trayIcon.setContextMenuTrigger(ContextMenuTrigger.rightClicked);
@@ -195,6 +239,14 @@ class DesktopTrayRuntime {
 
   void dispose() {
     repository.revision.removeListener(_settingsChanged);
+    if (_observingAppearance) {
+      repository.appearance.removeListener(_languageChanged);
+      _observingAppearance = false;
+    }
+    if (_observingLocale) {
+      WidgetsBinding.instance.removeObserver(this);
+      _observingLocale = false;
+    }
     final listener = _windowListener;
     final window = _window;
     if (listener != null && window != null) window.removeListener(listener);

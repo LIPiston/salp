@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
 
+import 'support/localized_app.dart';
+
 void main() {
   testWidgets(
     'cumulative native text deltas emit each character once and commit IME text only once',
@@ -11,7 +13,7 @@ void main() {
       final output = StringBuffer();
       terminal.onOutput = output.write;
       await tester.pumpWidget(
-        MaterialApp(home: TerminalView(terminal, autofocus: true)),
+        localizedTestApp(home: TerminalView(terminal, autofocus: true)),
       );
       await tester.pump();
       final client = tester.testTextInput.log

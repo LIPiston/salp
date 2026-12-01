@@ -1,7 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=salp
+Name[zh_CN]=salp
 Comment=SSH and remote access workbench
+Comment[zh_CN]=SSH 与远程访问工作台
 Exec=salp
 Icon=dev.salp.salp
 Terminal=false

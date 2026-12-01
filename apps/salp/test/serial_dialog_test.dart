@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/ui/serial_dialog.dart';
 
+import 'support/localized_app.dart';
+
 void main() {
   testWidgets(
     'saved serial profile populates all controls without opening hardware',
@@ -20,7 +22,7 @@ void main() {
         'flow': 1,
       };
       await tester.pumpWidget(
-        MaterialApp(
+        localizedTestApp(
           home: Scaffold(body: SerialDialog(repository: repo)),
         ),
       );

@@ -6,12 +6,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/appearance.dart';
+import 'package:salp/core/local_browser.dart';
 import 'package:salp/core/sftp_session.dart';
 import 'package:salp/ui/app_theme.dart';
 import 'package:salp/ui/sftp_view.dart';
+import 'package:salp/l10n/localization.dart';
 
 SftpSession newSession() => SftpSession(
   Host(id: 'host', name: 'Host', address: 'example.test', username: 'deploy'),
+  local: LocalBrowser()..initialized = true,
 );
 
 SftpName fileEntry(String name, int size) => SftpName(
@@ -21,6 +24,9 @@ SftpName fileEntry(String name, int size) => SftpName(
 );
 
 Widget app(SftpSession session) => MaterialApp(
+  locale: const Locale('zh'),
+  localizationsDelegates: salpLocalizationDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
   theme: salpTheme(touch: true),
   home: Scaffold(body: SftpView(session: session)),
 );
@@ -33,6 +39,7 @@ Future<void> setSurface(WidgetTester tester, Size size) async {
 }
 
 void main() {
+  setUpAll(() => LocaleController.synchronize('zh'));
   testWidgets(
     'large text in a short viewport keeps directory errors and files reachable',
     (tester) async {
@@ -47,6 +54,9 @@ void main() {
       );
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: salpLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: salpTheme(
             touch: true,
             appearance: const AppearanceSettings(uiFontSize: 18),
@@ -67,7 +77,7 @@ void main() {
       );
       await tester.tap(find.byTooltip('查看目录错误'));
       await tester.pumpAndSettle();
-      expect(find.text(files.error!), findsOneWidget);
+      expect(find.text(files.errorText!), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('关闭'));
       await tester.pumpAndSettle();

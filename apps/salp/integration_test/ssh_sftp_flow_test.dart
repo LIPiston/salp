@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import 'package:xterm/xterm.dart';
 import 'package:salp/core/connection.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/sftp_session.dart';
+import 'package:salp/l10n/localization.dart';
 import 'package:salp/main.dart' as app;
 import 'package:salp/ui/workbench.dart';
 
@@ -131,10 +133,10 @@ void main() {
       await tester.ensureVisible(find.text('使用本机 ssh-agent'));
       await tester.tap(find.widgetWithText(SwitchListTile, '使用本机 ssh-agent'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('保存主机'));
-      await tester.tap(find.text('保存主机'));
+      await tester.ensureVisible(find.byKey(const Key('host-editor-save')));
+      await tester.tap(find.byKey(const Key('host-editor-save')));
       await until(
-        () => find.text('保存主机').evaluate().isEmpty,
+        () => find.byKey(const Key('host-editor-save')).evaluate().isEmpty,
         reason: 'host editor did not close',
       );
 
@@ -156,6 +158,8 @@ void main() {
       // session.  A read-only terminal pane may already be mounted while the
       // handshake is stopped at verification.
       await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('host-detail-connect')));
       await tester.pump();
       await until(
         () => find.text('确认首次连接的主机密钥').evaluate().isNotEmpty,
@@ -183,10 +187,16 @@ void main() {
         reason: 'trusted host key was not pinned',
       );
       await until(
-        () => find.text('主机密钥已保存，请再次点击连接').evaluate().isNotEmpty,
+        () => find
+            .text(appStrings.transportErrorHostKeySaved)
+            .evaluate()
+            .isNotEmpty,
         reason: 'manual retry notice did not appear',
       );
-      expect(find.textContaining('· 已连接'), findsNothing);
+      expect(
+        find.textContaining('· ${appStrings.transportStatusConnected}'),
+        findsNothing,
+      );
       final trustedTab = tabWhere((tab) => tab.terminal != null);
       expect(trustedTab, isNotNull);
       final trustedTerminal = trustedTab.terminal as TerminalSession;
@@ -201,6 +211,10 @@ void main() {
       expect(find.byType(TerminalView), findsNothing);
 
       await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('host-detail-connect')));
       await tester.pump();
       await until(
         () => find
@@ -246,8 +260,8 @@ void main() {
       expect(sftpTab.title, '$name · SFTP');
       final files = sftpTab.files as SftpSession;
       await until(
-        () => files.status == '已连接' && !files.loading,
-        reason: files.error ?? 'SFTP did not connect',
+        () => files.phase == SftpPhase.connected && !files.loading,
+        reason: files.errorText ?? 'SFTP did not connect',
       );
       expect(files.error, isNull);
       expect(utf8.decode(files.path), remoteRoot);
@@ -278,6 +292,8 @@ void main() {
         reason: 'fixture file was not rendered by the SFTP view',
       );
       await tester.tap(find.text(fixtureName));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(
         find.byWidgetPredicate(
@@ -303,7 +319,7 @@ void main() {
         false,
       );
       expect(sshTerminal.connected, true);
-      expect(files.status, '已连接');
+      expect(files.phase, SftpPhase.connected);
 
       // Close SFTP through its own tab close button, not by closing the app or
       // the SSH terminal.  The SSH session must remain usable for a new command.

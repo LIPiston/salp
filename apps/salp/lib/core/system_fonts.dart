@@ -4,19 +4,25 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/localization.dart';
+
 /// FontLoader opens the first face of a collection. Reorder its offset directory
 /// so that the selected face is first, keeping table data and checksums intact.
 Uint8List prepareFontBytes(Uint8List bytes, int index) {
   if (index == 0) return bytes;
   if (bytes.length < 16 ||
       ascii.decode(bytes.sublist(0, 4), allowInvalid: true) != 'ttcf') {
-    throw const FormatException('字体集合无效');
+    throw LocalizedFormatException(
+      (l10n) => l10n.storageFontCollectionInvalid,
+    );
   }
   final result = Uint8List.fromList(bytes);
   final data = ByteData.sublistView(result);
   final count = data.getUint32(8);
   if (index < 0 || index >= count || 12 + count * 4 > bytes.length) {
-    throw const FormatException('字体集合索引无效');
+    throw LocalizedFormatException(
+      (l10n) => l10n.storageFontCollectionIndexInvalid,
+    );
   }
   final first = data.getUint32(12);
   data.setUint32(12, data.getUint32(12 + index * 4));
@@ -62,7 +68,9 @@ class SystemFontService {
         try {
           final file = File(choice.path);
           if (await file.length() > 64 * 1024 * 1024) {
-            throw const FormatException('字体文件过大');
+            throw LocalizedFormatException(
+              (l10n) => l10n.storageFontFileTooLarge,
+            );
           }
           final bytes = prepareFontBytes(
             await file.readAsBytes(),
@@ -97,7 +105,9 @@ List<Map<String, Object>> _scan(void _) {
       '--format',
       '%{family}\t%{file}\t%{spacing}\t%{slant}\t%{weight}\t%{index}\n',
     ]);
-    if (result.exitCode != 0) throw StateError('系统字体列表读取失败');
+    if (result.exitCode != 0) {
+      throw LocalizedStateError((l10n) => l10n.storageFontListFailed);
+    }
     for (final line in (result.stdout as String).split('\n')) {
       final values = line.split('\t');
       if (values.length != 6 || values[1].isEmpty) continue;

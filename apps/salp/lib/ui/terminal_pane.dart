@@ -8,6 +8,7 @@ import 'package:xterm/xterm.dart';
 import '../core/appearance.dart';
 import '../core/connection.dart';
 import '../core/terminal_search.dart';
+import '../l10n/localization.dart';
 import 'app_theme.dart';
 import 'terminal_scroll_activity.dart';
 
@@ -127,7 +128,7 @@ class TerminalPaneState extends State<TerminalPane> {
     final selection = _controller.selection;
     _terminalFocus.requestFocus();
     if (selection == null) {
-      _feedback('请先选择终端输出');
+      _feedback(context.l10n.auxTerminalSelectFirst);
       return;
     }
     final session = widget.session;
@@ -135,14 +136,15 @@ class TerminalPaneState extends State<TerminalPane> {
     final text = session.terminal.buffer.getText(selection);
     try {
       await Clipboard.setData(ClipboardData(text: text));
-      if (_available &&
+      if (mounted &&
+          _available &&
           identical(widget.session, session) &&
           session.input.generation == generation) {
-        _feedback('已复制所选内容');
+        _feedback(context.l10n.auxTerminalCopied);
       }
     } catch (_) {
-      if (_available && session.input.generation == generation) {
-        _feedback('无法写入剪贴板，请重试');
+      if (mounted && _available && session.input.generation == generation) {
+        _feedback(context.l10n.auxTerminalClipboardWriteFailed);
       }
     }
   }
@@ -163,9 +165,10 @@ class TerminalPaneState extends State<TerminalPane> {
     try {
       final data = await Clipboard.getData(Clipboard.kTextPlain);
       if (!current()) return;
+      if (!mounted) return;
       final text = data?.text;
       if (text == null || text.isEmpty) {
-        _feedback('剪贴板中没有可粘贴的文字');
+        _feedback(context.l10n.auxTerminalClipboardEmpty);
         return;
       }
       session.executions.endInteractive();
@@ -173,7 +176,9 @@ class TerminalPaneState extends State<TerminalPane> {
       _controller.clearSelection();
       if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
     } catch (_) {
-      if (current()) _feedback('无法读取剪贴板，请重试');
+      if (mounted && current()) {
+        _feedback(context.l10n.auxTerminalClipboardReadFailed);
+      }
     } finally {
       _pasting = false;
     }
@@ -231,11 +236,21 @@ class TerminalPaneState extends State<TerminalPane> {
           overlay.size,
         ),
         items: [
-          _menuItem('copy', '复制所选', copyShortcut, enabled: canCopy),
-          _menuItem('paste', '粘贴', pasteShortcut, enabled: canPaste),
-          _menuItem('all', '全选输出', selectShortcut),
+          _menuItem(
+            'copy',
+            context.l10n.auxTerminalCopy,
+            copyShortcut,
+            enabled: canCopy,
+          ),
+          _menuItem(
+            'paste',
+            context.l10n.auxTerminalPaste,
+            pasteShortcut,
+            enabled: canPaste,
+          ),
+          _menuItem('all', context.l10n.auxTerminalSelectAll, selectShortcut),
           const PopupMenuDivider(),
-          _menuItem('search', '查找输出', 'Ctrl+Shift+F'),
+          _menuItem('search', context.l10n.auxTerminalSearch, 'Ctrl+Shift+F'),
         ],
       );
       if (!_available ||
@@ -428,6 +443,7 @@ class TerminalPaneState extends State<TerminalPane> {
   }
 
   Widget _searchBar() {
+    final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final controls = Wrap(
       alignment: WrapAlignment.end,
@@ -435,15 +451,15 @@ class TerminalPaneState extends State<TerminalPane> {
       children: [
         Text(
           _query.text.isEmpty
-              ? '查找输出'
+              ? l10n.auxTerminalSearch
               : _matches.isEmpty
-              ? '无匹配'
+              ? l10n.auxTerminalNoMatches
               : '${_current + 1} / ${_matches.length}${_matches.length == 2000 ? '+' : ''}',
           key: const Key('terminal-search-count'),
           style: Theme.of(context).textTheme.bodySmall,
         ),
         IconButton(
-          tooltip: '区分大小写',
+          tooltip: l10n.auxTerminalCaseSensitive,
           isSelected: _caseSensitive,
           onPressed: () {
             setState(() => _caseSensitive = !_caseSensitive);
@@ -452,17 +468,17 @@ class TerminalPaneState extends State<TerminalPane> {
           icon: const Icon(Icons.text_fields, size: 20),
         ),
         IconButton(
-          tooltip: '上一处（Shift+Enter）',
+          tooltip: l10n.auxTerminalPreviousMatch,
           onPressed: _matches.isEmpty ? null : () => _step(-1),
           icon: const Icon(Icons.keyboard_arrow_up),
         ),
         IconButton(
-          tooltip: '下一处（Enter）',
+          tooltip: l10n.auxTerminalNextMatch,
           onPressed: _matches.isEmpty ? null : () => _step(1),
           icon: const Icon(Icons.keyboard_arrow_down),
         ),
         IconButton(
-          tooltip: '关闭查找（Esc）',
+          tooltip: l10n.auxTerminalCloseSearch,
           onPressed: _closeSearch,
           icon: const Icon(Icons.close, size: 20),
         ),
@@ -477,9 +493,9 @@ class TerminalPaneState extends State<TerminalPane> {
         _step(1);
         _searchFocus.requestFocus();
       },
-      decoration: const InputDecoration(
-        hintText: '查找终端输出',
-        prefixIcon: Icon(Icons.search, size: 20),
+      decoration: InputDecoration(
+        hintText: l10n.auxTerminalSearchHint,
+        prefixIcon: const Icon(Icons.search, size: 20),
         isDense: true,
       ),
     );

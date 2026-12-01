@@ -11,6 +11,7 @@ import '../core/host.dart';
 import '../core/host_import.dart';
 import '../core/repository.dart';
 import '../core/bounded_read.dart';
+import '../l10n/localization.dart';
 
 class ImportDialog extends StatefulWidget {
   const ImportDialog({
@@ -27,7 +28,7 @@ class ImportDialog extends StatefulWidget {
 class _ImportDialogState extends State<ImportDialog> {
   String format = 'OpenSSH';
   ImportPreview? preview;
-  String? error;
+  Object? error;
   bool busy = false;
   Directory? includeRoot;
   late final authority = widget.repository.epoch;
@@ -38,7 +39,9 @@ class _ImportDialogState extends State<ImportDialog> {
     try {
       widget.repository.checkAuthority(authority);
       if (uri.scheme != 'file') {
-        throw const FormatException('Include目前仅支持本地文件目录');
+        throw LocalizedFormatException(
+          (l10n) => l10n.auxImportIncludeLocalOnly,
+        );
       }
       setState(() {
         includeRoot = Directory.fromUri(uri);
@@ -46,7 +49,13 @@ class _ImportDialogState extends State<ImportDialog> {
         error = null;
       });
     } catch (_) {
-      if (mounted) setState(() => error = '选择目录失败或授权已失效');
+      if (mounted) {
+        setState(
+          () => error = LocalizedException(
+            (l10n) => l10n.auxImportChooseScopeFailed,
+          ),
+        );
+      }
     }
   }
 
@@ -59,13 +68,19 @@ class _ImportDialogState extends State<ImportDialog> {
       final file = await PlatformFiles.pickFile();
       if (file == null || !mounted) return;
       void check() {
-        if (!mounted) throw StateError('窗口已关闭');
+        if (!mounted) {
+          throw LocalizedStateError((l10n) => l10n.auxImportWindowClosed);
+        }
         widget.repository.checkAuthority(epoch);
       }
 
       ImportPreview result;
       if (selectedFormat == 'OpenSSH' && scope != null) {
-        if (file.path == null) throw const FormatException('Include仅支持本地文件');
+        if (file.path == null) {
+          throw LocalizedFormatException(
+            (l10n) => l10n.auxImportIncludeLocalFile,
+          );
+        }
         result = await parseOpenSshFile(File(file.path!), scope, check);
       } else {
         final bytes = await readBounded(
@@ -89,7 +104,9 @@ class _ImportDialogState extends State<ImportDialog> {
       if (mounted) {
         setState(() {
           preview = null;
-          error = e is FormatException ? e.message : '读取或解析失败，未修改现有配置';
+          error = e is FormatException
+              ? e
+              : LocalizedException((l10n) => l10n.auxImportReadFailed);
         });
       }
     } finally {
@@ -102,6 +119,7 @@ class _ImportDialogState extends State<ImportDialog> {
     final result = preview;
     if (result == null) return;
     final epoch = authority;
+    final suffix = context.l10n.auxImportConflictSuffix;
     setState(() => busy = true);
     try {
       repo.checkAuthority(epoch);
@@ -111,7 +129,7 @@ class _ImportDialogState extends State<ImportDialog> {
           draft.hosts.add(
             Host(
               id: h.id,
-              name: conflict ? '${h.label}（导入）' : h.name,
+              name: conflict ? '${h.label}$suffix' : h.name,
               address: h.address,
               username: h.username,
               port: h.port,
@@ -124,99 +142,111 @@ class _ImportDialogState extends State<ImportDialog> {
       }, authority: epoch);
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
-      if (mounted) setState(() => error = '导入失败，现有配置已保留');
+      if (mounted) {
+        setState(
+          () =>
+              error = LocalizedException((l10n) => l10n.auxImportCommitFailed),
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => FormSurface(
-    embedded: widget.embedded,
-    backLabel: '返回主机',
-    title: const Text('导入主机配置'),
-    content: SizedBox(
-      width: 620,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: format,
-              items: [
-                'OpenSSH',
-                'WindTerm',
-                'NyaTerm',
-              ].map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(),
-              onChanged: busy
-                  ? null
-                  : (f) => setState(() {
-                      format = f!;
-                      preview = null;
-                    }),
-            ),
-            const SizedBox(height: 12),
-            if (format == 'OpenSSH' && !Platform.isAndroid) ...[
-              OutlinedButton(
-                onPressed: busy ? null : chooseScope,
-                child: const Text('选择 Include 允许目录（可选）'),
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return FormSurface(
+      embedded: widget.embedded,
+      backLabel: l10n.auxImportBackToHosts,
+      title: Text(l10n.auxImportTitle),
+      content: SizedBox(
+        width: 620,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: format,
+                items: ['OpenSSH', 'WindTerm', 'NyaTerm']
+                    .map((f) => DropdownMenuItem(value: f, child: Text(f)))
+                    .toList(),
+                onChanged: busy
+                    ? null
+                    : (f) => setState(() {
+                        format = f!;
+                        preview = null;
+                      }),
               ),
-              if (includeRoot != null) Text('允许目录：${includeRoot!.path}'),
-              const Text(
-                '只展开文件顶部Include；相对路径及~/以所选目录为根，常规用户配置选择.ssh目录。条件Include、越界或循环会停止预览。',
+              const SizedBox(height: 12),
+              if (format == 'OpenSSH' && !Platform.isAndroid) ...[
+                OutlinedButton(
+                  onPressed: busy ? null : chooseScope,
+                  child: Text(l10n.auxImportChooseIncludeDir),
+                ),
+                if (includeRoot != null)
+                  Text(l10n.auxImportAllowedDir(includeRoot!.path)),
+                Text(l10n.auxImportIncludeInfo),
+              ],
+              OutlinedButton.icon(
+                onPressed: busy ? null : pick,
+                icon: const Icon(Icons.file_open_outlined),
+                label: Text(l10n.auxImportChooseFile),
               ),
-            ],
-            OutlinedButton.icon(
-              onPressed: busy ? null : pick,
-              icon: const Icon(Icons.file_open_outlined),
-              label: const Text('选择配置文件'),
-            ),
-            const Text('仅导入预览中列出的主机字段。密码和私钥不会自动读取；同名主机保留双方。'),
-            if (format != 'OpenSSH')
-              Text(
-                format == 'NyaTerm'
-                    ? '支持 NyaTerm version 1 JSON 中的 SSH/Telnet 主机。加密 .nya 备份不支持，请在来源应用转换为可读 JSON；凭据和引用需手动配置。'
-                    : '支持 WindTerm user.sessions 中的 SSH/Telnet 主机。加密登录信息和凭据引用需手动配置。',
-              ),
-            if (preview != null) ...[
-              const SizedBox(height: 16),
-              Text('${preview!.hosts.length} 台主机可以导入'),
-              for (final host in preview!.hosts)
-                ListTile(
-                  dense: true,
-                  title: Text(host.label),
-                  subtitle: Text(
-                    '${host.protocol.name.toUpperCase()} · ${host.username.isEmpty ? '' : '${host.username}@'}${host.address}:${host.port} · 跳板 ${host.jumpIds.length}',
+              Text(l10n.auxImportInfo),
+              if (format != 'OpenSSH')
+                Text(
+                  format == 'NyaTerm'
+                      ? l10n.auxImportNyaTermInfo
+                      : l10n.auxImportWindTermInfo,
+                ),
+              if (preview != null) ...[
+                const SizedBox(height: 16),
+                Text(l10n.auxImportHostsReady(preview!.hosts.length)),
+                for (final host in preview!.hosts)
+                  ListTile(
+                    dense: true,
+                    title: Text(host.label),
+                    subtitle: Text(
+                      l10n.auxImportHostSubtitle(
+                        host.protocol.name.toUpperCase(),
+                        '${host.username.isEmpty ? '' : '${host.username}@'}'
+                        '${host.address}:${host.port}',
+                        host.jumpIds.length,
+                      ),
+                    ),
                   ),
-                ),
-              if (preview!.warnings.isNotEmpty)
-                ExpansionTile(
-                  title: Text('${preview!.warnings.length} 项未导入或需确认'),
-                  initiallyExpanded: true,
-                  children: preview!.warnings
-                      .map((w) => ListTile(dense: true, title: Text(w)))
-                      .toList(),
+                if (preview!.warnings.isNotEmpty)
+                  ExpansionTile(
+                    title: Text(
+                      l10n.auxImportWarnings(preview!.warnings.length),
+                    ),
+                    initiallyExpanded: true,
+                    children: preview!.warnings
+                        .map((w) => ListTile(dense: true, title: Text(w)))
+                        .toList(),
+                  ),
+              ],
+              if (error != null)
+                Text(
+                  '$error',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
             ],
-            if (error != null)
-              Text(
-                error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-          ],
+          ),
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: busy ? null : () => Navigator.pop(context),
-        child: const Text('取消'),
-      ),
-      FilledButton(
-        onPressed: busy || preview?.hosts.isNotEmpty != true ? null : commit,
-        child: Text(busy ? '导入中…' : '导入预览中的主机'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.pop(context),
+          child: Text(l10n.auxCommonCancel),
+        ),
+        FilledButton(
+          onPressed: busy || preview?.hosts.isNotEmpty != true ? null : commit,
+          child: Text(busy ? l10n.auxImportImporting : l10n.auxImportCommit),
+        ),
+      ],
+    );
+  }
 }

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'core/appearance.dart';
 import 'core/desktop_tray.dart';
 import 'core/repository.dart';
+import 'l10n/localization.dart';
 import 'ui/app_theme.dart';
 import 'ui/workbench.dart';
 
@@ -40,14 +41,27 @@ class SalpRepositoryApp extends StatefulWidget {
   State<SalpRepositoryApp> createState() => _SalpRepositoryAppState();
 }
 
-class _SalpRepositoryAppState extends State<SalpRepositoryApp> {
+class _SalpRepositoryAppState extends State<SalpRepositoryApp>
+    with WidgetsBindingObserver {
   bool _quitting = false;
   final _workbenchShutdown = WorkbenchShutdown();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.desktop?.onQuit = _exitFromTray;
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    // Core translations follow the platform only while language is "system";
+    // an explicit language does not depend on this notification.
+    if (mounted &&
+        AppLanguage.fromId(widget.repository.appearance.value.language) ==
+            AppLanguage.system) {
+      setState(() {});
+    }
   }
 
   @override
@@ -76,6 +90,7 @@ class _SalpRepositoryAppState extends State<SalpRepositoryApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.desktop?.onQuit = null;
     super.dispose();
   }
@@ -84,17 +99,26 @@ class _SalpRepositoryAppState extends State<SalpRepositoryApp> {
   Widget build(BuildContext context) =>
       ValueListenableBuilder<AppearanceSettings>(
         valueListenable: widget.repository.appearance,
-        builder: (context, appearance, _) => MaterialApp(
-          title: 'salp',
-          debugShowCheckedModeBanner: false,
-          theme: salpTheme(touch: Platform.isAndroid, appearance: appearance),
-          home: _quitting
-              ? const SizedBox.shrink()
-              : Workbench(
-                  repository: widget.repository,
-                  shutdown: _workbenchShutdown,
-                ),
-        ),
+        builder: (context, appearance, _) {
+          // The root owns core translations. Updating them here keeps
+          // LocalizedException messages in step without eager stringifying or
+          // recreating any workbench session.
+          final strings = LocaleController.synchronize(appearance.language);
+          return MaterialApp(
+            title: strings.appName,
+            debugShowCheckedModeBanner: false,
+            locale: LocaleController.preferredLocale(appearance.language),
+            localizationsDelegates: salpLocalizationDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: salpTheme(touch: Platform.isAndroid, appearance: appearance),
+            home: _quitting
+                ? const SizedBox.shrink()
+                : Workbench(
+                    repository: widget.repository,
+                    shutdown: _workbenchShutdown,
+                  ),
+          );
+        },
       );
 }
 
@@ -139,49 +163,67 @@ class _BootstrapState extends State<Bootstrap> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<Repository>(
-    future: repository,
-    builder: (context, snapshot) {
-      if (snapshot.hasData) {
-        return SalpRepositoryApp(repository: snapshot.data!, desktop: _desktop);
-      }
-      return MaterialApp(
-        title: 'salp',
-        debugShowCheckedModeBanner: false,
-        theme: salpTheme(touch: Platform.isAndroid),
-        home: Scaffold(
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.terminal, size: 40),
-                    const SizedBox(height: 20),
-                    const Text('salp', style: TextStyle(fontSize: 28)),
-                    const SizedBox(height: 20),
-                    if (snapshot.hasError) ...[
-                      const Text(
-                        '无法打开系统安全存储或本地保险库。请解锁系统密钥库后重试；已有数据会保留。',
-                        textAlign: TextAlign.center,
+  Widget build(BuildContext context) {
+    LocaleController.synchronize(AppLanguage.system);
+    return FutureBuilder<Repository>(
+      future: repository,
+      builder: (context, snapshot) {
+        if (snapshot.hasData) {
+          return SalpRepositoryApp(
+            repository: snapshot.data!,
+            desktop: _desktop,
+          );
+        }
+        final strings = appStrings;
+        return MaterialApp(
+          title: strings.appName,
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: salpLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: salpTheme(touch: Platform.isAndroid),
+          home: Builder(
+            builder: (context) {
+              final strings = context.l10n;
+              return Scaffold(
+                body: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.terminal, size: 40),
+                          const SizedBox(height: 20),
+                          Text(
+                            strings.appName,
+                            style: const TextStyle(fontSize: 28),
+                          ),
+                          const SizedBox(height: 20),
+                          if (snapshot.hasError) ...[
+                            Text(
+                              strings.appOpeningVaultError,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton(
+                              onPressed: () => setState(
+                                () => repository = _openRepository(),
+                              ),
+                              child: Text(strings.appRetry),
+                            ),
+                          ] else
+                            const CircularProgressIndicator(),
+                        ],
                       ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: () =>
-                            setState(() => repository = _openRepository()),
-                        child: const Text('重试'),
-                      ),
-                    ] else
-                      const CircularProgressIndicator(),
-                  ],
+                    ),
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
-        ),
-      );
-    },
-  );
+        );
+      },
+    );
+  }
 }

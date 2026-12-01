@@ -9,8 +9,44 @@ import 'package:salp/core/repository.dart';
 import 'package:salp/core/connection.dart';
 import 'package:salp/core/mcp.dart';
 import 'package:salp/core/session_log.dart';
+import 'package:salp/l10n/localization.dart';
 
 void main() {
+  test('MCP core errors keep their type and follow the active language', () async {
+    final repo = Repository(Directory.systemTemp, Uint8List(32));
+    final server = McpServer(
+      repo,
+      approve: (_) async => false,
+      openSession: (h, t, authorize) async => TerminalSession(t, host: h),
+    );
+    final en = LocaleController.synchronize(AppLanguage.en.id);
+    addTearDown(() => LocaleController.synchronize(AppLanguage.zh.id));
+    Object? format, state;
+    try {
+      await server.start(address: 'not-an-address');
+    } on FormatException catch (error) {
+      format = error;
+    }
+    try {
+      await server.start(address: '0.0.0.0');
+    } on StateError catch (error) {
+      state = error;
+    }
+    expect(format, isA<FormatException>());
+    expect(state, isA<StateError>());
+    expect((format! as FormatException).message, en.mcpErrorInvalidListen);
+    expect(
+      (state! as StateError).message,
+      en.mcpErrorNonLoopbackConfirmation,
+    );
+    final zh = LocaleController.synchronize(AppLanguage.zh.id);
+    expect((format as FormatException).message, zh.mcpErrorInvalidListen);
+    expect(
+      (state as StateError).message,
+      zh.mcpErrorNonLoopbackConfirmation,
+    );
+  });
+
   test('MCP audit removal is blocked by Windows or stops actions on POSIX', () async {
     final dir = await Directory.systemTemp.createTemp(
       'salp-mcp-audit-removed-',
@@ -447,7 +483,7 @@ void main() {
       expect(jsonEncode(list.$2), contains('Only Host'));
       expect(jsonEncode(list.$2), isNot(contains('Secret Host')));
       final forbidden = await call('terminal_open', {'hostId': 'hidden'});
-      expect(jsonEncode(forbidden.$2), contains('范围'));
+      expect(jsonEncode(forbidden.$2), contains(appStrings.mcpErrorScope));
       expect(opened, 0);
       final pending = call('terminal_open', {'hostId': 'allowed'});
       await Future<void>.delayed(const Duration(milliseconds: 30));
@@ -455,11 +491,11 @@ void main() {
       repo.epoch++;
       approval.complete(true);
       final invalid = await pending;
-      expect(jsonEncode(invalid.$2), contains('需要解锁 salp'));
+      expect(jsonEncode(invalid.$2), contains(appStrings.mcpErrorLocked));
       expect(opened, 0);
       expect(
         jsonEncode((await call('hosts_list', {})).$2),
-        contains('需要解锁 salp'),
+        contains(appStrings.mcpErrorLocked),
       );
       repo.locked = false;
       repo.epoch++;

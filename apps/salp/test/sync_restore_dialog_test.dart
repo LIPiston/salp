@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/ui/sync_dialog.dart';
 
+import 'support/localized_app.dart';
+
 void main() {
   testWidgets(
     'sync backup preview hides secrets and cancel preserves current data',
@@ -17,7 +19,7 @@ void main() {
         'remote': {'snippet:remote': 'hidden remote content'},
       };
       await tester.pumpWidget(
-        MaterialApp(
+        localizedTestApp(
           home: Scaffold(body: SyncDialog(repository: repo)),
         ),
       );

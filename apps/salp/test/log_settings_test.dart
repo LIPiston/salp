@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/core/session_log.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:salp/l10n/localization.dart';
 import 'package:salp/ui/logs_dialog.dart';
 import 'package:salp/core/vault_cipher.dart';
 
@@ -25,6 +26,9 @@ void main() {
       await tester.runAsync(() async {
         await tester.pumpWidget(
           MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: salpLocalizationDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(body: LogsDialog(repository: repo)),
           ),
         );
@@ -62,6 +66,9 @@ void main() {
       ))!;
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: salpLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: LogsDialog(repository: repo, audit: true)),
         ),
       );
@@ -89,6 +96,9 @@ void main() {
     ))!;
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: salpLocalizationDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(body: LogsDialog(repository: repo)),
       ),
     );

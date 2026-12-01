@@ -2,9 +2,11 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/host.dart';
+import 'package:salp/core/local_browser.dart';
 import 'package:salp/core/sftp_session.dart';
 import 'package:salp/ui/app_theme.dart';
 import 'package:salp/ui/sftp_view.dart';
+import 'package:salp/l10n/localization.dart';
 
 SftpName entry(
   String name, {
@@ -28,6 +30,7 @@ Future<SftpSession> mount(WidgetTester tester) async {
   addTearDown(tester.view.resetDevicePixelRatio);
   final files = SftpSession(
     Host(id: 'files', name: 'Files', address: 'example.test', username: 'user'),
+    local: LocalBrowser()..initialized = true,
   );
   files.entries = [
     entry('logs', mode: 0x4000),
@@ -38,6 +41,9 @@ Future<SftpSession> mount(WidgetTester tester) async {
   addTearDown(files.dispose);
   await tester.pumpWidget(
     MaterialApp(
+      locale: const Locale('zh'),
+      localizationsDelegates: salpLocalizationDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: salpTheme(),
       home: Scaffold(body: SftpView(session: files)),
     ),
@@ -46,6 +52,7 @@ Future<SftpSession> mount(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(() => LocaleController.synchronize('zh'));
   testWidgets(
     'sorting remains directory-first and hidden filtering clears hidden selection',
     (tester) async {

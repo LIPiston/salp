@@ -10,6 +10,7 @@ import 'package:salp/core/background_service.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/mcp.dart';
 import 'package:salp/core/repository.dart';
+import 'package:salp/core/appearance.dart';
 import 'package:salp/core/system_fonts.dart';
 import 'package:salp/main.dart';
 import 'package:salp/ui/workbench.dart';
@@ -28,6 +29,9 @@ void main() {
           jsonDecode(await File('$fixture/public.json').readAsString()) as Map;
       final dir = await Directory.systemTemp.createTemp('salp-refresh-ui-');
       final repo = Repository(dir, Uint8List(32));
+      repo.appearance.value = const AppearanceSettings(
+        showStatusBarHints: true,
+      );
       final host = Host(
         id: 'fixture',
         name: '开发主机',
@@ -95,35 +99,27 @@ void main() {
       HttpServer? images;
       UiRecording? recording;
       try {
+        await tester.tap(find.byKey(const Key('home-tab')));
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key('host-overview')), findsOneWidget);
-        final rail = find.byKey(const Key('workbench-rail'));
-        final logo = find.descendant(of: rail, matching: find.text('s_'));
-        await tester.tap(logo);
+        await shot(tester, root, 'home-empty');
+        await tester.tap(find.byKey(const Key('library-tab')));
         await tester.pumpAndSettle();
-        expect(tester.getSize(rail).width, 208);
+        expect(find.byKey(const Key('library-nav')), findsOneWidget);
         expect(find.byKey(const Key('host-overview')), findsOneWidget);
         await shot(tester, root, 'navigation-expanded');
-        await tester.tap(logo);
-        await tester.pumpAndSettle();
-        expect(tester.getSize(rail).width, 80);
-        for (final label in ['主机', '密钥', '脚本']) {
-          expect(
-            find.descendant(of: rail, matching: find.text(label)).hitTestable(),
-            findsNothing,
-          );
-        }
         expect(find.byKey(const Key('host-overview')), findsOneWidget);
         await shot(tester, root, 'hosts');
-        await tester.tap(find.text('新建主机').first);
+        await tester.tap(find.byKey(const Key('host-overview-create')));
         await tester.pumpAndSettle();
         await shot(tester, root, 'host-editor');
-        await tester.tap(find.text('取消'));
+        await tester.tap(find.byKey(const Key('host-editor-cancel')));
         await tester.pumpAndSettle();
         await state.terminal(host);
         await until(tester, () => state.tabs.first.connected as bool);
         await until(tester, () => repo.recentConnections.isNotEmpty);
         await state.close(0);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('home-tab')));
         await tester.pumpAndSettle();
         await shot(tester, root, 'home-history');
         await state.mcp.start();
@@ -161,7 +157,9 @@ void main() {
           utf8.decode(base64.decode(raw['stdout'] as String)),
           isNot(contains('╭')),
         );
-        await tester.tap(find.byTooltip('本地终端'));
+        await tester.tap(find.byKey(const Key('home-tab')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('home-local-terminal')));
         await tester.pumpAndSettle();
         await until(tester, () => state.tabs.last.connected as bool);
         await tester.tap(find.byTooltip('切换分屏'));
@@ -281,7 +279,7 @@ void main() {
         await recording?.capture();
         tester.view.physicalSize = const Size(1440, 900);
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('设置'));
+        await tester.tap(find.byKey(const Key('settings-open-button')));
         await tester.pumpAndSettle();
         await shot(tester, root, 'settings');
         await tester.tap(find.byKey(const Key('ui-font-select')));

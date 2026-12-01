@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'vault_cipher.dart';
 
 import 'dart:convert';
@@ -51,16 +52,16 @@ class Host {
         address.contains('\x00') ||
         port < 1 ||
         port > 65535) {
-      throw const FormatException('请输入有效的主机地址与端口');
+      throw LocalizedFormatException((l10n) => l10n.storageHostAddressInvalid);
     }
     if ((protocol == Protocol.ssh || protocol == Protocol.mosh) &&
         username.trim().isEmpty) {
-      throw const FormatException('用户名不能为空');
+      throw LocalizedFormatException((l10n) => l10n.storageHostUsernameRequired);
     }
     if (jumpIds.length > 8 ||
         jumpIds.contains(id) ||
         jumpIds.toSet().length != jumpIds.length) {
-      throw const FormatException('跳板路径无效或形成循环');
+      throw LocalizedFormatException((l10n) => l10n.storageHostJumpPathInvalid);
     }
   }
 }

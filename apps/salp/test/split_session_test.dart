@@ -4,13 +4,13 @@ import 'package:salp/core/host.dart';
 import 'package:salp/ui/workbench.dart';
 import 'package:xterm/xterm.dart';
 
+import 'workspace_navigation.dart' show openLocal;
 import 'daily_ssh_ux_test.dart' show setup;
 
 Future<void> openPair(WidgetTester tester) async {
   await setup(tester);
   for (var i = 0; i < 2; i++) {
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
   }
   await tester.tap(find.byTooltip('切换分屏'));
   await tester.pumpAndSettle();
@@ -34,9 +34,9 @@ void main() {
     await openPair(tester);
     await focusSecond(tester);
     final before = views(tester).map((v) => v.terminal).toList();
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('关闭设置'));
+    await tester.tap(find.byKey(const Key('settings-tab-close')));
     await tester.pumpAndSettle();
     expect(views(tester).map((v) => v.terminal), before);
     expect(views(tester).last.focusNode!.hasFocus, isTrue);
@@ -68,8 +68,7 @@ void main() {
     final dynamic state = tester.state(find.byType(Workbench));
     await state.terminal(repo.hosts.first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
     await tester.tap(find.byTooltip('切换分屏'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(SimpleDialogOption).first);
@@ -168,8 +167,7 @@ void main() {
       await openPair(tester);
       final dynamic state = tester.state(find.byType(Workbench));
       // The existing primary is tab 1; add a background candidate then restore it.
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
       await tester.tap(find.byKey(const Key('session-tab-1')));
       await tester.pumpAndSettle();
       final remaining = state.tabs.first.terminal.terminal;
@@ -189,8 +187,7 @@ void main() {
       expect(state.tabs.first.title, '本地终端 1');
       expect(state.tabs.last.title, '本地终端 2');
       await state.close(0);
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
       expect(state.tabs.first.title, '本地终端 2');
       expect(state.tabs.last.title, '本地终端 3');
       await tester.pumpWidget(const SizedBox());

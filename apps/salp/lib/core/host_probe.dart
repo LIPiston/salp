@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../l10n/localization.dart';
 import 'connection.dart';
 import 'host.dart';
 import 'repository.dart';
@@ -25,8 +26,12 @@ class SshProbeTransport implements ProbeTransport {
     final connection = await SshConnection.connect(
       repository,
       host,
-      (_, _, _, _) async => throw StateError('请先手动连接并确认主机身份'),
-      (_) async => throw StateError('需要手动连接完成交互认证'),
+      (_, _, _, _) async => throw LocalizedStateError(
+        (l10n) => l10n.transportProbeManualHostKey,
+      ),
+      (_) async => throw LocalizedStateError(
+        (l10n) => l10n.transportProbeManualAuth,
+      ),
       authorize: check,
     );
     try {
@@ -54,6 +59,10 @@ class SshProbeTransport implements ProbeTransport {
   Future<void> close() => connection.close();
 }
 
+enum HostProbePhase { waiting, sampling, updated, waitingSample, paused }
+
+enum HostProbePauseReason { retry, reconnect, unsupported }
+
 class HostProbeController extends ChangeNotifier {
   HostProbeController({
     required this.settings,
@@ -71,7 +80,29 @@ class HostProbeController extends ChangeNotifier {
   ServerMetrics? metrics;
   int _generation = 0;
   bool running = false, _disposed = false;
-  String status = '等待启动探测';
+  HostProbePhase _phase = HostProbePhase.waiting;
+  HostProbePauseReason? _pauseReason;
+  String? _statusOverride;
+  HostProbePhase get phase => _phase;
+  String get status => _statusOverride ?? statusLabel;
+  String get statusLabel => switch (_phase) {
+    HostProbePhase.waiting => appStrings.transportProbeWaitingStart,
+    HostProbePhase.sampling => appStrings.transportProbeSampling,
+    HostProbePhase.updated => appStrings.transportProbeUpdated,
+    HostProbePhase.waitingSample => appStrings.transportProbeWaitingSample,
+    HostProbePhase.paused => switch (_pauseReason) {
+      HostProbePauseReason.reconnect => appStrings.transportProbePausedReconnect,
+      HostProbePauseReason.unsupported => appStrings.transportProbeUnsupported,
+      _ => appStrings.transportProbePausedRetry,
+    },
+  };
+  set status(String value) => _statusOverride = value;
+  void _setPhase(HostProbePhase phase) {
+    _phase = phase;
+    _pauseReason = null;
+    _statusOverride = null;
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -79,7 +110,7 @@ class HostProbeController extends ChangeNotifier {
   void _check(int generation) {
     authorize();
     if (_disposed || generation != _generation || !running) {
-      throw StateError('探测已取消');
+      throw LocalizedStateError((l10n) => l10n.transportProbeCancelled);
     }
   }
 
@@ -88,7 +119,7 @@ class HostProbeController extends ChangeNotifier {
     pause();
     final generation = ++_generation;
     running = true;
-    status = '正在采样…';
+    _setPhase(HostProbePhase.sampling);
     metrics = null;
     _previous = null;
     _notify();
@@ -117,13 +148,13 @@ class HostProbeController extends ChangeNotifier {
             (_) {
               if (identical(_transport, transport) &&
                   generation == _generation) {
-                pause('探测已暂停，请手动重试');
+                _pauseFor(HostProbePauseReason.reconnect);
               }
             },
             onError: (Object _) {
               if (identical(_transport, transport) &&
                   generation == _generation) {
-                pause('探测已暂停，请手动重试');
+                _pauseFor(HostProbePauseReason.reconnect);
               }
             },
           ),
@@ -146,7 +177,11 @@ class HostProbeController extends ChangeNotifier {
           ? null
           : ServerMetrics.between(_previous!, sample);
       _previous = sample;
-      status = metrics == null ? '等待下一样本' : '已更新';
+      _setPhase(
+        metrics == null
+            ? HostProbePhase.waitingSample
+            : HostProbePhase.updated,
+      );
       if (!settings.persistent) {
         final transport = _transport!;
         _transport = null;
@@ -160,12 +195,22 @@ class HostProbeController extends ChangeNotifier {
       );
     } catch (e) {
       if (generation == _generation && !_disposed) {
-        pause(e is UnsupportedError ? '资源采集不支持此系统' : '探测已暂停，请手动连接后重试');
+        _pauseFor(
+          e is UnsupportedError
+              ? HostProbePauseReason.unsupported
+              : HostProbePauseReason.reconnect,
+        );
       }
     }
   }
 
-  void pause([String message = '探测已暂停，请手动重试']) {
+  void pause([String? message]) {
+    _stop(message, message == null ? HostProbePauseReason.retry : null);
+  }
+
+  void _pauseFor(HostProbePauseReason reason) => _stop(null, reason);
+
+  void _stop(String? message, HostProbePauseReason? reason) {
     _generation++;
     _timer?.cancel();
     _timer = null;
@@ -176,7 +221,9 @@ class HostProbeController extends ChangeNotifier {
     if (transport != null) {
       unawaited(transport.close().catchError((Object _) {}));
     }
-    status = message;
+    _phase = HostProbePhase.paused;
+    _pauseReason = reason;
+    _statusOverride = message;
     _notify();
   }
 

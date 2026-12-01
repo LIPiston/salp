@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/localization.dart';
+
 class SplitPane extends StatefulWidget {
   const SplitPane({
     super.key,
@@ -38,7 +40,7 @@ class _SplitPaneState extends State<SplitPane> {
         children: [
           Expanded(flex: (ratio * 1000).round(), child: widget.first),
           Semantics(
-            label: '拖动调整分屏大小',
+            label: context.l10n.auxSplitDragLabel,
             child: MouseRegion(
               cursor: horizontal
                   ? SystemMouseCursors.resizeColumn

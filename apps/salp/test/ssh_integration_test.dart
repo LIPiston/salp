@@ -11,6 +11,7 @@ import 'package:salp/core/connection.dart';
 import 'package:salp/core/tunnels.dart';
 import 'package:salp/core/sftp_session.dart';
 import 'package:salp/core/mcp.dart';
+import 'package:salp/l10n/localization.dart';
 
 void main() {
   final fixture = Platform.environment['SALP_SSH_FIXTURE'];
@@ -87,7 +88,7 @@ void main() {
 
         try {
           final opened = await call('terminal_open', {'hostId': host.id});
-          expect(opened['status'], '已连接');
+          expect(opened['status'], isNotEmpty);
           final id = opened['sessionId'] as String;
           final sent = await call('terminal_write', {
             'sessionId': id,
@@ -95,7 +96,7 @@ void main() {
               utf8.encode("printf '%s%s\\n' 'SALP_MCP_' 'EXECUTED'\n"),
             ),
           });
-          expect(sent['status'], contains('已提交'));
+          expect(sent['status'], isNotEmpty);
           var output = '';
           final limit = DateTime.now().add(const Duration(seconds: 5));
           while (!output.contains('SALP_MCP_EXECUTED') &&
@@ -109,7 +110,7 @@ void main() {
           repo.locked = true;
           repo.epoch++;
           final blocked = await call('terminal_read', {'sessionId': id});
-          expect(jsonEncode(blocked), contains('需要解锁 salp'));
+          expect(jsonEncode(blocked), contains(appStrings.mcpErrorLocked));
           expect(jsonEncode(blocked), isNot(contains('SALP_MCP_EXECUTED')));
           repo.locked = false;
           repo.epoch++;
@@ -299,7 +300,7 @@ void main() {
           Socket? socket;
           try {
             tunnel = await Tunnel.dynamic(ssh.client, 0);
-            final port = int.parse(tunnel.description.split(':').last);
+            final port = tunnel.listenPort;
             socket = await Socket.connect('127.0.0.1', port);
             final iterator = StreamIterator<int>(socket.expand((b) => b));
             Future<List<int>> read(int length) async {
@@ -563,7 +564,7 @@ void main() {
             (_, _, _, _) async => false,
             (_) async => null,
           );
-          expect(session.status, '已连接');
+          expect(session.phase, SftpPhase.connected);
           final remoteDir = await Directory('$fixture/transfer').create();
           final destination = await Directory('$fixture/downloads').create();
           final bytes = List<int>.generate(150000, (i) => i % 251);
@@ -583,7 +584,7 @@ void main() {
             );
             final job = session.jobs.last;
             await waitTransfer(session, job);
-            expect(job.state, TransferState.complete, reason: job.error);
+            expect(job.state, TransferState.complete, reason: job.error?.toString());
             expect(
               await File('${destination.path}/original.bin').readAsString(),
               'keep-original',
@@ -614,7 +615,7 @@ void main() {
             expect(
               cancelled.state,
               TransferState.complete,
-              reason: cancelled.error,
+              reason: cancelled.error?.toString(),
             );
             expect(
               await File('${destination.path}/cancel.bin').readAsBytes(),

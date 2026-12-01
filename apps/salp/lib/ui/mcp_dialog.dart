@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/mcp.dart';
 import '../core/repository.dart';
 import '../core/sensitive_authentication.dart';
+import '../l10n/localization.dart';
 import 'dialogs.dart';
 import 'logs_dialog.dart';
 import 'sensitive_authentication.dart';
@@ -18,49 +19,50 @@ Future<bool> mcpApprovalDialog(
     await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: Text('${approval.agent.name} 请求操作'),
-        content: SizedBox(
-          width: 600,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '${approval.host.label} · ${approval.host.username}@${approval.host.endpoint}',
-                ),
-                const SizedBox(height: 12),
-                Text(approval.operation),
-                if (approval.sessionId != null)
-                  Text('专用会话 ${approval.sessionId}'),
-                const SizedBox(height: 12),
-                SelectableText(
-                  approval.exactDisplay,
-                  style: const TextStyle(fontFamily: 'monospace'),
-                ),
-                if (approval.bytes != null)
+      builder: (context) {
+        final l10n = context.l10n;
+        return AlertDialog(
+          title: Text(l10n.mcpApprovalTitle(approval.agent.name)),
+          content: SizedBox(
+            width: 600,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    '${approval.bytes!.length} 字节；不可见字节与反斜线以 \\xHH 显示。批准只适用于本次精确输入。',
+                    '${approval.host.label} · ${approval.host.username}@${approval.host.endpoint}',
                   ),
-                const SizedBox(height: 12),
-                const Text('远端命令可能修改数据或使用远端网络与凭据。锁定、人工输入或会话变化后此审批失效。'),
-              ],
+                  const SizedBox(height: 12),
+                  Text(approval.operation),
+                  if (approval.sessionId != null)
+                    Text(l10n.mcpApprovalSession(approval.sessionId!)),
+                  const SizedBox(height: 12),
+                  SelectableText(
+                    approval.exactDisplay,
+                    style: const TextStyle(fontFamily: 'monospace'),
+                  ),
+                  if (approval.bytes != null)
+                    Text(l10n.mcpApprovalBytes(approval.bytes!.length)),
+                  const SizedBox(height: 12),
+                  Text(l10n.mcpApprovalWarning),
+                ],
+              ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            autofocus: true,
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('拒绝'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('仅批准这一次'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.mcpDeny),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l10n.mcpApproveOnce),
+            ),
+          ],
+        );
+      },
     ) ??
     false;
 
@@ -389,8 +391,8 @@ class _McpDialogState extends State<McpDialog> {
     if (mode == McpMode.yolo &&
         !await confirmDialog(
           context,
-          '允许这些主机免逐次审批？',
-          'YOLO 仅作用于所选主机。agent 可发送任意远端命令，可能删除数据或访问远端网络；主机密钥和应用锁定仍生效。',
+          context.l10n.mcpYoloTitle,
+          context.l10n.mcpYoloBody,
         )) {
       return;
     }

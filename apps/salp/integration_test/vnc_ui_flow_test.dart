@@ -204,8 +204,8 @@ void main() {
 
       // Create the application master password through the real settings UI.
       const masterPassword = 'salp-vnc-fixture-master-password';
-      await tester.ensureVisible(find.byTooltip('设置'));
-      await tester.tap(find.byTooltip('设置'));
+      await tester.ensureVisible(find.byKey(const Key('settings-open-button')));
+      await tester.tap(find.byKey(const Key('settings-open-button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('settings-section-security')));
       await tester.pumpAndSettle();
@@ -249,11 +249,12 @@ void main() {
       await tester.enterText(field('端口'), '$vncPort');
       await tester.enterText(field('用户名'), 'fixture');
       await tester.enterText(field('密码'), fixturePassword);
-      await tester.tap(find.text('保存主机'));
+      await tester.ensureVisible(find.byKey(const Key('host-editor-save')));
+      await tester.tap(find.byKey(const Key('host-editor-save')));
       await until(
         () =>
             repo.hosts.length == 1 &&
-            find.byType(AlertDialog).evaluate().isEmpty,
+            find.byKey(const Key('host-editor-save')).evaluate().isEmpty,
         reason: 'host editor did not close after saving',
       );
       expect(repo.hosts, hasLength(1));
@@ -273,6 +274,8 @@ void main() {
 
       // The real plaintext warning must precede the live VNC session.
       await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('host-detail-connect')));
       await tester.pump();
       await until(
         () => find.text('连接未加密的 VNC？').evaluate().isNotEmpty,
@@ -299,7 +302,7 @@ void main() {
       expect(vnc.connected, true);
       expect(vnc.closed, false);
       expect(vnc.locked, false);
-      expect(vnc.status, 'VNC · 直连未加密');
+      expect(vnc.phase, VncPhase.connected);
       expect(vnc.width, width);
       expect(vnc.height, height);
       expect(vncTab.title, '$name · VNC');
@@ -399,8 +402,12 @@ void main() {
 
       // A local PTY marker proves tab switching and that VNC did not own every
       // keystroke after the desktop was mounted.
-      await tester.ensureVisible(find.byTooltip('本地终端'));
-      await tester.tap(find.byTooltip('本地终端'));
+      await tester.tap(find.byKey(const Key('home-tab')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('home-local-terminal')),
+      );
+      await tester.tap(find.byKey(const Key('home-local-terminal')));
       await until(
         () => find.byType(TerminalView).evaluate().isNotEmpty,
         reason: 'local terminal did not open',
@@ -446,8 +453,12 @@ void main() {
       // Lock the application through its own sidebar action.  The VNC widget
       // must disappear while its connection stays alive.
       final tabsBeforeLock = tabs().length;
-      await tester.ensureVisible(find.byTooltip('锁定应用'));
-      await tester.tap(find.byTooltip('锁定应用'));
+      // The lock action lives in the library rail, which is offstage while the
+      // session view is visible, so open the library first.
+      await tester.tap(find.byKey(const Key('library-tab')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.ensureVisible(find.byKey(const Key('library-nav-lock')));
+      await tester.tap(find.byKey(const Key('library-nav-lock')));
       await until(
         () => find.text('salp 已锁定').evaluate().isNotEmpty,
         reason: 'application lock screen did not appear',
@@ -494,6 +505,10 @@ void main() {
         () => find.text('salp 已锁定').evaluate().isEmpty,
         reason: 'lock screen did not close after UI unlock',
       );
+      // The lock action was reached from the library rail, so reopen the VNC
+      // session before asserting the live connection came back.
+      await tester.tap(find.text('$name · VNC'));
+      await tester.pump(const Duration(milliseconds: 100));
       await until(
         () => vnc.locked == false && find.byType(VncView).evaluate().isNotEmpty,
         reason: 'VNC did not return after unlock',
@@ -560,7 +575,7 @@ void main() {
       expect(vnc.closed, true);
       expect(vnc.connected, false);
       expect(vnc.frame, isNull);
-      expect(vnc.status, '已关闭');
+      expect(vnc.phase, VncPhase.closed);
       expect(find.byType(VncView), findsNothing);
       expect(tabWhere((tab) => tab.terminal != null)?.terminal, same(local));
       expect(local.connected, true);

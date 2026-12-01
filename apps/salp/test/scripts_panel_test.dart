@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:salp/l10n/localization.dart';
 import 'package:salp/core/connection.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/ui/scripts_panel.dart';
@@ -31,6 +32,9 @@ class _ObservingRepository extends Repository {
 }
 
 Widget panel(Repository repo, List<ScriptTarget> targets) => MaterialApp(
+  locale: const Locale('zh'),
+  localizationsDelegates: salpLocalizationDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(
     body: ScriptsPanel(repository: repo, targets: targets),
   ),

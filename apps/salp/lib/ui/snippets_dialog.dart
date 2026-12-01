@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/connection.dart';
 import '../core/repository.dart';
+import '../l10n/localization.dart';
 
 class SnippetsDialog extends StatefulWidget {
   const SnippetsDialog({
@@ -19,7 +20,8 @@ class _SnippetsDialogState extends State<SnippetsDialog> {
   final name = TextEditingController(), body = TextEditingController();
   late final authority = widget.repository.epoch;
   late final generation = widget.session.input.generation;
-  String query = '', message = '';
+  String query = '';
+  Object? message;
   String? selectedGroup;
   String groupOf(String name) {
     final separator = name.indexOf('/');
@@ -31,7 +33,7 @@ class _SnippetsDialogState extends State<SnippetsDialog> {
     widget.repository.checkAuthority(authority);
     if (widget.session.closed ||
         widget.session.input.generation != generation) {
-      throw StateError('会话已变更');
+      throw LocalizedStateError((l10n) => l10n.auxSnippetsSessionChanged);
     }
   }
 
@@ -50,7 +52,7 @@ class _SnippetsDialogState extends State<SnippetsDialog> {
     try {
       check();
       if (key.isEmpty || body.text.length > 65536) {
-        throw const FormatException('请输入名称；片段不能超过 64 KiB');
+        throw LocalizedFormatException((l10n) => l10n.auxSnippetsInvalid);
       }
       await repo.update((draft) {
         if (remove) {
@@ -59,9 +61,19 @@ class _SnippetsDialogState extends State<SnippetsDialog> {
           draft.snippets[key] = content;
         }
       }, authority: authority);
-      if (mounted) setState(() => message = remove ? '已删除' : '已保存');
+      if (mounted) {
+        setState(
+          () => message = LocalizedException(
+            (l10n) => remove ? l10n.auxSnippetsDeleted : l10n.auxSnippetsSaved,
+          ),
+        );
+      }
     } catch (_) {
-      if (mounted) setState(() => message = '操作未完成，请检查内容或重新打开片段');
+      if (mounted) {
+        setState(
+          () => message = LocalizedException((l10n) => l10n.auxSnippetsFailed),
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -70,16 +82,23 @@ class _SnippetsDialogState extends State<SnippetsDialog> {
   void insert() {
     try {
       check();
-      if (!widget.session.connected) throw StateError('尚未连接');
+      if (!widget.session.connected) {
+        throw LocalizedStateError((l10n) => l10n.auxSnippetsNotConnected);
+      }
       widget.session.terminal.paste(body.text);
       Navigator.pop(context);
     } catch (_) {
-      setState(() => message = '会话不可用，请重新连接后打开片段');
+      setState(
+        () => message = LocalizedException(
+          (l10n) => l10n.auxSnippetsSessionUnavailable,
+        ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final entries =
         widget.repository.snippets.entries
             .where(
@@ -92,7 +111,7 @@ class _SnippetsDialogState extends State<SnippetsDialog> {
     final groups = widget.repository.snippets.keys.map(groupOf).toSet().toList()
       ..sort();
     return AlertDialog(
-      title: const Text('命令片段'),
+      title: Text(l10n.auxSnippetsTitle),
       content: SizedBox(
         width: 680,
         height: MediaQuery.sizeOf(context).height * .6,
@@ -100,20 +119,22 @@ class _SnippetsDialogState extends State<SnippetsDialog> {
           children: [
             TextField(
               onChanged: (v) => setState(() => query = v),
-              decoration: const InputDecoration(labelText: '搜索分组或名称'),
+              decoration: InputDecoration(labelText: l10n.auxSnippetsSearch),
             ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               children: [
                 ChoiceChip(
-                  label: const Text('全部'),
+                  label: Text(l10n.auxSnippetsAll),
                   selected: selectedGroup == null,
                   onSelected: (_) => setState(() => selectedGroup = null),
                 ),
                 for (final group in groups)
                   ChoiceChip(
-                    label: Text(group.isEmpty ? '未分组' : group),
+                    label: Text(
+                      group.isEmpty ? l10n.auxSnippetsUngrouped : group,
+                    ),
                     selected: selectedGroup == group,
                     onSelected: (_) => setState(() => selectedGroup = group),
                   ),
@@ -139,9 +160,9 @@ class _SnippetsDialogState extends State<SnippetsDialog> {
             TextField(
               controller: name,
               enabled: !busy,
-              decoration: const InputDecoration(
-                labelText: '分组 / 名称',
-                hintText: '维护 / 查看磁盘',
+              decoration: InputDecoration(
+                labelText: l10n.auxSnippetsNameLabel,
+                hintText: l10n.auxSnippetsNameHint,
               ),
             ),
             const SizedBox(height: 12),
@@ -150,29 +171,29 @@ class _SnippetsDialogState extends State<SnippetsDialog> {
               enabled: !busy,
               minLines: 5,
               maxLines: 12,
-              decoration: const InputDecoration(labelText: '发送前预览并编辑内容'),
+              decoration: InputDecoration(labelText: l10n.auxSnippetsBodyLabel),
             ),
-            const Text('粘贴会发送当前可见内容；片段中如含换行，远端可能立即执行。不会自动追加回车。'),
-            if (message.isNotEmpty) Text(message),
+            Text(l10n.auxSnippetsNote),
+            if (message != null) Text('$message'),
           ],
         ),
       ),
       actions: [
         TextButton(
           onPressed: busy ? null : () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(l10n.auxCommonCancel),
         ),
         TextButton(
           onPressed: busy ? null : () => save(remove: true),
-          child: const Text('删除'),
+          child: Text(l10n.auxSnippetsDelete),
         ),
         OutlinedButton(
           onPressed: busy ? null : save,
-          child: const Text('保存片段'),
+          child: Text(l10n.auxSnippetsSave),
         ),
         FilledButton(
           onPressed: busy || !widget.session.connected ? null : insert,
-          child: const Text('粘贴到当前会话'),
+          child: Text(l10n.auxSnippetsPaste),
         ),
       ],
     );

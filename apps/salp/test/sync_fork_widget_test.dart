@@ -9,6 +9,7 @@ import 'package:salp/core/sync.dart';
 import 'package:salp/ui/sync_dialog.dart';
 import 'package:salp/ui/sync_restore_dialog.dart';
 
+import 'support/localized_app.dart';
 import 'webdav_fixture.dart';
 
 void main() {
@@ -47,7 +48,7 @@ void main() {
       });
       try {
         await tester.pumpWidget(
-          MaterialApp(
+          localizedTestApp(
             home: Scaffold(body: SyncDialog(repository: repo)),
           ),
         );
@@ -115,7 +116,7 @@ void main() {
     });
     try {
       await tester.pumpWidget(
-        MaterialApp(
+        localizedTestApp(
           home: Scaffold(body: SyncRestoreDialog(repository: repo)),
         ),
       );
@@ -179,7 +180,7 @@ void main() {
 
       try {
         await tester.pumpWidget(
-          MaterialApp(
+          localizedTestApp(
             home: Scaffold(body: SyncDialog(repository: repo)),
           ),
         );

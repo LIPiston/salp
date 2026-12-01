@@ -7,10 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/host.dart';
+import 'package:salp/core/local_browser.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/core/sftp_session.dart';
 import 'package:salp/core/sftp_browser.dart';
 import 'package:salp/ui/sftp_view.dart';
+import 'package:salp/l10n/localization.dart';
 
 class DeferredDirectoryPicker extends FilePickerPlatform {
   final result = Completer<Uri?>();
@@ -30,6 +32,7 @@ class DeferredDirectoryPicker extends FilePickerPlatform {
 }
 
 void main() {
+  setUpAll(() => LocaleController.synchronize('zh'));
   final fixture = Platform.environment['SALP_SSH_FIXTURE'];
   group(
     'SFTP picker authorization',
@@ -62,7 +65,10 @@ void main() {
           final remoteDirectory = Directory('$fixture/picker-remote');
           final remote = File('${remoteDirectory.path}/picker-source.txt');
           final local = Directory('$fixture/picker-destination');
-          final files = SftpSession(host);
+          final files = SftpSession(
+            host,
+            local: LocalBrowser()..initialized = true,
+          );
           final previousPicker = FilePickerPlatform.instance;
           final picker = DeferredDirectoryPicker();
           FilePickerPlatform.instance = picker;
@@ -82,6 +88,9 @@ void main() {
             });
             await tester.pumpWidget(
               MaterialApp(
+                locale: const Locale('zh'),
+                localizationsDelegates: salpLocalizationDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
                 home: Scaffold(body: SftpView(session: files)),
               ),
             );

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
 
+import '../l10n/localization.dart';
 import 'windows_agent_pipe.dart';
 
 /// OpenSSH agent protocol, one bounded request per local socket connection.
@@ -16,14 +17,20 @@ class DesktopSshAgent {
 
   Future<Uint8List> _request(Uint8List payload) async {
     authorize();
-    if (Platform.isAndroid) throw UnsupportedError('Android 不提供桌面 ssh-agent');
+    if (Platform.isAndroid) throw UnsupportedError(appStrings.transportErrorAgentAndroid);
     if (payload.isEmpty || payload.length > _limit) {
-      throw StateError('ssh-agent 请求长度无效');
+      throw LocalizedStateError(
+        (l10n) => l10n.transportErrorAgentLength,
+      );
     }
     if (Platform.isWindows) {
       return windowsAgentRequest(path, payload, authorize);
     }
-    if (path.isEmpty) throw StateError('未找到 SSH_AUTH_SOCK，请启动 ssh-agent 并加载密钥');
+    if (path.isEmpty) {
+      throw LocalizedStateError(
+        (l10n) => l10n.transportErrorAgentSocket,
+      );
+    }
     final socket = await Socket.connect(
       InternetAddress(path, type: InternetAddressType.unix),
       0,
@@ -54,10 +61,14 @@ class DesktopSshAgent {
     Future<Uint8List> read(int count) async {
       while (buffered.length < count) {
         if (!await next()) {
-          throw StateError('ssh-agent 响应不完整');
+          throw LocalizedStateError(
+            (l10n) => l10n.transportErrorAgentIncomplete,
+          );
         }
         if (buffered.length + reader.current.length > _limit + 4) {
-          throw StateError('ssh-agent 响应过大');
+          throw LocalizedStateError(
+            (l10n) => l10n.transportErrorAgentResponseTooLarge,
+          );
         }
         buffered = Uint8List.fromList([...buffered, ...reader.current]);
       }
@@ -72,7 +83,11 @@ class DesktopSshAgent {
       socket.add(payload);
       await socket.flush();
       final length = ByteData.sublistView(await read(4)).getUint32(0);
-      if (length < 1 || length > _limit) throw StateError('ssh-agent 响应长度无效');
+      if (length < 1 || length > _limit) {
+        throw LocalizedStateError(
+          (l10n) => l10n.transportErrorAgentResponseLength,
+        );
+      }
       final reply = await read(length);
       authorize();
       return reply;
@@ -84,9 +99,17 @@ class DesktopSshAgent {
 
   Future<List<SSHIdentity>> identities() async {
     final reader = _AgentReader(await _request(Uint8List.fromList([11])));
-    if (reader.byte() != 12) throw StateError('ssh-agent 拒绝列出密钥');
+    if (reader.byte() != 12) {
+      throw LocalizedStateError(
+        (l10n) => l10n.transportErrorAgentListRejected,
+      );
+    }
     final count = reader.uint32();
-    if (count > 128) throw StateError('ssh-agent 密钥过多');
+    if (count > 128) {
+      throw LocalizedStateError(
+        (l10n) => l10n.transportErrorAgentTooManyKeys,
+      );
+    }
     final result = <SSHIdentity>[];
     for (var i = 0; i < count; i++) {
       final key = reader.string();
@@ -119,17 +142,27 @@ class DesktopSshAgent {
                 ]),
               ),
             );
-            if (answer.byte() != 14) throw StateError('ssh-agent 拒绝签名');
+            if (answer.byte() != 14) {
+              throw LocalizedStateError(
+                (l10n) => l10n.transportErrorAgentSignRejected,
+              );
+            }
             final signature = answer.string();
             if (SSHSignature.getType(signature) != algorithm) {
-              throw StateError('ssh-agent 签名算法不匹配');
+              throw LocalizedStateError(
+                (l10n) => l10n.transportErrorAgentAlgorithmMismatch,
+              );
             }
             return SSHRawSignature(signature);
           },
         ),
       );
     }
-    if (result.isEmpty) throw StateError('ssh-agent 未加载支持的密钥');
+    if (result.isEmpty) {
+      throw LocalizedStateError(
+        (l10n) => l10n.transportErrorAgentNoKeys,
+      );
+    }
     return result;
   }
 }
@@ -143,12 +176,20 @@ class _AgentReader {
   final Uint8List bytes;
   int offset = 0;
   int byte() {
-    if (offset >= bytes.length) throw const FormatException('agent 数据截断');
+    if (offset >= bytes.length) {
+      throw LocalizedFormatException(
+        (l10n) => l10n.transportErrorAgentTruncated,
+      );
+    }
     return bytes[offset++];
   }
 
   int uint32() {
-    if (bytes.length - offset < 4) throw const FormatException('agent 数据截断');
+    if (bytes.length - offset < 4) {
+      throw LocalizedFormatException(
+        (l10n) => l10n.transportErrorAgentTruncated,
+      );
+    }
     final value = ByteData.sublistView(bytes, offset, offset + 4).getUint32(0);
     offset += 4;
     return value;
@@ -157,7 +198,9 @@ class _AgentReader {
   Uint8List string() {
     final length = uint32();
     if (length > bytes.length - offset) {
-      throw const FormatException('agent 字段截断');
+      throw LocalizedFormatException(
+        (l10n) => l10n.transportErrorAgentFieldTruncated,
+      );
     }
     final value = Uint8List.fromList(bytes.sublist(offset, offset + length));
     offset += length;

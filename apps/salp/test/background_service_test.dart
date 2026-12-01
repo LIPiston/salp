@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'settings_workspace_test.dart' show setup;
+import 'support/localized_app.dart';
 
 class DeferredImagePicker extends FilePickerPlatform {
   final result = Completer<PlatformFile?>();
@@ -64,7 +65,7 @@ void main() {
       dir.deleteSync(recursive: true);
     });
     await tester.pumpWidget(
-      MaterialApp(
+      localizedTestApp(
         home: Scaffold(
           body: SingleChildScrollView(
             child: BackgroundSettingsPanel(repository: repo),
@@ -175,7 +176,7 @@ void main() {
     'appearance offers a local file and an explicit online URL action',
     (tester) async {
       await setup(tester);
-      await tester.tap(find.byTooltip('设置'));
+      await tester.tap(find.byKey(const Key('settings-open-button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('background-url')), findsOneWidget);
       await tester.ensureVisible(find.byKey(const Key('background-url')));

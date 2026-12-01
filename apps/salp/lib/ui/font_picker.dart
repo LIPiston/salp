@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/system_fonts.dart';
+import '../l10n/localization.dart';
 
 class FontPicker extends StatefulWidget {
   const FontPicker({super.key, required this.terminal, this.current});
@@ -13,7 +14,7 @@ class FontPicker extends StatefulWidget {
 class _FontPickerState extends State<FontPicker> {
   List<FontChoice>? choices;
   String query = '';
-  String? error;
+  Object? error;
   bool all = false, loadingFont = false;
   @override
   void initState() {
@@ -33,7 +34,11 @@ class _FontPickerState extends State<FontPicker> {
         });
       }
     } catch (_) {
-      if (mounted) setState(() => error = '无法读取系统字体，请重试');
+      if (mounted) {
+        setState(
+          () => error = LocalizedException((l10n) => l10n.auxFontReadFailed),
+        );
+      }
     }
   }
 
@@ -46,78 +51,89 @@ class _FontPickerState extends State<FontPicker> {
       await SystemFontService.instance.load(choice);
       if (mounted) Navigator.pop(context, choice.family);
     } catch (_) {
-      if (mounted) setState(() => error = '字体无法加载，已保留原选择');
+      if (mounted) {
+        setState(
+          () => error = LocalizedException((l10n) => l10n.auxFontLoadFailed),
+        );
+      }
     } finally {
       if (mounted) setState(() => loadingFont = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.terminal ? '选择终端字体' : '选择界面字体'),
-    content: SizedBox(
-      width: 520,
-      height: 480,
-      child: Column(
-        children: [
-          TextField(
-            key: const Key('font-search'),
-            decoration: const InputDecoration(
-              labelText: '搜索系统字体',
-              prefixIcon: Icon(Icons.search),
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(
+        widget.terminal ? l10n.auxFontTitleTerminal : l10n.auxFontTitleUi,
+      ),
+      content: SizedBox(
+        width: 520,
+        height: 480,
+        child: Column(
+          children: [
+            TextField(
+              key: const Key('font-search'),
+              decoration: InputDecoration(
+                labelText: l10n.auxFontSearchLabel,
+                prefixIcon: const Icon(Icons.search),
+              ),
+              onChanged: (value) => setState(() => query = value.toLowerCase()),
             ),
-            onChanged: (value) => setState(() => query = value.toLowerCase()),
-          ),
-          if (widget.terminal)
-            SwitchListTile(
-              title: const Text('显示全部字体'),
-              subtitle: const Text('默认只列出已确认的等宽字体'),
-              value: all,
-              onChanged: (value) => setState(() => all = value),
-            ),
-          if (loadingFont) const Text('正在加载字体…'),
-          if (error != null) Text(error!),
-          Expanded(
-            child: ListView(
-              children: [
-                ListTile(
-                  title: const Text('系统默认'),
-                  onTap: () => Navigator.pop(context, ''),
-                ),
-                if (choices == null && error == null)
-                  const ListTile(title: Text('正在读取系统字体…')),
-                if (widget.current != null &&
-                    choices != null &&
-                    !choices!.any((c) => c.family == widget.current))
+            if (widget.terminal)
+              SwitchListTile(
+                title: Text(l10n.auxFontShowAll),
+                subtitle: Text(l10n.auxFontShowAllHint),
+                value: all,
+                onChanged: (value) => setState(() => all = value),
+              ),
+            if (loadingFont) Text(l10n.auxFontLoading),
+            if (error != null) Text('$error'),
+            Expanded(
+              child: ListView(
+                children: [
                   ListTile(
-                    title: Text('${widget.current} · 当前不可用'),
-                    subtitle: const Text('使用系统字体回退'),
+                    title: Text(l10n.auxFontSystemDefault),
+                    onTap: () => Navigator.pop(context, ''),
                   ),
-                for (final choice in choices ?? <FontChoice>[])
-                  if ((!widget.terminal || all || choice.monospace) &&
-                      choice.family.toLowerCase().contains(query))
+                  if (choices == null && error == null)
+                    ListTile(title: Text(l10n.auxFontReading)),
+                  if (widget.current != null &&
+                      choices != null &&
+                      !choices!.any((c) => c.family == widget.current))
                     ListTile(
-                      title: Text(choice.family),
-                      subtitle: Text(
-                        choice.monospace
-                            ? '等宽 · Aa 中文 0123456789'
-                            : 'Aa 中文 0123456789',
+                      title: Text(
+                        l10n.auxFontCurrentUnavailable(widget.current!),
                       ),
-                      selected: widget.current == choice.family,
-                      onTap: loadingFont ? null : () => select(choice),
+                      subtitle: Text(l10n.auxFontFallback),
                     ),
-              ],
+                  for (final choice in choices ?? <FontChoice>[])
+                    if ((!widget.terminal || all || choice.monospace) &&
+                        choice.family.toLowerCase().contains(query))
+                      ListTile(
+                        title: Text(choice.family),
+                        subtitle: Text(
+                          choice.monospace
+                              ? l10n.auxFontMonospaceHint
+                              : l10n.auxFontProportionalHint,
+                        ),
+                        selected: widget.current == choice.family,
+                        onTap: loadingFont ? null : () => select(choice),
+                      ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-    actions: [
-      TextButton(onPressed: refresh, child: const Text('刷新列表')),
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('取消'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(onPressed: refresh, child: Text(l10n.auxFontRefresh)),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.auxCommonCancel),
+        ),
+      ],
+    );
+  }
 }

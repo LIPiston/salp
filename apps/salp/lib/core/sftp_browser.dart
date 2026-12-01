@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dartssh2/dartssh2.dart';
 
+import '../l10n/localization.dart';
 import 'sftp_session.dart';
 import 'sftp_browser_state.dart';
 
@@ -53,7 +54,7 @@ List<SftpName> browseSftpEntries(
 }
 
 String fileSizeLabel(int? bytes) {
-  if (bytes == null) return '未知大小';
+  if (bytes == null) return appStrings.filesUnknownSize;
   if (bytes < 1024) return '$bytes B';
   var value = bytes.toDouble();
   var unit = 0;

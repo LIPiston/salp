@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:pointycastle/export.dart';
 
+import '../l10n/localization.dart';
 import 'connection.dart';
 import 'host.dart';
 
@@ -30,11 +31,18 @@ class McpOperations {
     if (tool == 'exec_read' || tool == 'exec_close') {
       final id = args['commandId'];
       final command = commands[id];
-      if (command == null) throw StateError('命令不属于此代理会话');
+      if (command == null) {
+        throw LocalizedStateError((l10n) => l10n.mcpErrorCommandOwnership);
+      }
       if (tool == 'exec_close') {
         commands.remove(id);
         command.close();
-        return {'closed': true, 'remoteOutcome': '关闭通道不保证远端进程已停止'};
+        return {
+          'closed': true,
+          'remoteOutcome':
+              'Closing the channel does not guarantee the remote process '
+              'stopped',
+        };
       }
       return command.snapshot(
         args['stdoutOffset'] as int? ?? args['offset'] as int? ?? 0,
@@ -43,15 +51,17 @@ class McpOperations {
     }
     final ssh = terminal.ssh;
     if (ssh == null || !terminal.connected || terminal.closed) {
-      throw StateError('结构化操作需要已连接的 SSH 专用会话');
+      throw LocalizedStateError((l10n) => l10n.mcpErrorStructuredConnection);
     }
     if (tool == 'exec_start') {
-      if (commands.length + _starting >= 16) throw StateError('请关闭旧命令，最多保留16个');
+      if (commands.length + _starting >= 16) {
+        throw LocalizedStateError((l10n) => l10n.mcpErrorCommandLimit);
+      }
       final text = args['command'] as String;
       if (text.isEmpty ||
           utf8.encode(text).length > 32768 ||
           text.contains('\x00')) {
-        throw const FormatException('命令必须为1–32768字节且不含NUL');
+        throw LocalizedFormatException((l10n) => l10n.mcpErrorCommandInvalid);
       }
       _starting++;
       final record = terminal.executions.begin(
@@ -63,7 +73,7 @@ class McpOperations {
       void check() {
         authorize();
         if (!valid || DateTime.now().isAfter(deadline)) {
-          throw StateError('命令提交超时，结果未知；不会自动重试');
+          throw LocalizedStateError((l10n) => l10n.mcpErrorCommandTimeout);
         }
       }
 
@@ -79,7 +89,7 @@ class McpOperations {
         commands[id] = _Command(session, record);
         return {
           'commandId': id,
-          'status': '已提交，使用exec_read读取结果',
+          'status': 'Submitted; use exec_read to read the result',
           'untrusted': true,
         };
       } catch (_) {
@@ -99,7 +109,7 @@ class McpOperations {
     void check() {
       authorize();
       if (!valid || DateTime.now().isAfter(deadline)) {
-        throw StateError('文件操作超时，可能部分完成；不会自动重试');
+        throw LocalizedStateError((l10n) => l10n.mcpErrorFileTimeout);
       }
     }
 
@@ -135,7 +145,9 @@ class McpOperations {
             return {
               'completedCount': completed,
               'failedIndex': index,
-              'outcome': '该项失败或结果未知，后续未发送；不自动重试',
+              'outcome':
+                  'This item failed or has an unknown outcome; later items '
+                  'were not sent and nothing is retried automatically',
               'untrusted': true,
             };
           }
@@ -143,7 +155,9 @@ class McpOperations {
         return {'completedCount': completed, 'completed': true};
       }
       if (tool == 'sftp_upload_begin') {
-        if (_uploads.length >= 4) throw StateError('最多保留4个上传，请先完成或取消');
+        if (_uploads.length >= 4) {
+          throw LocalizedStateError((l10n) => l10n.mcpErrorUploadLimit);
+        }
         final path = remotePath(args, 'path');
         final overwrite = overwriteChoice(args);
         final size = args['size'];
@@ -153,7 +167,7 @@ class McpOperations {
             size > 64 * 1024 * 1024 ||
             digest is! String ||
             !RegExp(r'^[0-9a-f]{64}$').hasMatch(digest)) {
-          throw const FormatException('需要0–64MiB长度及小写SHA-256');
+          throw LocalizedFormatException((l10n) => l10n.mcpErrorUploadManifest);
         }
         final id = Host.newId();
         final slash = path.lastIndexOf(47);
@@ -192,7 +206,9 @@ class McpOperations {
       if (tool.startsWith('sftp_upload_')) {
         final id = args['uploadId'];
         final upload = _uploads[id];
-        if (upload == null) throw StateError('上传不属于此会话');
+        if (upload == null) {
+          throw LocalizedStateError((l10n) => l10n.mcpErrorUploadOwnership);
+        }
         if (tool == 'sftp_upload_abort') {
           await client.remove(upload.temporary);
           check();
@@ -206,7 +222,7 @@ class McpOperations {
             upload.connection != terminal.ssh ||
             DateTime.now().isAfter(upload.expires)) {
           upload.failed = true;
-          throw StateError('上传已失效；请显式取消临时文件后重新开始');
+          throw LocalizedStateError((l10n) => l10n.mcpErrorUploadExpired);
         }
         try {
           if (tool == 'sftp_upload_chunk') {
@@ -215,7 +231,7 @@ class McpOperations {
                 bytes.isEmpty ||
                 bytes.length > 65536 ||
                 upload.offset + bytes.length > upload.size) {
-              throw const FormatException('上传偏移或长度无效，必须按顺序发送最多64KiB');
+              throw LocalizedFormatException((l10n) => l10n.mcpErrorUploadOffset);
             }
             file = await client.open(
               upload.temporary,
@@ -224,7 +240,7 @@ class McpOperations {
             final attrs = await file.stat();
             if (attrs.type != SftpFileType.regularFile ||
                 attrs.size != upload.offset) {
-              throw StateError('远端临时文件已变化');
+              throw LocalizedStateError((l10n) => l10n.mcpErrorUploadTempChanged);
             }
             await file.writeBytes(
               bytes,
@@ -238,17 +254,21 @@ class McpOperations {
             upload.offset += bytes.length;
             return {'nextOffset': upload.offset};
           }
-          if (upload.offset != upload.size) throw StateError('上传尚未完整，不会提交');
+          if (upload.offset != upload.size) {
+            throw LocalizedStateError((l10n) => l10n.mcpErrorUploadIncomplete);
+          }
           final actual = Uint8List(32);
           upload.hash.doFinal(actual, 0);
           final digest = actual
               .map((b) => b.toRadixString(16).padLeft(2, '0'))
               .join();
-          if (digest != upload.sha256) throw StateError('SHA-256校验失败，不会提交');
+          if (digest != upload.sha256) {
+            throw LocalizedStateError((l10n) => l10n.mcpErrorUploadDigest);
+          }
           final attrs = await client.stat(upload.temporary, followLink: false);
           if (attrs.type != SftpFileType.regularFile ||
               attrs.size != upload.size) {
-            throw StateError('远端临时文件长度或类型已变化');
+            throw LocalizedStateError((l10n) => l10n.mcpErrorUploadTempType);
           }
           file = await client.open(upload.temporary);
           final remoteHash = SHA256Digest();
@@ -259,7 +279,9 @@ class McpOperations {
           )) {
             check();
             read += bytes.length;
-            if (read > upload.size) throw StateError('远端临时文件变长，不会提交');
+            if (read > upload.size) {
+              throw LocalizedStateError((l10n) => l10n.mcpErrorUploadTempGrew);
+            }
             remoteHash.update(bytes, 0, bytes.length);
           }
           final remoteDigest = Uint8List(32);
@@ -269,7 +291,7 @@ class McpOperations {
                       .map((b) => b.toRadixString(16).padLeft(2, '0'))
                       .join() !=
                   digest) {
-            throw StateError('远端文件SHA-256或长度不符，不会提交');
+            throw LocalizedStateError((l10n) => l10n.mcpErrorUploadRemoteDigest);
           }
           await file.close();
           file = null;
@@ -310,7 +332,7 @@ class McpOperations {
       if (tool == 'sftp_list') {
         final offset = args['offset'] as int? ?? 0;
         if (offset < 0 || offset > 10000) {
-          throw const FormatException('目录偏移必须在0–10000');
+          throw LocalizedFormatException((l10n) => l10n.mcpErrorListOffset);
         }
         var seen = 0;
         final rows = <Map<String, dynamic>>[];
@@ -348,11 +370,13 @@ class McpOperations {
             offset > 0x1fffffffffffff ||
             length < 1 ||
             length > 65536) {
-          throw const FormatException('读取范围无效，单次最多64KiB');
+          throw LocalizedFormatException((l10n) => l10n.mcpErrorReadRange);
         }
         file = await client.open(path);
         final attrs = await file.stat();
-        if (attrs.type != SftpFileType.regularFile) throw StateError('只读取普通文件');
+        if (attrs.type != SftpFileType.regularFile) {
+          throw LocalizedStateError((l10n) => l10n.mcpErrorRegularOnly);
+        }
         final data = await file.readBytes(offset: offset, length: length);
         check();
         return {
@@ -365,7 +389,9 @@ class McpOperations {
       if (tool == 'sftp_write') {
         final overwrite = overwriteChoice(args);
         final bytes = base64.decode(args['base64'] as String);
-        if (bytes.length > 65536) throw const FormatException('单次文件写入最多64KiB');
+        if (bytes.length > 65536) {
+          throw LocalizedFormatException((l10n) => l10n.mcpErrorWriteSize);
+        }
         // A unique sibling is published atomically. Replacement is opt-in and
         // requires the server's POSIX rename extension; no remove-then-rename.
         // Lock/interruption can leave this .part file; never retry automatically.
@@ -430,7 +456,7 @@ class McpOperations {
           await client.remove(path);
         }
       } else {
-        throw StateError('工具不存在');
+        throw LocalizedStateError((l10n) => l10n.mcpErrorToolMissing);
       }
       check();
       return {'completed': true};
@@ -453,7 +479,9 @@ class McpOperations {
       return args;
     }
     final upload = _uploads[args['uploadId']];
-    if (upload == null) throw StateError('上传不属于此会话');
+    if (upload == null) {
+      throw LocalizedStateError((l10n) => l10n.mcpErrorUploadOwnership);
+    }
     return {
       ...args,
       'targetPathBase64': base64.encode(upload.path),
@@ -469,7 +497,9 @@ class McpOperations {
   static bool overwriteChoice(Map<String, dynamic> args) {
     if (!args.containsKey('overwrite')) return false;
     final value = args['overwrite'];
-    if (value is! bool) throw const FormatException('overwrite必须为boolean');
+    if (value is! bool) {
+      throw LocalizedFormatException((l10n) => l10n.mcpErrorOverwriteBool);
+    }
     return value;
   }
 
@@ -487,18 +517,18 @@ class McpOperations {
     final handshake = await client.handshake;
     check();
     if (handshake.extensions['posix-rename@openssh.com'] != '1') {
-      throw StateError('服务器未声明posix-rename@openssh.com版本1，无法原子覆盖');
+      throw LocalizedStateError((l10n) => l10n.mcpErrorNoPosixRename);
     }
     bool permitted(SftpFileAttrs attrs) =>
         attrs.type == SftpFileType.regularFile ||
         attrs.type == SftpFileType.symbolicLink;
     if (!permitted(await client.stat(source, followLink: false))) {
-      throw StateError('覆盖移动仅允许普通文件或符号链接，不移动目录或特殊文件');
+      throw LocalizedStateError((l10n) => l10n.mcpErrorOverwriteSource);
     }
     check();
     try {
       if (!permitted(await client.stat(destination, followLink: false))) {
-        throw StateError('覆盖目标仅允许普通文件或符号链接，不删除目录或特殊文件');
+        throw LocalizedStateError((l10n) => l10n.mcpErrorOverwriteTarget);
       }
     } on SftpStatusError catch (error) {
       if (error.code != SftpStatusCode.noSuchFile) rethrow;
@@ -510,14 +540,14 @@ class McpOperations {
   static List<Map<String, dynamic>> batchOperations(Map<String, dynamic> args) {
     final raw = args['operations'];
     if (raw is! List || raw.isEmpty || raw.length > 100) {
-      throw const FormatException('批量操作必须为1–100项');
+      throw LocalizedFormatException((l10n) => l10n.mcpErrorBatchSize);
     }
     return raw.map((item) {
-      if (item is! Map) throw const FormatException('批量条目无效');
+      if (item is! Map) throw LocalizedFormatException((l10n) => l10n.mcpErrorBatchEntry);
       final row = Map<String, dynamic>.from(item);
       final kind = row['operation'];
       if (kind != 'rename' && kind != 'remove') {
-        throw const FormatException('仅支持移动或删除');
+        throw LocalizedFormatException((l10n) => l10n.mcpErrorBatchKind);
       }
       final allowed = {
         'operation',
@@ -532,7 +562,7 @@ class McpOperations {
       };
       if (row.keys.any((key) => !allowed.contains(key)) ||
           (row.containsKey('directory') && row['directory'] is! bool)) {
-        throw const FormatException('批量条目参数无效');
+        throw LocalizedFormatException((l10n) => l10n.mcpErrorBatchArgs);
       }
       remotePath(row, 'path');
       if (kind == 'rename') {
@@ -545,13 +575,13 @@ class McpOperations {
 
   static Uint8List remotePath(Map<String, dynamic> args, String key) {
     if ((args[key] == null) == (args['${key}Base64'] == null)) {
-      throw FormatException('必须提供$key或${key}Base64之一');
+      throw LocalizedFormatException((l10n) => l10n.mcpErrorPathChoice(key));
     }
     final bytes = args[key] == null
         ? base64.decode(args['${key}Base64'] as String)
         : Uint8List.fromList(utf8.encode(args[key] as String));
     if (bytes.isEmpty || bytes.length > 4096 || bytes.contains(0)) {
-      throw const FormatException('远端路径必须为1–4096字节且不含NUL');
+      throw LocalizedFormatException((l10n) => l10n.mcpErrorRemotePath);
     }
     return bytes;
   }
@@ -659,7 +689,7 @@ class _Command {
 
   Map<String, dynamic> snapshot(int stdoutOffset, int stderrOffset) {
     if ([stdoutOffset, stderrOffset].any((v) => v < 0 || v > 262144)) {
-      throw const FormatException('输出偏移无效');
+      throw LocalizedFormatException((l10n) => l10n.mcpErrorOutputOffset);
     }
     List<int> slice(BytesBuilder bytes, int offset) {
       final data = bytes.toBytes();

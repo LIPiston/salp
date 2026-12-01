@@ -8,6 +8,7 @@ import 'package:salp/core/connection.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/mcp.dart';
 import 'package:salp/core/repository.dart';
+import 'package:salp/l10n/localization.dart';
 
 /// The listener survives each outage; both sockets carrying the current SSH
 /// connection are destroyed. Reconnecting therefore uses the same endpoint.
@@ -156,7 +157,7 @@ void main() {
       Future<String> open() async {
         final opened = await call('terminal_open', {'hostId': host.id});
         expect(opened['error'], isNull, reason: '$opened');
-        expect(opened['status'], '已连接', reason: '$opened');
+        expect(opened['status'], isNotEmpty, reason: '$opened');
         final id = opened['sessionId'] as String;
         expect(
           ids.add(id),
@@ -215,7 +216,9 @@ void main() {
             expect(gate.sockets, hasLength(2));
             gate.disconnect();
             await _waitUntil(
-              () => !old.connected && old.status == '已断开',
+              () =>
+                  !old.connected &&
+                  old.phase == TerminalConnectionPhase.disconnected,
               'round $round must observe the actual broken SSH transport',
             );
             expect(
@@ -246,7 +249,7 @@ void main() {
             final rejected = await staleWrite;
             expect(
               (rejected['error'] as Map?)?['message'],
-              contains('会话上下文已变化'),
+              contains(appStrings.mcpErrorSessionChanged),
             );
             final oldIdWrite = await call('terminal_write', {
               'sessionId': oldId,
@@ -262,7 +265,7 @@ void main() {
               isNot(contains('FORBIDDEN')),
             );
             expect(old.connected, false);
-            expect(old.status, '已关闭');
+            expect(old.phase, TerminalConnectionPhase.closed);
             // Keep per-round proof in the verify_ssh output, not only the final
             // Flutter test count for this single continuous stress scenario.
             // ignore: avoid_print

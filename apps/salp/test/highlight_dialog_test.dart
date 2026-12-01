@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/ui/highlight_dialog.dart';
 
+import 'support/localized_app.dart';
+
 void main() {
   testWidgets(
     'host highlight inheritance can be disabled without disabling the toggle',
@@ -16,7 +18,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final repo = Repository(Directory.systemTemp, Uint8List(32));
       await tester.pumpWidget(
-        MaterialApp(
+        localizedTestApp(
           home: Scaffold(
             body: HighlightDialog(repository: repo, hostId: 'fixture'),
           ),

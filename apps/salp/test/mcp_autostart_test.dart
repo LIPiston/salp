@@ -8,6 +8,8 @@ import 'package:salp/core/mcp.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/ui/workbench.dart';
 
+import 'support/localized_app.dart';
+
 class CancellingRepository extends Repository {
   CancellingRepository(super.directory, super.key);
 
@@ -53,7 +55,9 @@ void main() {
     final directory = Directory.systemTemp.createTempSync('salp-mcp-auto-');
     addTearDown(() => directory.deleteSync(recursive: true));
     final repo = mcpRepository(directory);
-    await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+    await tester.pumpWidget(
+      localizedTestApp(home: Workbench(repository: repo)),
+    );
     final dynamic state = tester.state(find.byType(Workbench));
     final server = state.mcpServer as McpServer;
 
@@ -77,7 +81,9 @@ void main() {
         () => MasterPassword.create('mcp-password'),
       );
       repo.startupAuthentication = true;
-      await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+      await tester.pumpWidget(
+      localizedTestApp(home: Workbench(repository: repo)),
+    );
       final dynamic state = tester.state(find.byType(Workbench));
       final server = state.mcpServer as McpServer;
 
@@ -119,7 +125,9 @@ void main() {
         'allowedHosts': <String>['127.0.0.1'],
         'allowedOrigins': <String>[],
       };
-    await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+    await tester.pumpWidget(
+      localizedTestApp(home: Workbench(repository: repo)),
+    );
     final dynamic state = tester.state(find.byType(Workbench));
     final server = state.mcpServer as McpServer;
 
@@ -151,7 +159,9 @@ void main() {
         'allowedHosts': <String>[],
         'allowedOrigins': <String>[],
       };
-    await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+    await tester.pumpWidget(
+      localizedTestApp(home: Workbench(repository: repo)),
+    );
     final dynamic state = tester.state(find.byType(Workbench));
     final server = state.mcpServer as McpServer;
 
@@ -181,7 +191,9 @@ void main() {
         'allowedHosts': <String>[],
         'allowedOrigins': <String>[],
       };
-    await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+    await tester.pumpWidget(
+      localizedTestApp(home: Workbench(repository: repo)),
+    );
     final dynamic state = tester.state(find.byType(Workbench));
     final server = state.mcpServer as McpServer;
 

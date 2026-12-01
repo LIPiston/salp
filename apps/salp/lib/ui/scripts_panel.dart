@@ -2,11 +2,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/connection.dart';
 import '../core/repository.dart';
+import '../l10n/localization.dart';
 
 class ScriptTarget {
   const ScriptTarget({required this.label, required this.session});
   final String label;
   final TerminalSession session;
+}
+
+enum _ScriptMessage {
+  selectToDelete,
+  invalidName,
+  deleted,
+  saved,
+  saveFailed,
+  selectTarget,
+  targetUnavailable,
+  pasted,
 }
 
 /// Data-backed script management. Scripts are plain repository snippets:
@@ -35,7 +47,7 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
   String? selected;
   TerminalSession? targetSession;
   bool busy = false;
-  String message = '';
+  _ScriptMessage? message;
 
   @override
   void initState() {
@@ -82,20 +94,20 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
     if (remove) {
       final selectedKey = selected;
       if (selectedKey == null || !repo.snippets.containsKey(selectedKey)) {
-        setState(() => message = '请选择要删除的脚本');
+        setState(() => message = _ScriptMessage.selectToDelete);
         return;
       }
       key = selectedKey;
     } else {
       key = name.text.trim();
       if (key.isEmpty || content.length > 65536) {
-        setState(() => message = '请输入名称；脚本不能超过 64 KiB');
+        setState(() => message = _ScriptMessage.invalidName);
         return;
       }
     }
     setState(() {
       busy = true;
-      message = '';
+      message = null;
     });
     try {
       await repo.update((draft) {
@@ -108,7 +120,7 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
       if (!mounted) return;
       setState(() {
         selected = remove ? null : key;
-        message = remove ? '已删除脚本' : '已保存脚本';
+        message = remove ? _ScriptMessage.deleted : _ScriptMessage.saved;
         if (remove) {
           name.clear();
           body.clear();
@@ -116,7 +128,7 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
       });
       widget.onSelectionChanged?.call(selected);
     } catch (_) {
-      if (mounted) setState(() => message = '操作未完成，请检查内容或重新打开脚本管理');
+      if (mounted) setState(() => message = _ScriptMessage.saveFailed);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -126,15 +138,15 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
     final target = targetSession;
     if (target == null ||
         !widget.targets.any((item) => identical(item.session, target))) {
-      setState(() => message = '请选择已连接的终端会话');
+      setState(() => message = _ScriptMessage.selectTarget);
       return;
     }
     if (!target.connected || target.input.locked) {
-      setState(() => message = '所选会话未连接或正在锁定');
+      setState(() => message = _ScriptMessage.targetUnavailable);
       return;
     }
     target.terminal.paste(body.text);
-    setState(() => message = '已粘贴当前预览内容，不会自动追加回车');
+    setState(() => message = _ScriptMessage.pasted);
   }
 
   void clearForm() {
@@ -143,13 +155,25 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
       body.clear();
       selected = null;
       targetSession = null;
-      message = '';
+      message = null;
     });
     widget.onSelectionChanged?.call(null);
   }
 
+  String _messageText(AppLocalizations l10n) => switch (message!) {
+    _ScriptMessage.selectToDelete => l10n.toolsScriptsSelectToDelete,
+    _ScriptMessage.invalidName => l10n.toolsScriptsInvalidName,
+    _ScriptMessage.deleted => l10n.toolsScriptsDeleted,
+    _ScriptMessage.saved => l10n.toolsScriptsSaved,
+    _ScriptMessage.saveFailed => l10n.toolsScriptsSaveFailed,
+    _ScriptMessage.selectTarget => l10n.toolsScriptsSelectTarget,
+    _ScriptMessage.targetUnavailable => l10n.toolsScriptsTargetUnavailable,
+    _ScriptMessage.pasted => l10n.toolsScriptsPasted,
+  };
+
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final entries =
@@ -180,11 +204,11 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
             children: [
               Icon(Icons.article_outlined, color: colors.primary),
               const SizedBox(width: 8),
-              Text('脚本内容', style: theme.textTheme.titleLarge),
+              Text(l10n.toolsScriptsContent, style: theme.textTheme.titleLarge),
               const Spacer(),
               if (selected != null)
                 Text(
-                  '已选 · $selected',
+                  l10n.toolsScriptsSelected(selected!),
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -194,9 +218,9 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
           const SizedBox(height: 12),
           TextField(
             onChanged: (value) => setState(() => query = value),
-            decoration: const InputDecoration(
-              labelText: '搜索脚本',
-              prefixIcon: Icon(Icons.search, size: 20),
+            decoration: InputDecoration(
+              labelText: l10n.toolsScriptsSearch,
+              prefixIcon: const Icon(Icons.search, size: 20),
             ),
           ),
           const SizedBox(height: 12),
@@ -204,7 +228,7 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                '还没有匹配的脚本。',
+                l10n.toolsScriptsNoMatches,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
@@ -237,9 +261,9 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
             key: const Key('script-name'),
             controller: name,
             enabled: !busy,
-            decoration: const InputDecoration(
-              labelText: '分组 / 名称',
-              hintText: '维护 / 查看磁盘',
+            decoration: InputDecoration(
+              labelText: l10n.toolsScriptsNameLabel,
+              hintText: l10n.toolsScriptsNameHint,
             ),
           ),
           const SizedBox(height: 12),
@@ -249,19 +273,21 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
             enabled: !busy,
             minLines: 4,
             maxLines: 10,
-            decoration: const InputDecoration(labelText: '脚本预览（发送前在此编辑）'),
+            decoration: InputDecoration(
+              labelText: l10n.toolsScriptsPreviewLabel,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
-            '粘贴只发送当前预览内容；如含换行，远端可能立即执行。不会自动追加回车。',
+            l10n.toolsScriptsPreviewNote,
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),
           ),
-          if (message.isNotEmpty) ...[
+          if (message != null) ...[
             const SizedBox(height: 12),
             Text(
-              message,
+              _messageText(l10n),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -275,24 +301,24 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
               OutlinedButton.icon(
                 onPressed: busy ? null : save,
                 icon: const Icon(Icons.save_outlined, size: 18),
-                label: const Text('保存脚本'),
+                label: Text(l10n.toolsScriptsSave),
               ),
               TextButton.icon(
                 onPressed: busy || selected == null
                     ? null
                     : () => save(remove: true),
                 icon: const Icon(Icons.delete_outline, size: 18),
-                label: const Text('删除脚本'),
+                label: Text(l10n.toolsScriptsDelete),
               ),
               FilledButton.icon(
                 onPressed: busy ? null : insert,
                 icon: const Icon(Icons.content_paste, size: 18),
-                label: const Text('粘贴到所选会话'),
+                label: Text(l10n.toolsScriptsPaste),
               ),
               TextButton.icon(
                 onPressed: busy ? null : clearForm,
                 icon: const Icon(Icons.cleaning_services_outlined, size: 18),
-                label: const Text('清空表单'),
+                label: Text(l10n.toolsScriptsClear),
               ),
             ],
           ),
@@ -309,12 +335,15 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
             children: [
               Icon(Icons.terminal_outlined, color: colors.primary),
               const SizedBox(width: 8),
-              Text('粘贴目标', style: theme.textTheme.titleLarge),
+              Text(
+                l10n.toolsScriptsTargetTitle,
+                style: theme.textTheme.titleLarge,
+              ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            '必须显式选择一个已连接终端；不会广播到其他会话。',
+            l10n.toolsScriptsTargetNote,
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),
@@ -326,14 +355,17 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
             // instead of leaving a value that is no longer in items.
             key: ValueKey(targetSession),
             initialValue: targetSession,
-            decoration: const InputDecoration(labelText: '粘贴目标（已连接的终端）'),
+            decoration: InputDecoration(
+              labelText: l10n.toolsScriptsTargetLabel,
+            ),
             items: [
               for (final target in widget.targets)
                 DropdownMenuItem(
                   value: target.session,
                   child: Text(
-                    '${target.label}'
-                    '${target.session.connected ? '' : '（未连接）'}',
+                    target.session.connected
+                        ? target.label
+                        : l10n.toolsScriptsTargetDisconnected(target.label),
                   ),
                 ),
             ],
@@ -344,7 +376,7 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
           const SizedBox(height: 12),
           if (targetSession == null)
             Text(
-              '尚未选择粘贴目标。',
+              l10n.toolsScriptsNoTarget,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -397,7 +429,7 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '危险边界：内容含换行时，远端仍可能立即执行。粘贴只发送当前预览，不会自动追加回车。',
+                    l10n.toolsScriptsDanger,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onErrorContainer,
                     ),
@@ -424,10 +456,13 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('脚本管理', style: theme.textTheme.headlineSmall),
+                        Text(
+                          l10n.toolsScriptsTitle,
+                          style: theme.textTheme.headlineSmall,
+                        ),
                         const SizedBox(height: 4),
                         Text(
-                          '基于现有 snippets；保存与粘贴都需要明确操作，不会自动执行。',
+                          l10n.toolsScriptsDescription,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: colors.onSurfaceVariant,
                           ),
@@ -445,7 +480,7 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      '${entries.length} 个脚本',
+                      l10n.toolsScriptsCount(entries.length),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),

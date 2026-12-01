@@ -1,0 +1,2915 @@
+{
+  "@@locale": "en",
+  "appName": "salp",
+  "appRetry": "Retry",
+  "appOpeningVaultError": "Unable to open system secure storage or the local vault. Unlock the system keychain and try again; existing data is kept.",
+  "appTemporaryFilesPending": "{count, plural, =0{No temporary files need cleanup.} one{1 temporary file could not be cleaned up; reopen the app after restoring access to the target folder.} other{{count} temporary files could not be cleaned up; reopen the app after restoring access to the target folder.}}",
+  "auxCommonBack": "Back",
+  "auxCommonCancel": "Cancel",
+  "auxCommonClose": "Close",
+  "auxCommonConfirm": "OK",
+  "auxBackgroundTitle": "Custom background",
+  "auxBackgroundDescription": "Images are stored on this device. Remote images are downloaded only when you apply them.",
+  "auxBackgroundChooseImage": "Choose local image",
+  "auxBackgroundRemove": "Remove background",
+  "auxBackgroundUrlLabel": "Remote image URL",
+  "auxBackgroundUrlHint": "https://…/image.png",
+  "auxBackgroundApplyUrl": "Apply remote image",
+  "auxBackgroundLoading": "Reading and validating the image…",
+  "auxBackgroundUpdateFailed": "The background was not updated; the previous image was kept.",
+  "auxBackgroundPreview": "Background preview · Terminal 0123456789",
+  "auxBackgroundOpacity": "Opacity {percent}%",
+  "@auxBackgroundOpacity": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "auxBackgroundBlur": "Blur {px} px",
+  "@auxBackgroundBlur": {
+    "placeholders": {
+      "px": {
+        "type": "int"
+      }
+    }
+  },
+  "auxBackgroundScopeLabel": "Apply to",
+  "auxBackgroundScopeWorkspace": "Workspace",
+  "auxBackgroundScopeTerminal": "Terminal",
+  "auxBackgroundScopeBoth": "Workspace and terminal",
+  "auxBackgroundFitLabel": "Display mode",
+  "auxBackgroundFitCover": "Fill",
+  "auxBackgroundFitContain": "Fit",
+  "auxBackgroundFitTile": "Tile",
+  "auxFontTitleTerminal": "Choose terminal font",
+  "auxFontTitleUi": "Choose interface font",
+  "auxFontSearchLabel": "Search system fonts",
+  "auxFontShowAll": "Show all fonts",
+  "auxFontShowAllHint": "Only confirmed monospace fonts are listed by default",
+  "auxFontLoading": "Loading fonts…",
+  "auxFontReadFailed": "Could not read system fonts. Try again.",
+  "auxFontLoadFailed": "The font could not be loaded; the previous choice was kept.",
+  "auxFontSystemDefault": "System default",
+  "auxFontReading": "Reading system fonts…",
+  "auxFontCurrentUnavailable": "{family} · currently unavailable",
+  "@auxFontCurrentUnavailable": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      }
+    }
+  },
+  "auxFontFallback": "Falls back to a system font",
+  "auxFontMonospaceHint": "Monospace · Aa 中文 0123456789",
+  "auxFontProportionalHint": "Aa 中文 0123456789",
+  "auxFontRefresh": "Refresh list",
+  "auxHighlightTitleGlobal": "Terminal rule highlighting",
+  "auxHighlightTitleHost": "Highlighting rules for this host",
+  "auxHighlightInherit": "Inherit global rules",
+  "auxHighlightInheritHint": "The preview uses the global rules; turn off inheritance to save host-specific rules.",
+  "auxHighlightEnable": "Enable rule highlighting",
+  "auxHighlightEnableHint": "Keeps explicit ANSI colors from programs and only changes the display",
+  "auxHighlightOrderInfo": "Rules match in list order and the first match wins. Regular expressions run in a separate task; a timeout only disables highlighting for the current session.",
+  "auxHighlightRuleLimit": "At most 64 rules",
+  "auxHighlightInvalid": "Invalid rule",
+  "auxHighlightSaveFailed": "Save failed or authorization expired",
+  "auxHighlightRegex": "Regex",
+  "auxHighlightLiteral": "Literal",
+  "auxHighlightWholeLine": "Whole line",
+  "auxHighlightSegment": "Match only",
+  "auxHighlightRaise": "Raise priority",
+  "auxHighlightDelete": "Delete rule",
+  "auxHighlightPatternLabel": "Text or regular expression",
+  "auxHighlightRegexExpression": "Regular expression",
+  "auxHighlightWholeLineToggle": "Highlight whole line",
+  "auxHighlightColorRed": "Red",
+  "auxHighlightColorYellow": "Yellow",
+  "auxHighlightColorTeal": "Teal",
+  "auxHighlightColorBlue": "Blue",
+  "auxHighlightColorPurple": "Purple",
+  "auxHighlightAddPreview": "Add and preview",
+  "auxHighlightSave": "Save rules",
+  "auxImportIncludeLocalOnly": "Include is currently supported only for local file directories",
+  "auxImportChooseScopeFailed": "Could not choose the folder, or authorization expired",
+  "auxImportWindowClosed": "The window was closed",
+  "auxImportIncludeLocalFile": "Include supports local files only",
+  "auxImportReadFailed": "Reading or parsing failed; existing configuration was not changed",
+  "auxImportCommitFailed": "Import failed; existing configuration was kept",
+  "auxImportConflictSuffix": " (imported)",
+  "auxImportBackToHosts": "Back to hosts",
+  "auxImportTitle": "Import host configuration",
+  "auxImportChooseIncludeDir": "Choose allowed Include folder (optional)",
+  "auxImportAllowedDir": "Allowed folder: {path}",
+  "@auxImportAllowedDir": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "auxImportIncludeInfo": "Only the top-level Include in the file is expanded; relative paths and ~/ are rooted at the chosen folder. Choose the .ssh folder for a normal user configuration. Conditional Include, escaping paths, or loops stop the preview.",
+  "auxImportChooseFile": "Choose configuration file",
+  "auxImportInfo": "Only the host fields shown in the preview are imported. Passwords and private keys are not read automatically; hosts with the same name are both kept.",
+  "auxImportNyaTermInfo": "Supports SSH/Telnet hosts from NyaTerm version 1 JSON. Encrypted .nya backups are not supported; convert them to readable JSON in the source app. Credentials and references must be configured manually.",
+  "auxImportWindTermInfo": "Supports SSH/Telnet hosts from WindTerm user.sessions. Encrypted login information and credential references must be configured manually.",
+  "auxImportHostsReady": "{count, plural, =0{No hosts to import} one{1 host can be imported} other{{count} hosts can be imported}}",
+  "@auxImportHostsReady": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auxImportWarnings": "{count} items were not imported or need confirmation",
+  "@auxImportWarnings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auxImportHostSubtitle": "{protocol} · {target} · jumps: {jumps}",
+  "@auxImportHostSubtitle": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      },
+      "jumps": {
+        "type": "int"
+      }
+    }
+  },
+  "auxImportImporting": "Importing…",
+  "auxImportCommit": "Import previewed hosts",
+  "auxLogsTitle": "Terminal logging settings",
+  "auxLogsIntro": "Logging happens only in sessions you start explicitly. Settings and sensitive words are stored locally in the encrypted vault and never synchronized. Redaction applies to logs opened next time and does not modify existing logs. Retention and total-size cleanup apply immediately; active logs can be cleaned up after they stop.",
+  "auxLogsRetention": "Retention",
+  "auxLogsDays": "{days} days",
+  "@auxLogsDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "auxLogsMaxTotal": "Total log size limit",
+  "auxLogsRedact": "Redact sensitive words",
+  "auxLogsSecretsLabel": "Literal sensitive words (one per line)",
+  "auxLogsSecretsHelp": "Up to 32 words, 256 characters each; case-sensitive, spaces preserved, no regular expressions",
+  "auxLogsRedactNote": "Only exact matches are replaced; secrets that are not listed may still be logged. Redaction affects logs only and does not change the terminal display.",
+  "auxLogsNeedSecret": "Enter at least one sensitive word when redaction is on",
+  "auxLogsSaveFailed": "Saving or cleanup failed; check the logging settings",
+  "auxLogsSave": "Save settings",
+  "auxQuickSwitchTitle": "Quick switch",
+  "auxQuickSwitchClose": "Close quick switch",
+  "auxQuickSwitchSearch": "Search sessions, hosts, or actions",
+  "auxQuickSwitchNoMatches": "No matches. Try a name, address, or group.",
+  "auxQuickSwitchFooter": "↑ ↓ select · Enter open · Esc close",
+  "auxSensitivePasswordLabel": "Current master password",
+  "auxSensitivePolicyChanged": "Protection settings changed",
+  "auxSensitiveAuthFailed": "The master password is incorrect or authorization expired. Try again.",
+  "auxSensitiveVerifyChange": "Verify the current master password to change reauthentication",
+  "auxSensitiveChangeFailed": "Protection was not changed. Check the current master password or reopen settings.",
+  "auxSensitiveTitle": "Sensitive action reauthentication",
+  "auxSensitiveIntro": "Every action is enabled by default and takes effect after a master password is set. Changing a switch requires the current master password. Turning one off only skips that reauthentication; the vault and logs stay encrypted, and app locking and sync verification still apply. Normal connections do not add a master password prompt.",
+  "auxSensitiveNeedMaster": "Return to settings and create a master password first; purely local use can continue without one.",
+  "auxSerialTitle": "Serial terminal",
+  "auxSerialIntro": "Profiles are stored on this device only and device paths are not synchronized. Load a profile, then open the serial connection.",
+  "auxSerialLoad": "Load: {name}",
+  "@auxSerialLoad": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "auxSerialDeleteProfile": "Delete {name}",
+  "@auxSerialDeleteProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "auxSerialProfileName": "Profile name",
+  "auxSerialSaveProfile": "Save current profile",
+  "auxSerialChooseDevice": "Choose a device or enter its path",
+  "auxSerialRefreshDevices": "Refresh devices",
+  "auxSerialDevicePath": "Device path",
+  "auxSerialDeviceHint": "/dev/ttyUSB0 or COM3",
+  "auxSerialBaud": "Baud rate",
+  "auxSerialDataBits": "Data bits",
+  "auxSerialStopBits": "Stop bits",
+  "auxSerialParity": "Parity",
+  "auxSerialFlow": "Flow control",
+  "auxSerialNone": "None",
+  "auxSerialOdd": "Odd",
+  "auxSerialEven": "Even",
+  "auxSerialMark": "Mark",
+  "auxSerialSpace": "Space",
+  "auxSerialLoadFailed": "The profile could not be read, or authorization expired",
+  "auxSerialReplaceTitle": "Replace serial profile?",
+  "auxSerialReplaceBody": "This replaces the parameters saved on this device for “{name}”.",
+  "@auxSerialReplaceBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "auxSerialSaved": "Profile saved",
+  "auxSerialSaveFailed": "Save failed or authorization expired",
+  "auxSerialDeleteTitle": "Delete serial profile?",
+  "auxSerialDeleteBody": "Delete the local profile “{name}”.",
+  "@auxSerialDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "auxSerialDeleteFailed": "Delete failed or authorization expired",
+  "auxSerialOpen": "Open serial port",
+  "auxSerialInvalid": "Enter valid serial parameters and confirm the app is unlocked",
+  "auxServerStatusTitle": "Server status",
+  "auxServerStatusConnectingProbe": "Establishing sampling channel…",
+  "auxServerStatusDisconnectedPaused": "The connection is closed; the status panel is paused",
+  "auxServerStatusUnsupported": "Server status is not supported for this session (SSH/Mosh only)",
+  "auxServerStatusPaused": "Panel paused",
+  "auxServerStatusDisconnected": "The connection is closed",
+  "auxServerStatusMemory": "Memory",
+  "auxServerStatusUptime": "Uptime {uptime}",
+  "@auxServerStatusUptime": {
+    "placeholders": {
+      "uptime": {
+        "type": "String"
+      }
+    }
+  },
+  "auxServerStatusLoading": "Collecting…",
+  "auxServerStatusProcessCount": "{count} items · up to 50 rows",
+  "@auxServerStatusProcessCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auxServerStatusCollapsed": "Collapsed by default · collect after expanding",
+  "auxServerStatusProcesses": "Processes",
+  "auxServerStatusNoProcesses": "No processes to show",
+  "auxServerStatusExpandProcesses": "Expand to read the process list",
+  "auxServerStatusDockerCount": "{count} containers · up to 50 rows",
+  "@auxServerStatusDockerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auxServerStatusNoContainers": "No running containers",
+  "auxServerStatusExpandContainers": "Expand to read the container list",
+  "auxServerStatusRetry": "Retry",
+  "auxSnippetsSessionChanged": "The session changed",
+  "auxSnippetsInvalid": "Enter a name; a snippet cannot exceed 64 KiB",
+  "auxSnippetsDeleted": "Deleted",
+  "auxSnippetsSaved": "Saved",
+  "auxSnippetsFailed": "The action did not complete. Check the content or reopen snippets.",
+  "auxSnippetsNotConnected": "Not connected",
+  "auxSnippetsSessionUnavailable": "The session is unavailable. Reconnect before opening snippets.",
+  "auxSnippetsTitle": "Command snippets",
+  "auxSnippetsSearch": "Search groups or names",
+  "auxSnippetsAll": "All",
+  "auxSnippetsUngrouped": "Ungrouped",
+  "auxSnippetsNameLabel": "Group / name",
+  "auxSnippetsNameHint": "Maintenance / check disk",
+  "auxSnippetsBodyLabel": "Preview and edit before sending",
+  "auxSnippetsNote": "Pasting sends the currently visible content; if a snippet contains line breaks, the remote side may execute immediately. No carriage return is appended.",
+  "auxSnippetsDelete": "Delete",
+  "auxSnippetsSave": "Save snippet",
+  "auxSnippetsPaste": "Paste into current session",
+  "auxSplitDragLabel": "Drag to resize the split",
+  "auxSyncTitle": "WebDAV encrypted sync",
+  "auxSyncDescription": "Synchronizes hosts, groups, passwords, private keys, and snippets. Appearance preferences and host key trust stay on this device.",
+  "auxSyncUrlLabel": "HTTPS file address",
+  "auxSyncUrlHint": "https://example.com/dav/salp.vault",
+  "auxSyncUrlInfo": "Enter a sync address inside an existing folder; the app creates an adjacent encrypted version folder. Existing old files are left untouched, so upgrade every device first.",
+  "auxSyncUsernameLabel": "WebDAV username",
+  "auxSyncPasswordLabel": "WebDAV password or app password",
+  "auxSyncCredentialNote": "Connection settings are stored only in the local encrypted vault. The server can see only the size and modification time of encrypted files.",
+  "auxSyncPrepareTitle": "Prepare sync",
+  "auxSyncPrepareDescription": "Selecting “Save connection and preview” saves the settings above and connects to the server to read encrypted records.",
+  "auxSyncMasterLabel": "App master password",
+  "auxSyncRemoteMasterLabel": "New remote master password (usually blank)",
+  "auxSyncMasterNote": "After another device changes the master password, enter the new password here; after a successful sync this device switches to it too. The master password is never stored or sent to the server.",
+  "auxSyncPreviewTitle": "Sync preview",
+  "auxSyncPreviewSummary": "{local} local records · {remote} remote records · {conflicts} conflicts",
+  "@auxSyncPreviewSummary": {
+    "placeholders": {
+      "local": {
+        "type": "int"
+      },
+      "remote": {
+        "type": "int"
+      },
+      "conflicts": {
+        "type": "int"
+      }
+    }
+  },
+  "auxSyncPreviewNote": "Independent changes merge automatically. Conflicts must be resolved one by one; both sides are backed up encrypted before upload.",
+  "auxSyncBranchInfo": "{branch}\nThe left side is the local and confirmed merge result; the right side is this remote branch. {remaining} branches remain; upload happens after all are confirmed.",
+  "@auxSyncBranchInfo": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "auxSyncReveal": "Show details (including passwords and private keys)",
+  "auxSyncNoConflicts": "No conflicts; ready to sync",
+  "auxSyncLocalConfirmed": "Local and confirmed branches",
+  "auxSyncLocalVersion": "Local version",
+  "auxSyncChooseVersion": "Choose the version to keep",
+  "auxSyncKeepMerged": "Keep the current merge result",
+  "auxSyncKeepLocal": "Keep local",
+  "auxSyncTakeBranch": "Use this branch",
+  "auxSyncKeepRemote": "Keep remote",
+  "auxSyncBackupTitle": "Local encrypted backups",
+  "auxSyncRestoreBackup": "Restore sync backup",
+  "auxSyncNoBackup": "No records yet. Both sides are saved before sync, and restoring changes only local records.",
+  "auxSyncMigrate": "Migrate to a new sync address",
+  "auxSyncReprepare": "Preview again",
+  "auxSyncBusy": "Working…",
+  "auxSyncPrepare": "Save connection and preview",
+  "auxSyncNextBranch": "Confirm and process the next branch",
+  "auxSyncCommit": "Sync confirmed versions",
+  "auxSyncPageClosed": "The sync page is closed",
+  "auxSyncDiscardTitle": "Discard unsubmitted sync information?",
+  "auxSyncDiscardBody": "Closing does not save connection settings or connect to the server.",
+  "auxSyncContinueEditing": "Continue editing",
+  "auxSyncDiscard": "Discard changes",
+  "auxSyncNeedMaster": "Create a master password in security settings first",
+  "auxSyncWrongMaster": "Incorrect master password",
+  "auxSyncPreviewFailed": "Could not complete the sync preview. Check the connection and authorization.",
+  "auxSyncCompleted": "Sync complete; pre-sync versions of both sides are saved in local encrypted backups",
+  "auxSyncCommitFailed": "Sync did not complete; local data and both backups are retained. Preview again to verify the remote state.",
+  "auxSyncMigrated": "A new sync address has been filled in. Enter the master password and preview to publish current local records to the new address; all history at the old address is retained. Other devices must switch to this new address and preview to merge their offline changes.",
+  "auxSyncRestored": "Local records restored. The pre-restore version can be undone; the remote side is unchanged.",
+  "auxSyncDeletedEntry": "Delete this entry",
+  "auxSyncHostSummary": "{name}\n{endpoint}\nGroup: {group}\nJumps: {jumps}\nCredentials hidden",
+  "@auxSyncHostSummary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "endpoint": {
+        "type": "String"
+      },
+      "group": {
+        "type": "String"
+      },
+      "jumps": {
+        "type": "String"
+      }
+    }
+  },
+  "auxSyncSnippetHidden": "Snippet content is hidden; show details to compare it",
+  "auxSyncAuthExpired": "Preview authorization expired. Reopen sync.",
+  "auxRestoreFailed": "Restore did not complete; current data is kept. Try again.",
+  "auxRestoreHost": "Host: {name}",
+  "@auxRestoreHost": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "auxRestoreSnippet": "Snippet: {name}",
+  "@auxRestoreSnippet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "auxRestoreTitle": "Restore local backup",
+  "auxRestoreIntro": "The selected version replaces local hosts, credentials, and snippets. The pre-restore version is kept so you can undo the restore here. The next sync still requires preview confirmation.",
+  "auxRestoreBackupTime": "Backup time: {time}",
+  "@auxRestoreBackupTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "auxRestoreBackupSource": "Backup source: {source}",
+  "@auxRestoreBackupSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "auxRestoreVersionLabel": "Choose version",
+  "auxRestoreVersionLocal": "Local version before sync",
+  "auxRestoreVersionRemote": "Remote version before sync",
+  "auxRestoreVersionUndo": "Version before restore (undo restore)",
+  "auxRestoreVersionBranch": "Remote branch before sync {index}",
+  "@auxRestoreVersionBranch": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "auxRestoreCounts": "Added {added} · changed {changed} · removed {removed}",
+  "@auxRestoreCounts": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "changed": {
+        "type": "int"
+      },
+      "removed": {
+        "type": "int"
+      }
+    }
+  },
+  "auxRestoreHidden": "Credentials and snippet content are hidden.",
+  "auxRestoreMore": "{count} more changes",
+  "@auxRestoreMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auxRestoreMasterLabel": "Current app master password",
+  "auxRestoreBusy": "Restoring…",
+  "auxRestoreCommit": "Replace local records",
+  "auxTerminalSelectFirst": "Select terminal output first",
+  "auxTerminalCopied": "Copied the selection",
+  "auxTerminalClipboardWriteFailed": "Could not write to the clipboard. Try again.",
+  "auxTerminalClipboardEmpty": "The clipboard has no text to paste",
+  "auxTerminalClipboardReadFailed": "Could not read the clipboard. Try again.",
+  "auxTerminalCopy": "Copy selection",
+  "auxTerminalPaste": "Paste",
+  "auxTerminalSelectAll": "Select all output",
+  "auxTerminalSearch": "Find output",
+  "auxTerminalNoMatches": "No matches",
+  "auxTerminalCaseSensitive": "Match case",
+  "auxTerminalPreviousMatch": "Previous match (Shift+Enter)",
+  "auxTerminalNextMatch": "Next match (Enter)",
+  "auxTerminalCloseSearch": "Close search (Esc)",
+  "auxTerminalSearchHint": "Find in terminal output",
+  "auxVncHideKeyboard": "Hide keyboard",
+  "auxVncShowKeyboard": "Show keyboard",
+  "auxVncScaleNote": "The screen scales with the window · clipboard and redirected files are not synchronized",
+  "auxTrayOpen": "Open {app}",
+  "@auxTrayOpen": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "auxTrayQuit": "Quit",
+  "mcpErrorAndroidUnsupported": "MCP is not available on Android",
+  "mcpErrorAlreadyRunning": "MCP is already running or changing state",
+  "mcpErrorInvalidListen": "Enter a valid listen IP and port",
+  "mcpErrorNonLoopbackConfirmation": "Listening on a non-loopback address requires confirming the plaintext risk",
+  "mcpErrorAllowedHosts": "Allowed hosts must be explicit IPs or domain names without port, wildcard, or path",
+  "mcpErrorAllowedOrigins": "Allowed origins must be complete http(s) origins without path or wildcard",
+  "mcpErrorStartCancelled": "MCP startup was cancelled",
+  "mcpErrorLocked": "Unlock salp to continue",
+  "mcpErrorStopped": "MCP service has stopped",
+  "mcpErrorAgentRevoked": "Agent authorization has been revoked",
+  "mcpErrorUnauthorized": "Valid MCP credentials are required",
+  "mcpErrorHostOrigin": "Host/Origin is not allowed",
+  "mcpErrorNoEndpoint": "No such endpoint",
+  "mcpErrorTooManyRequests": "Too many requests",
+  "mcpErrorRequestTooLarge": "Request exceeds the 128 KiB limit",
+  "mcpErrorInvalidJsonRpc": "Invalid JSON-RPC format",
+  "mcpErrorClientContextExpired": "MCP client context expired; initialize again",
+  "mcpErrorClientContextLimit": "Client context limit reached; restart the service",
+  "mcpErrorUnsupportedMethod": "Unsupported MCP method",
+  "mcpErrorOperationFailed": "MCP operation failed; nothing is retried automatically",
+  "mcpErrorAuditUnavailable": "MCP audit storage is full or unwritable; restart MCP",
+  "mcpErrorScope": "Target is outside this agent's authorization",
+  "mcpErrorProtocol": "MCP supports dedicated SSH/Mosh sessions only",
+  "mcpErrorSessionChanged": "Session context changed; request the operation again",
+  "mcpErrorStructuredNeedsSsh": "Structured tools require a dedicated SSH session",
+  "mcpErrorUnsupportedArgs": "Contains unsupported arguments; local file paths are not allowed",
+  "mcpErrorInputSize": "Input must be 1-65536 bytes",
+  "mcpErrorToolMissing": "Tool does not exist",
+  "mcpErrorNotApproved": "Operation was not approved",
+  "mcpErrorSessionBusy": "This agent session has an operation in progress; wait for its result",
+  "mcpErrorSessionLimit": "Agent session limit of 16 reached",
+  "mcpErrorNotConnected": "Session is not connected",
+  "mcpErrorApprovalChanged": "Approval context changed",
+  "mcpErrorCommandOwnership": "Command does not belong to this agent session",
+  "mcpErrorStructuredConnection": "Structured operations require a connected dedicated SSH session",
+  "mcpErrorCommandLimit": "Close old commands first; at most 16 can be retained",
+  "mcpErrorCommandInvalid": "Command must be 1-32768 bytes and contain no NUL",
+  "mcpErrorCommandTimeout": "Command submission timed out with unknown outcome; nothing is retried automatically",
+  "mcpErrorFileTimeout": "File operation timed out and may be partially complete; nothing is retried automatically",
+  "mcpErrorUploadLimit": "At most 4 uploads can be retained; finish or cancel one first",
+  "mcpErrorUploadManifest": "A 0-64 MiB length and lowercase SHA-256 are required",
+  "mcpErrorUploadOwnership": "Upload does not belong to this session",
+  "mcpErrorUploadExpired": "Upload expired; cancel the temporary file explicitly and start again",
+  "mcpErrorUploadOffset": "Upload offset or length is invalid; send at most 64 KiB in order",
+  "mcpErrorUploadTempChanged": "Remote temporary file changed",
+  "mcpErrorUploadIncomplete": "Upload is incomplete and will not be committed",
+  "mcpErrorUploadDigest": "SHA-256 verification failed; nothing is committed",
+  "mcpErrorUploadTempType": "Remote temporary file length or type changed",
+  "mcpErrorUploadTempGrew": "Remote temporary file grew; nothing is committed",
+  "mcpErrorUploadRemoteDigest": "Remote file SHA-256 or length mismatch; nothing is committed",
+  "mcpErrorListOffset": "Directory offset must be 0-10000",
+  "mcpErrorReadRange": "Read range is invalid; at most 64 KiB per call",
+  "mcpErrorRegularOnly": "Only regular files can be read",
+  "mcpErrorWriteSize": "A single file write is limited to 64 KiB",
+  "mcpErrorOverwriteBool": "overwrite must be a boolean",
+  "mcpErrorNoPosixRename": "Server does not advertise posix-rename@openssh.com version 1; atomic overwrite is unavailable",
+  "mcpErrorOverwriteSource": "Overwrite move allows only regular files or symbolic links; directories and special files are not moved",
+  "mcpErrorOverwriteTarget": "Overwrite target allows only regular files or symbolic links; directories and special files are not deleted",
+  "mcpErrorBatchSize": "Batch operations must contain 1-100 items",
+  "mcpErrorBatchEntry": "Batch entry is invalid",
+  "mcpErrorBatchKind": "Only move or remove is supported",
+  "mcpErrorBatchArgs": "Batch entry arguments are invalid",
+  "mcpErrorPathChoice": "Provide exactly one of {key} or {key}Base64",
+  "@mcpErrorPathChoice": {
+    "placeholders": {
+      "key": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpErrorRemotePath": "Remote path must be 1-4096 bytes and contain no NUL",
+  "mcpErrorOutputOffset": "Output offset is invalid",
+  "mcpExecutionInterrupted": "Transfer interrupted",
+  "mcpExecutionSent": "Sent",
+  "mcpExecutionSending": "Sending",
+  "mcpExecutionInteractiveUnknown": "interactive output region; command completion unknown",
+  "mcpExecutionWaiting": "Waiting for execution result…",
+  "mcpExecutionInterruptedUnknown": "Interrupted · outcome unknown",
+  "mcpExecutionExitUnknown": "Exit status unknown",
+  "mcpExecutionExit": "exit {code}",
+  "@mcpExecutionExit": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpExecutionHeader": "AI #{sequence} · {client}",
+  "@mcpExecutionHeader": {
+    "placeholders": {
+      "sequence": {
+        "type": "int"
+      },
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpExecutionTruncated": "Output truncated (256 KiB)",
+  "mcpApprovalTitle": "{agent} requests an operation",
+  "@mcpApprovalTitle": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpApprovalSession": "Dedicated session {sessionId}",
+  "@mcpApprovalSession": {
+    "placeholders": {
+      "sessionId": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpApprovalBytes": "Bytes: {count}. Invisible bytes and backslashes are shown as \\xHH. Approval applies only to this exact input.",
+  "@mcpApprovalBytes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpApprovalWarning": "Remote commands may modify data or use remote networks and credentials. This approval expires after lock, manual input, or session changes.",
+  "mcpDeny": "Deny",
+  "mcpApproveOnce": "Approve once",
+  "mcpNameRequired": "Enter an agent name and select a host scope",
+  "mcpYoloTitle": "Allow these hosts without per-operation approval?",
+  "mcpYoloBody": "YOLO applies only to the selected hosts. The agent can send arbitrary remote commands that may delete data or access remote networks; host keys and app lock still apply.",
+  "mcpCreated": "Created; it can access only the selected hosts",
+  "mcpCreateFailed": "Creation failed or the authorization expired",
+  "mcpInvalidPort": "Invalid port",
+  "mcpInvalidListenIp": "Enter a valid listen IP",
+  "mcpNonLoopbackTitle": "Allow plaintext listening on a non-loopback address?",
+  "mcpNonLoopbackBody": "Listening on {ip}:{port} lets other devices connect. HTTP sends agent keys, commands, and output in plaintext, so a passive listener may gain remote operation authority. Do not expose this directly to the internet. Allowed host headers: {hosts}.",
+  "@mcpNonLoopbackBody": {
+    "placeholders": {
+      "ip": {
+        "type": "String"
+      },
+      "port": {
+        "type": "int"
+      },
+      "hosts": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpServiceOpFailed": "Service operation failed; check the address, port, and authorization state",
+  "mcpTitle": "MCP service and clients",
+  "mcpIntro": "Listens on the local loopback address by default and requires a header key. Non-loopback listening needs separate confirmation. Agents use dedicated terminals and independent SSH/SFTP channels and cannot operate a local shell, serial port, or arbitrary local files. The service is off by default. The audit log records metadata only, is encrypted locally for 7 days, and totals about 20 MiB.",
+  "mcpListenIpLabel": "Listen IP",
+  "mcpPortLabel": "Port (0 lets the system assign one)",
+  "mcpAllowedHostsLabel": "Allowed host names or IPs",
+  "mcpAllowedHostsHelper": "Comma-separated, no port. Usually leave blank; when listening on 0.0.0.0 or ::, enter the actual access addresses.",
+  "mcpAllowedOriginsLabel": "Extra allowed browser origins",
+  "mcpAllowedOriginsHelper": "Usually leave blank; enter complete http(s) origins, comma-separated, without paths.",
+  "mcpStop": "Stop MCP and close agent sessions",
+  "mcpStart": "Start MCP",
+  "mcpViewAudit": "View local audit",
+  "mcpAgentSummary": "{mode} · {count, plural, =0{no hosts} one{1 host} other{{count} hosts}}",
+  "@mcpAgentSummary": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpRevokeAgent": "Revoke agent",
+  "mcpRevokeFailed": "Revocation did not complete; try again",
+  "mcpNewAgentLabel": "New agent name",
+  "mcpApprovalModeLabel": "Approval mode",
+  "mcpModeApprove": "Approve every operation",
+  "mcpModeSmart": "Smart: reads need no approval, input still does",
+  "mcpModeYolo": "YOLO: no per-operation approval on selected hosts",
+  "mcpHostScopeLabel": "Allowed hosts (expanding the scope later requires a new authorization)",
+  "mcpCreateAgent": "Create agent and random key",
+  "mcpTokenWarning": "Save this key and use it in the Authorization header. It is shown only for this creation.",
+  "mcpCopyKey": "Copy key",
+  "mcpClose": "Close",
+  "mcpExecutionRecords": "MCP execution records · {count}",
+  "@mcpExecutionRecords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpExecutionInteractiveTitle": "AI · {client} · interactive outcome unknown",
+  "@mcpExecutionInteractiveTitle": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpCollapseRecords": "Collapse execution records",
+  "mcpExpandRecords": "Expand execution records",
+  "mcpCopyCommand": "Copy command",
+  "mcpCopyOutput": "Copy output",
+  "mcpCopyAnnotated": "Copy annotated record",
+  "storageHostAddressInvalid": "Enter a valid host address and port",
+  "storageHostUsernameRequired": "Username cannot be empty",
+  "storageHostJumpPathInvalid": "The jump path is invalid or forms a loop",
+  "storageFileTooLarge": "The file exceeds the size limit",
+  "storageHostKeyInvalid": "Invalid host key",
+  "storageDocumentCreateFailed": "Unable to create the target file",
+  "storageDocumentsPickerBusy": "A file picker is already open",
+  "storageDocumentsPickerUnavailable": "Unable to open the directory picker",
+  "storageDocumentsConflict": "The target already exists",
+  "storageDocumentsIoFailed": "File operation failed; check access or available space",
+  "storageDocumentsPermission": "Unable to retain directory access",
+  "storageDocumentsClosed": "The window was closed",
+  "storageDocumentsFailed": "File operation failed",
+  "storageDownloadCommitDenied": "Unable to commit the download: the target already exists or the filesystem refused the operation",
+  "storageDownloadCommitUnsupported": "Unable to commit the download: the target already exists or the filesystem does not support hard links",
+  "storageBackgroundRequestCancelled": "Background request was cancelled",
+  "storageBackgroundUrlScheme": "Enter an HTTP or HTTPS image address",
+  "storageBackgroundTooManyRedirects": "Too many image address redirects",
+  "storageBackgroundRedirectInvalid": "The redirect address is invalid",
+  "storageBackgroundHttpFailure": "The image server did not return a successful response",
+  "storageBackgroundTooLarge": "The image exceeds 10 MiB",
+  "storageBackgroundFetchFailed": "Unable to fetch the image",
+  "storageBackgroundUnsupportedImage": "Only PNG, JPEG, and static WebP images are supported",
+  "storageBackgroundTooManyPixels": "The image exceeds 25 MP",
+  "storageBackgroundAnimated": "Choose a static image",
+  "storageHighlightRuleLength": "A rule must be 1–256 characters",
+  "storageHighlightRuleInvalidRegex": "Invalid regular expression",
+  "storageHighlightTooManyRules": "At most 64 rules",
+  "storageHighlightParseFailed": "Rule parsing failed",
+  "storageHighlightWorkerFailed": "Rule evaluation timed out or failed; rule coloring is disabled for this session while the terminal keeps running",
+  "storageMasterPasswordTooShort": "The master password must be at least 8 characters",
+  "storageSessionLogTooLarge": "Log file is too large",
+  "storageSessionLogTruncated": "The end of the log file is incomplete",
+  "storageSessionLogRecordTruncated": "A log record is incomplete",
+  "storageFontCollectionInvalid": "Invalid font collection",
+  "storageFontCollectionIndexInvalid": "Invalid font collection index",
+  "storageFontFileTooLarge": "The font file is too large",
+  "storageFontListFailed": "Unable to read the system font list",
+  "storageLogPolicyInvalid": "Invalid log settings: at most 32 sensitive terms, each 1–256 characters",
+  "storageLogPolicyDescriptionRedacted": "Redacts {secretCount} literal sensitive terms (other secrets are not detected automatically); stored encrypted only on this device and never synced; at most 16 MiB per file, {totalMiB} MiB in total, kept for {retentionDays} days. When the total limit is reached, the oldest stopped logs are removed; active logs stop recording when they reach their limit.",
+  "@storageLogPolicyDescriptionRedacted": {
+    "placeholders": {
+      "secretCount": {
+        "type": "int"
+      },
+      "totalMiB": {
+        "type": "int"
+      },
+      "retentionDays": {
+        "type": "int"
+      }
+    }
+  },
+  "storageLogPolicyDescriptionPlain": "No redaction; raw output is recorded; stored encrypted only on this device and never synced; at most 16 MiB per file, {totalMiB} MiB in total, kept for {retentionDays} days. When the total limit is reached, the oldest stopped logs are removed; active logs stop recording when they reach their limit.",
+  "@storageLogPolicyDescriptionPlain": {
+    "placeholders": {
+      "totalMiB": {
+        "type": "int"
+      },
+      "retentionDays": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportEntryContext": "Item {index}",
+  "@storageImportEntryContext": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportEntryInvalid": "{context} format is invalid",
+  "@storageImportEntryInvalid": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportProtocolConflict": "{context}: protocol markers conflict; the item was skipped",
+  "@storageImportProtocolConflict": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportProtocolUnsupported": "{context}: unsupported or invalid protocol; the item was skipped — configure it manually",
+  "@storageImportProtocolUnsupported": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportProtocolUnsupportedNamed": "{context}: protocol {protocol} is unsupported or invalid; the item was skipped — configure it manually",
+  "@storageImportProtocolUnsupportedNamed": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      },
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportRouteUnsupported": "{context}: unsupported routing or network configuration; the item was skipped — configure it manually",
+  "@storageImportRouteUnsupported": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportLoginRouteUnsupported": "{context}: login data contains unsupported routing; the item was skipped",
+  "@storageImportLoginRouteUnsupported": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportLoginUsernameOnly": "{context}: only the plaintext login username was read; credentials were not imported — configure them manually",
+  "@storageImportLoginUsernameOnly": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportLoginEncrypted": "{context}: encrypted or unreadable login credentials were not imported; unlock them in the source app and configure authentication manually",
+  "@storageImportLoginEncrypted": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportCredentialRefSkipped": "{context}: source credential references were not imported — configure them manually; no other local files are read",
+  "@storageImportCredentialRefSkipped": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportAuthSkipped": "{context}: source credentials and authentication references were not imported — configure them manually",
+  "@storageImportAuthSkipped": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportGroupPathInvalid": "{context}: the group path is invalid; the item was skipped",
+  "@storageImportGroupPathInvalid": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportUnknownFields": "{context}: fields not imported: {fields}; credentials and commands must be configured manually",
+  "@storageImportUnknownFields": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      },
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportEntryAddressInvalid": "{context}: the address, username, or port is invalid",
+  "@storageImportEntryAddressInvalid": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportEntryNoUser": "{context}: no readable username was specified; root is used for now — confirm in the preview",
+  "@storageImportEntryNoUser": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportUnsupportedFormat": "Unsupported import format",
+  "storageImportNyaVersion": "Only NyaTerm JSON version 1 is supported; unlock encrypted .nya backups in the source app and convert them",
+  "storageImportUnrecognizedStructure": "Unrecognized configuration structure; a sessions/hosts array is required",
+  "storageImportCredentialsNotImported": "The source credential store and references were not imported; configure passwords, private keys, and passphrases manually. Referenced local files are not read.",
+  "storageImportRootGroupsSkipped": "Root-level standalone groups were not imported (including empty groups); only group paths declared on sessions are kept.",
+  "storageImportRootFieldsSkipped": "Root-level fields not imported: {fields}; field contents and referenced files are not read.",
+  "@storageImportRootFieldsSkipped": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportUnterminatedQuote": "Unterminated quote or escape in the configuration",
+  "storageImportIncludeOutsideRoot": "Include is outside the selected directory",
+  "storageImportIncludeLimits": "Include exceeded the cycle, depth, or file-count limit",
+  "storageImportConditionalInclude": "Include inside Host/Match blocks is not expanded yet; move it to the top of the file and retry",
+  "storageImportIncludeMissingPath": "Include is missing a path",
+  "storageImportIncludeVariables": "Include does not support variables or character-set matching yet",
+  "storageImportIncludeHome": "Include home directory is outside the selected scope",
+  "storageImportIncludeTooManyEntries": "Include directory has too many entries",
+  "storageImportIncludeSymlink": "Include symbolic link escapes the selected directory",
+  "storageImportIncludeTooManyMatches": "Include matched too many files",
+  "storageImportIncludeNoMatch": "Include {pattern} matched no files",
+  "@storageImportIncludeNoMatch": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportIncludeNotFile": "Include target is not a regular file",
+  "storageImportIncludeExpanded": "Include was expanded inside the selected directory; relative paths and ~/ are rooted there. Line numbers refer to the expanded file. No configuration commands were executed.",
+  "storageImportSyntaxInvalid": "Line {line} has invalid syntax and was not imported",
+  "@storageImportSyntaxInvalid": {
+    "placeholders": {
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportMatchSkipped": "Line {line}: the Match condition was not imported; following conditional settings are skipped",
+  "@storageImportMatchSkipped": {
+    "placeholders": {
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportDirectiveUnsupported": "Line {line}: {keyword} was not imported",
+  "@storageImportDirectiveUnsupported": {
+    "placeholders": {
+      "line": {
+        "type": "int"
+      },
+      "keyword": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportDirectiveIdentityFile": "Line {line}: {keyword} was not imported; choose the private key manually in the host editor",
+  "@storageImportDirectiveIdentityFile": {
+    "placeholders": {
+      "line": {
+        "type": "int"
+      },
+      "keyword": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportUnresolvedRoute": "{alias}: contains unresolved routing or Include; the item was skipped — configure it manually",
+  "@storageImportUnresolvedRoute": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportInvalidHost": "{alias}: host or port is invalid; not imported",
+  "@storageImportInvalidHost": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNoUser": "{alias}: no User specified; root is used for now — confirm in the preview",
+  "@storageImportNoUser": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportVariablesUnsupported": "{alias}: configuration variable expansion is not implemented; not imported",
+  "@storageImportVariablesUnsupported": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportJumpCycle": "{alias}: jump hosts form a cycle",
+  "@storageImportJumpCycle": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportJumpUndefined": "{alias}: jump host {jump} is undefined; configure it manually and import again",
+  "@storageImportJumpUndefined": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      },
+      "jump": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportJumpInvalid": "{alias}: jump path is duplicated or too long",
+  "@storageImportJumpInvalid": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      }
+    }
+  },
+  "storageSyncRemoteChanged": "The remote side was changed by another device; pull again and resolve conflicts",
+  "storageSyncQuotaExceeded": "Sync history has reached the capacity limit; all complete versions are kept. Migrate to a new file address on the same server to continue syncing",
+  "storageSyncConflictChoiceRequired": "Choose a version to keep for every conflict",
+  "storageSyncVaultTooLarge": "The sync vault is too large (limit 16 MiB)",
+  "storageSyncVaultVersionUnsupported": "Unsupported sync vault version",
+  "storageSyncSaltInvalid": "Invalid salt length",
+  "storageSyncOpenFailed": "The master password is incorrect or the remote vault is damaged; local data was not modified",
+  "storageSyncUrlInvalid": "Use an HTTPS file address without account information (HTTP is allowed for local testing)",
+  "storageSyncEtagMissing": "The server did not provide a strong ETag; sync stopped to prevent overwrites",
+  "storageSyncConditionalUnsupported": "The server does not honor conditional writes; sync stopped and the vault will not be overwritten",
+  "storageSyncProbeCleanupFailed": "The sync check file could not be cleaned up; sync stopped — check WebDAV write and delete permissions",
+  "storageSyncFetchHttpFailure": "Pull failed (HTTP {status}); local data was not modified",
+  "@storageSyncFetchHttpFailure": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "storageSyncRemoteTooLarge": "The remote vault exceeds the 16 MiB limit",
+  "storageSyncPropfindUnsupported": "The server does not support PROPFIND, which safe sync requires (HTTP {status}); local and remote versions are kept",
+  "@storageSyncPropfindUnsupported": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "storageSyncDirectoryCorrupt": "The WebDAV directory response is damaged",
+  "storageSyncUnsafeVersionUrl": "WebDAV returned an unsafe version address",
+  "storageSyncUnsafeVersionPath": "WebDAV returned an unsafe version path",
+  "storageSyncUnknownObject": "The sync directory contains an unknown object; stopped to preserve data",
+  "storageSyncCommittedMissing": "A committed sync version is missing; stopped to prevent reverting to old data",
+  "storageSyncCommittedCorrupt": "A committed sync version is damaged; stopped to prevent reverting to old data",
+  "storageSyncChainCorrupt": "The sync version chain is damaged; all versions are kept",
+  "storageSyncLockUnsupported": "The server does not support an exclusive WebDAV LOCK (HTTP {status}); safe sync stopped",
+  "@storageSyncLockUnsupported": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "storageSyncUploadUnconfirmed": "The upload was not confirmed (HTTP {status}); the old complete version is kept — pull again to verify",
+  "@storageSyncUploadUnconfirmed": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "storageSyncEtagInvalid": "A valid strong ETag is missing; overwriting was refused",
+  "storageSyncMkcolUnsupported": "The server does not support the version directory MKCOL (HTTP {status}); remote data is kept",
+  "@storageSyncMkcolUnsupported": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "storageSyncUploadVerificationFailed": "Upload integrity verification failed; the old version is kept",
+  "storageSyncVersionCorrupt": "The sync version content is damaged; local and remote versions are kept",
+  "storageSyncRemote": "Remote",
+  "storageSyncRemoteBranch": "Remote branch {index}/{total} ({id})",
+  "@storageSyncRemoteBranch": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "storageSyncNoPendingBranch": "There are no pending branches",
+  "storageSyncInProgress": "Sync is already in progress",
+  "storageSyncLocalPasswordIncorrect": "The local master password is incorrect",
+  "storageSyncKeyPinMissing": "Local sync history is missing the data-key fingerprint; sync stopped to prevent replacement. Local and remote data are kept. Use “Migrate to a new sync address” to reinitialize",
+  "storageSyncRemoteMissing": "The remote vault is missing; sync stopped and local data is kept. Check the address and the server backup",
+  "storageSyncKeyPinMismatch": "The remote data key does not match local sync history; sync stopped. Local and remote data are kept. Check whether the server was replaced",
+  "storageSyncBranchKeyMismatch": "A remote branch data key does not match this device; sync stopped. All branches and local data are kept",
+  "storageSyncPreviewStale": "This sync preview is no longer valid",
+  "storageSyncStateChanged": "The master password or sync history changed; generate a new preview",
+  "storageSyncLocalChanged": "Local configuration changed; generate a new sync preview",
+  "storageSyncPendingBranches": "Resolve all remote branches first",
+  "storageSyncCurrentPasswordIncorrect": "The current master password is incorrect",
+  "storageSyncRemoteMissingPassword": "The remote vault is missing; the master password was not changed",
+  "storageSyncKeyPinUnbound": "The sync address is not yet bound to a data-key fingerprint by a sync preview; complete a sync preview before changing the master password",
+  "storageSyncBranchesPending": "The remote has multiple preserved branches; resolve sync conflicts before changing the master password",
+  "storageSyncKeyPinMismatchPassword": "The remote data key does not match local sync history; the master password was not changed. Local and remote data are kept",
+  "storageSyncKeyChanged": "The data key changed during rotation; nothing was uploaded and the master password was not changed",
+  "storageSyncPasswordChanged": "The master password changed; verify again",
+  "storageSyncLocalSaveFailed": "Saving the local master password did not complete; if the remote was updated, recover by syncing with the old local password and the new remote password",
+  "repoAuthorityExpired": "The authorization context has expired",
+  "repoSyncBusy": "A sync, restore, or master password change is in progress",
+  "repoVaultKeyMissing": "The decryption key is missing from system secure storage; the existing vault has been preserved",
+  "repoWrongMasterPassword": "The current master password is incorrect",
+  "repoMasterPasswordChanged": "The master password has changed; authenticate again",
+  "repoProtectionChanged": "Protection settings or the master password have changed; authenticate again",
+  "repoInvalidProfileName": "The profile name must contain 1–100 characters and no control characters",
+  "repoSerialProfileLimit": "You can save up to 100 serial profiles",
+  "repoTooManySyncEntries": "Too many sync entries",
+  "repoHostIdentityMismatch": "The host identity does not match",
+  "repoUnknownSyncEntry": "Unknown sync entry; local data will not be overwritten",
+  "repoMissingJumpHost": "A synced host references a missing jump host; retain that jump host or edit the host",
+  "repoInvalidSyncFingerprint": "The sync data key fingerprint has an invalid format",
+  "repoSyncIdentityMismatch": "The sync address and data key fingerprint do not match",
+  "repoSyncPreviewOutdated": "Local settings have changed; generate a new sync preview",
+  "repoMissingBackup": "The selected backup does not exist",
+  "repoRestorePreviewOutdated": "Local data, backups, or the master password have changed; preview again",
+  "filesKeyboardShortcutsTitle": "File shortcuts",
+  "filesKeyboardShortcutsBody": "Ctrl+L  Go to the current pane's folder\nCtrl+F  Filter the current pane\nF5 / Ctrl+R  Refresh the current pane\nAlt+← / →  Back / forward\nAlt+↑  Parent folder\nEnter  Open focused item\nEsc  Clear filter, again returns to the file area\n\nThese apply only inside the file page; text fields keep their normal editing shortcuts.",
+  "filesClose": "Close",
+  "filesSessionUnavailable": "File session is unavailable",
+  "filesLinkNotOpenable": "Symbolic links and special files cannot be opened",
+  "filesGoToDirectoryTitle": "Go to directory",
+  "filesGoToLocalTitle": "Go to local folder",
+  "filesFilterRemoteTitle": "Filter current folder",
+  "filesFilterLocalTitle": "Filter local folder",
+  "filesOperationFailed": "Operation failed. Check permissions, the name, or the connection.",
+  "filesConflictTitle": "Target file already exists",
+  "filesConflictBody": "{name}\nThe existing file will be kept.",
+  "@filesConflictBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesSkip": "Skip",
+  "filesKeepBoth": "Keep both",
+  "filesLocalTab": "Local",
+  "filesRemoteTab": "Remote",
+  "filesLocalPaneTitle": "Local files",
+  "filesRemotePaneTitle": "Remote files",
+  "filesChooseLocalFolder": "Choose local folder",
+  "filesCopyLocalPath": "Copy local path",
+  "filesGoToLocalDirectory": "Go to local directory",
+  "filesBack": "Back",
+  "filesForward": "Forward",
+  "filesParent": "Parent folder",
+  "filesRefreshLocal": "Refresh local folder",
+  "filesUploadSelected": "Upload selected",
+  "filesFilter": "Filter",
+  "filesLocalBrowserOptions": "Local browse options",
+  "filesChooseFolder": "Choose folder",
+  "filesInitialDirectory": "Initial directory",
+  "filesSortName": "Sort by name",
+  "filesSortSize": "Sort by size",
+  "filesSortModified": "Sort by modified time",
+  "filesSortDescending": "Descending",
+  "filesShowHidden": "Show hidden files",
+  "filesSelectAllFiles": "Select all files",
+  "filesClearSelection": "Clear selection",
+  "filesSwitchToRemote": "Switch to remote files",
+  "filesSwitchToLocal": "Switch to local files",
+  "filesKeyboardShortcuts": "Keyboard shortcuts",
+  "filesNoLocalHome": "Could not determine the system home folder. Choose a local folder to start browsing.",
+  "filesNoMatches": "No matching files",
+  "filesShowHiddenHint": "Show hidden files in browse options.",
+  "filesTryOtherName": "Try another name or clear the filter.",
+  "filesLocalReadFailed": "Could not read local folder",
+  "filesReadingLocal": "Reading local folder…",
+  "filesLocalListHint": "The folder list appears when reading finishes.",
+  "filesFolderEmpty": "This folder is empty",
+  "filesLocalEmptyHint": "Local files appear here.",
+  "filesClearLocalFilter": "Clear local filter",
+  "filesItemsCount": "{visible} / {total} items",
+  "@filesItemsCount": {
+    "placeholders": {
+      "visible": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "filesSelectedSuffix": " · {count} selected",
+  "@filesSelectedSuffix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesViewLocalError": "View local folder error",
+  "filesLocalFileActions": "Local file actions",
+  "filesOpen": "Open",
+  "filesUpload": "Upload",
+  "filesRefresh": "Refresh",
+  "filesNewDirectory": "New folder",
+  "filesUploadFiles": "Upload files",
+  "filesDownloadSelected": "Download selected",
+  "filesFilterFiles": "Filter files",
+  "filesBrowseOptions": "Browse options",
+  "filesSelectAllDownloadable": "Select all downloadable files",
+  "filesReconnectingHint": "Reconnecting; the list refreshes once connected.",
+  "filesDirectoryReadFailed": "Could not read folder",
+  "filesReconnectingShort": "Reconnecting…",
+  "filesCannotReadDirectory": "Cannot read folder",
+  "filesReconnectSession": "Reconnect file session",
+  "filesReconnecting": "Reconnecting…",
+  "filesReconnect": "Reconnect",
+  "filesViewDirectoryError": "View folder error",
+  "filesReadingDirectory": "Reading folder…",
+  "filesReadingWait": "Please wait; the folder list appears here.",
+  "filesConnectToBrowse": "Connect to browse remote files.",
+  "filesDirectoryEmpty": "This folder is empty",
+  "filesRemoteEmptyHint": "Upload files or create a folder to see them here.",
+  "filesFilterCurrent": "Filter current folder",
+  "filesClearFilter": "Clear filter",
+  "filesDirectoryType": "Folder",
+  "filesSymlinkType": "Symbolic link",
+  "filesFileType": "File",
+  "filesOtherType": "Other",
+  "filesFileActions": "File actions",
+  "filesRename": "Rename",
+  "filesDelete": "Delete",
+  "filesDeleteConfirmTitle": "Delete remote item?",
+  "filesDownload": "Download",
+  "filesClearCompleted": "Clear completed",
+  "filesOpenQueue": "Open transfer queue",
+  "filesExpandQueue": "Expand transfer queue",
+  "filesCollapseQueue": "Collapse transfer queue",
+  "filesCloseQueue": "Close transfer queue",
+  "filesTransferQueue": "Transfer queue",
+  "filesUnknown": "Unknown",
+  "filesViewFailureReason": "View failure reason",
+  "filesTransferIncomplete": "Transfer incomplete",
+  "filesRetryHint": "Check the connection and file permissions, then retry.",
+  "filesRetry": "Retry",
+  "filesCancelAction": "Cancel",
+  "filesStateQueued": "Queued",
+  "filesStateRunning": "Transferring",
+  "filesStateComplete": "Complete",
+  "filesStateCancelled": "Cancelled",
+  "filesStateFailed": "Failed, retryable",
+  "filesTransferProgress": "{state} · {current} / {total}",
+  "@filesTransferProgress": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      },
+      "current": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "filesTransferFailureDetail": "{name}\n\n{reason}",
+  "@filesTransferFailureDetail": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "filesCopyRemotePath": "Copy remote path",
+  "filesGoToRemoteDirectory": "Go to directory",
+  "filesUnknownSize": "Unknown size",
+  "filesErrorInvalidRemoteName": "Invalid remote file name",
+  "filesErrorConnectionContextExpired": "File connection context expired",
+  "filesErrorOperationContextExpired": "File operation context expired",
+  "filesErrorOperationContextChanged": "File operation context changed; select again",
+  "filesErrorConnectionClosed": "File connection has ended",
+  "filesErrorHostConfigChanged": "Host connection settings changed. Reopen file transfer from the host overview.",
+  "filesErrorConnectFailed": "SFTP connection failed. Check the network, credentials, and host key, then retry.",
+  "filesErrorDisconnected": "Connection closed before the list refreshed. Reconnect to browse again; unfinished transfers need a manual retry.",
+  "filesErrorInterrupted": "The connection was interrupted, so the transfer result is unconfirmed. Check the target file before retrying.",
+  "filesErrorSessionUnavailable": "File session is unavailable",
+  "filesErrorNeedReload": "Reload the directory first",
+  "filesErrorInvalidRemotePath": "Enter a valid remote path",
+  "filesErrorDirectoryTooLarge": "The directory exceeds the {max}-item limit. Open a smaller subfolder.",
+  "@filesErrorDirectoryTooLarge": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "filesErrorReadDirectory": "Could not read the target directory. Check the path and permissions ({max}-item limit). The current list was preserved.",
+  "@filesErrorReadDirectory": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "filesErrorPreviewSymlink": "Preview does not follow symbolic links",
+  "filesErrorPreviewLimit": "Preview is limited to 1 MiB",
+  "filesErrorQueueFull": "Transfer queue is full",
+  "filesErrorCannotRetry": "This task cannot be retried",
+  "filesErrorDownloadSymlink": "Downloads do not follow symbolic links",
+  "filesErrorUploadChanged": "The local source file changed size after it was selected; upload cancelled.",
+  "filesTransferLocalIo": "Could not read or write local files. Check the destination, permissions, or free space. Existing target files were not overwritten.",
+  "filesTransferMissing": "The remote file or folder does not exist. Refresh the folder and retry.",
+  "filesTransferAccess": "The remote side denied access. Check file and folder permissions.",
+  "filesTransferTimeout": "The transfer timed out. Check the connection and retry.",
+  "filesTransferGeneric": "The transfer did not finish. Check the connection and file permissions, then retry. Existing target files were not overwritten.",
+  "filesStatusConnecting": "Connecting",
+  "filesStatusReconnecting": "Reconnecting",
+  "filesStatusConnected": "Connected",
+  "filesStatusConnectFailed": "Connection failed",
+  "filesStatusDisconnected": "Disconnected",
+  "filesStatusClosed": "Closed",
+  "filesLocalErrorInvalidPath": "Enter a valid local folder",
+  "filesLocalErrorHome": "Could not determine the system home folder",
+  "filesLocalErrorAbsolute": "Enter an absolute path or choose a local folder first",
+  "filesLocalErrorUnavailable": "Local file browsing is unavailable",
+  "filesLocalErrorSymlink": "Symbolic-link folders are not followed",
+  "filesLocalErrorNotFolder": "The local folder does not exist or is unreadable",
+  "filesLocalLimit": "The local folder reached the {count}-item limit; showing the first {count} items",
+  "@filesLocalLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesLocalErrorRead": "Could not read the local folder. Check the path and permissions. The current folder was preserved.",
+  "filesLocalErrorStale": "The local file operation is no longer valid",
+  "filesLocalErrorSourceChanged": "The local source file disappeared, was replaced, or is not a regular file. Upload cancelled.",
+  "filesLocalTypeFolder": "Folder",
+  "filesLocalTypeFile": "File",
+  "filesLocalTypeLink": "Link",
+  "filesLocalTypeOther": "Other",
+  "themeSectionGeneral": "About",
+  "themeSectionMcp": "MCP",
+  "themeSectionAppearance": "Appearance",
+  "themeSectionTerminal": "Terminal",
+  "themeSectionSecurity": "Security",
+  "themeSectionSync": "Sync",
+  "themeSettingsTitle": "Settings",
+  "themeBackToCategories": "Back to setting categories",
+  "themeSearchHint": "Search settings",
+  "themeSettingsCategory": "Setting category",
+  "themeClose": "Close",
+  "themeLanguageTitle": "Language",
+  "themeLanguageDescription": "Follow the system language or use Chinese or English.",
+  "themeLanguageSystem": "System",
+  "themeLanguageChinese": "中文",
+  "themeLanguageEnglish": "English",
+  "themeSearchAppearance": "appearance theme color presets interface font size background image URL status bar detailed hints local terminal serial language",
+  "themeSearchTerminal": "terminal font size output highlighting shortcuts",
+  "themeSearchSecurity": "security master password lock sensitive actions host identity verification",
+  "themeSearchSync": "sync WebDAV backup",
+  "themeSearchMcp": "MCP service client agent listen approval keys",
+  "themeSearchGeneral": "about version license close window system tray",
+  "themeStatusSyncLocal": "Connection settings are stored only on this device",
+  "themeStatusSaveFailed": "Not saved; the previous value was restored",
+  "themeStatusSaving": "Saving…",
+  "themeStatusDirty": "Not saved yet",
+  "themeStatusSaved": "Saved on this device",
+  "themeFontDraftTitle": "Font names are not saved yet",
+  "themeFontDraftMessage": "Saved settings are kept. What should happen to the font names that are not submitted?",
+  "themeContinueEditing": "Keep editing",
+  "themeDiscardDraft": "Discard unsaved changes",
+  "themeSaveAndClose": "Save and close",
+  "themeUiFontFallback": "Interface font “{family}”: the system may not resolve it. If unavailable, the system interface font is used.",
+  "@themeUiFontFallback": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      }
+    }
+  },
+  "themeTerminalFontFallback": "Terminal font “{family}”: the system may not resolve it. If unavailable, the system monospace font is used.",
+  "@themeTerminalFontFallback": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      }
+    }
+  },
+  "themeVerifyMasterPassword": "Verify current master password",
+  "themeMasterPasswordIncorrect": "Master password is incorrect",
+  "themeSetMasterPasswordPrompt": "Set a master password (at least 8 characters)",
+  "themeConfirmMasterPassword": "Enter the master password again",
+  "themeMasterPasswordMismatch": "The passwords do not match",
+  "themeMasterPasswordSetupFailed": "Master password setup did not finish. Check the password length and sync status.",
+  "themeVerifyMasterPasswordToChangeStartup": "Verify the master password to change startup protection",
+  "themeStartupProtectionFailed": "Startup protection was not changed. Check the master password or reopen settings.",
+  "themeResetAppearanceTitle": "Reset appearance and terminal?",
+  "themeResetAppearanceMessage": "Only the theme preset, interface font, and terminal font and size are reset. Security, sync, hosts, and credentials are unchanged.",
+  "themeResetAppearanceButton": "Reset appearance and terminal",
+  "themeCloseWindowTitle": "Closing the window",
+  "themeCloseWindowDescription": "Desktop only. When enabled and the system tray is available, closing the window hides it to the tray and MCP keeps running.",
+  "themeKeepInTray": "Keep running in the system tray after closing",
+  "themeKeepInTrayOn": "Closing only hides the window. Choose Quit from the tray menu to end the app.",
+  "themeKeepInTrayOff": "Closing the window exits the app.",
+  "themeTraySettingsFailed": "Tray setting was not saved; the previous value was restored",
+  "themeAboutTitle": "About salp",
+  "themeAboutDescription": "Cross-platform SSH and remote access workbench",
+  "themeVersion": "Version",
+  "themeOpenSourceLicense": "Open-source license",
+  "themeThirdPartyLicenses": "Third-party licenses",
+  "themeMonospaceFontName": "Monospace font name",
+  "themeUiFontName": "Interface font name",
+  "themeFontHint": "System default · choose a system font",
+  "themeChooseSystemFont": "Choose system font",
+  "themeSaveFont": "Save font",
+  "themeColorPresets": "Color presets",
+  "themeColorPresetsDescription": "Appearance preferences are stored only on this device.",
+  "themePresetGraphiteTeal": "Graphite teal",
+  "themePresetTermiusBlueGray": "Termius blue gray",
+  "themePresetNocturneAmber": "Nocturne amber",
+  "themePresetSlateAzure": "Slate azure",
+  "themeInterfaceText": "Interface text",
+  "themeInterfaceFont": "Interface font",
+  "themeInterfaceFontDescription": "Choose a system font and preview it, or enter an existing font name.",
+  "themeInterfaceFontSize": "Interface font size",
+  "themeUiFontPreview": "Connect your workspace The quick brown fox jumps over the lazy dog 我可以吞下玻璃而不伤身体 Aa 0123456789",
+  "themeStatusBar": "Status bar",
+  "themeStatusBarDescription": "Controls how much information the workbench status bar shows.",
+  "themeShowStatusBarHints": "Show detailed hints",
+  "themeShowStatusBarHintsDescription": "Shows resource probe metrics, retry and host or script counts, and labels the local terminal and serial entries.",
+  "themeTerminalText": "Terminal text",
+  "themeTerminalTextDescription": "Independent from interface text and applied to terminals and the preview.",
+  "themeTerminalFont": "Terminal font",
+  "themeTerminalFontDescription": "A monospaced font is recommended.",
+  "themeTerminalFontSize": "Terminal font size",
+  "themeOutputHighlighting": "Output highlighting",
+  "themeTerminalRuleHighlighting": "Terminal rule highlighting",
+  "themeTerminalRuleHighlightingDescription": "Literal or regular expression · ANSI colors take priority",
+  "themeEditHighlightRules": "Edit highlighting rules",
+  "themeCommonShortcuts": "Common shortcuts",
+  "themeCommonShortcutsDescription": "Find searches only the current terminal output. Ctrl+C, Ctrl+D, and other terminal keys still go to the remote side.",
+  "themeShortcutQuickSwitch": "Quickly switch host or session",
+  "themeShortcutFindTerminal": "Find terminal output",
+  "themeShortcutPreviousNextTab": "Previous or next tab",
+  "themeShortcutPreviousNextMatch": "Previous or next match",
+  "themeShortcutCloseFind": "Close find and return to the terminal",
+  "themeMasterPassword": "Master password",
+  "themeMasterPasswordDescription": "Local data is always encrypted. The master password protects app locking, sensitive action verification, and encrypted sync.",
+  "themeMasterPasswordIsSet": "Master password is set",
+  "themeMasterPasswordNotSet": "No master password is set",
+  "themeChangeMasterPassword": "Change master password",
+  "themeSetMasterPassword": "Set master password",
+  "themeSessionLock": "Session lock",
+  "themeSessionLockWithMaster": "Manual and idle locking unlock with the master password. Operating system lock protection always remains.",
+  "themeSessionLockWithoutMaster": "Set a master password before using manual or idle app locking. Operating system lock protection still applies.",
+  "themeVerifyMasterAtStartup": "Ask for the master password at startup",
+  "themeVerifyMasterAtStartupDescription": "When off, the system key store opens the app automatically.",
+  "themeAutoLockAfterIdle": "Lock after idle",
+  "themeAutoLockOff": "Off",
+  "themeAutoLockMinutes": "{minutes} min",
+  "@themeAutoLockMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "themeAutoLockFailed": "Auto-lock setting was not saved",
+  "themeSensitiveReauth": "Re-authentication for sensitive actions",
+  "themeSensitiveReauthDescription": "Modify credentials and host trust, reveal sensitive content, view local logs, and configure MCP permissions.",
+  "themeVerifyByCategory": "Require verification by category",
+  "themeVerifyByCategoryWithMaster": "Changes require the current master password.",
+  "themeVerifyByCategoryWithoutMaster": "Set a master password first.",
+  "themeConfigureSensitiveActions": "Configure sensitive actions",
+  "themeHostKeyVerification": "SSH host identity verification",
+  "themeHostKeyVerificationDescription": "The first connection requires checking and saving the host key. A changed key blocks the connection until it is confirmed and saved again.",
+  "themeDecreaseSize": "Decrease {label}",
+  "@themeDecreaseSize": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "themeIncreaseSize": "Increase {label}",
+  "@themeIncreaseSize": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "themeMcpUnavailableAndroid": "MCP service is not available on Android yet",
+  "themeMcpServiceAndClients": "MCP service and clients",
+  "themeManageMcp": "Manage MCP service and clients",
+  "toolsAuthSshAgent": "SSH Agent",
+  "toolsAuthPrivateKeyPassphrase": "Private key · passphrase configured",
+  "toolsAuthPrivateKey": "Private key",
+  "toolsKeysTitle": "Key management",
+  "toolsKeysSubtitle": "Key-auth hosts · authentication metadata only",
+  "toolsKeysDescription": "Review each host's authentication method; editing still opens the existing host editor.",
+  "toolsKeysHostCount": "{count, plural, =1{1 host} other{{count} hosts}}",
+  "@toolsKeysHostCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsUngrouped": "Ungrouped",
+  "toolsMetadataTitle": "Authentication metadata only",
+  "toolsKeysMetadataBody": "Private keys, passphrases and fingerprints are never shown here; this is not a separate key store and offers no key CRUD.",
+  "toolsEdit": "Edit",
+  "toolsEditHost": "Edit {name}",
+  "@toolsEditHost": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsKeysEmptyTitle": "No key-auth hosts yet",
+  "toolsKeysEmptyBody": "Choose SSH Agent or import a private key in the host editor; the host label, address and authentication method will then appear here.",
+  "toolsKeysEmptyFootnote": "Metadata only; private keys, passphrases and fingerprints are never shown.",
+  "toolsKeysNoMatchTitle": "No matching key hosts",
+  "toolsKeysNoMatchBody": "“{query}” does not match a host label, address, username or group.",
+  "@toolsKeysNoMatchBody": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsScriptsSelectToDelete": "Select a script to delete.",
+  "toolsScriptsInvalidName": "Enter a name; scripts may not exceed 64 KiB.",
+  "toolsScriptsDeleted": "Script deleted",
+  "toolsScriptsSaved": "Script saved",
+  "toolsScriptsSaveFailed": "The operation did not complete; check the content or reopen script management.",
+  "toolsScriptsSelectTarget": "Select a connected terminal session.",
+  "toolsScriptsTargetUnavailable": "The selected session is disconnected or locked.",
+  "toolsScriptsPasted": "Pasted the current preview; no Enter is appended.",
+  "toolsScriptsContent": "Script content",
+  "toolsScriptsSelected": "Selected · {name}",
+  "@toolsScriptsSelected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsScriptsSearch": "Search scripts",
+  "toolsScriptsNoMatches": "No matching scripts.",
+  "toolsScriptsNameLabel": "Group / name",
+  "toolsScriptsNameHint": "maintenance / check disk",
+  "toolsScriptsPreviewLabel": "Script preview (edit before sending)",
+  "toolsScriptsPreviewNote": "Paste sends only the current preview; if it contains newlines the remote may execute immediately. No Enter is appended.",
+  "toolsScriptsSave": "Save script",
+  "toolsScriptsDelete": "Delete script",
+  "toolsScriptsPaste": "Paste to selected session",
+  "toolsScriptsClear": "Clear form",
+  "toolsScriptsTargetTitle": "Paste target",
+  "toolsScriptsTargetNote": "Select one connected terminal explicitly; nothing is broadcast to other sessions.",
+  "toolsScriptsTargetLabel": "Paste target (connected terminal)",
+  "toolsScriptsTargetDisconnected": "{label} (disconnected)",
+  "@toolsScriptsTargetDisconnected": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsScriptsNoTarget": "No paste target selected.",
+  "toolsScriptsDanger": "Risk boundary: content with newlines may still execute immediately on the remote. Paste sends only the current preview and never appends Enter.",
+  "toolsScriptsTitle": "Script management",
+  "toolsScriptsDescription": "Backed by existing snippets; saving and pasting are explicit actions and nothing runs automatically.",
+  "toolsScriptsCount": "{count, plural, =1{1 script} other{{count} scripts}}",
+  "@toolsScriptsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsLogsListFailed": "Failed to read the log list.",
+  "toolsLogsReadFailed": "The log cannot be read, is still being written, or authorization expired.",
+  "toolsLogsDeleteTitle": "Delete this log?",
+  "toolsLogsDeleteBody": "This only deletes the selected local log; other records are untouched.",
+  "toolsLogsDeleteFailed": "Delete failed",
+  "toolsLogsBack": "Back to list",
+  "toolsAuditDescription": "Call metadata only: no commands, file paths, output or keys. Encrypted locally and retained for 7 days. A started record without a result means the outcome is unknown.",
+  "toolsLogsDescription": "Only sessions you explicitly recorded are shown; existing logs may contain raw secrets. Current policy: {policy}",
+  "@toolsLogsDescription": {
+    "placeholders": {
+      "policy": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsLogsSettings": "Log settings",
+  "toolsLogsEmpty": "No local logs",
+  "toolsLogsRowMeta": "Encrypted locally · {status} · {size} · {time}",
+  "@toolsLogsRowMeta": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsLogsActive": "Recording",
+  "toolsLogsStopped": "Stopped",
+  "toolsLogsActiveDeleteTooltip": "Stop recording before deleting an active log.",
+  "toolsLogsDeleteTooltip": "Delete log",
+  "toolsAuditFilesNote": "The file list does not attach host, user or comment metadata.",
+  "toolsLogsFilesNote": "The file list does not attach host, user or comment metadata; reading content still requires the existing log-view sensitive authentication.",
+  "toolsAuditTitle": "Local MCP audit",
+  "toolsLogsTitle": "Local encrypted logs",
+  "toolsClose": "Close",
+  "toolsLogsAuthRequired": "Verify the master password before viewing local logs.",
+  "toolsLogsAuthExpired": "Authorization expired; verify again.",
+  "toolsLogsPanelSubtitle": "Encrypted locally · Not synced · Sensitive authentication required before reading",
+  "toolsLogsReauthTitle": "Verification required",
+  "toolsLogsReauthBody": "Verify the master password before viewing local logs.",
+  "toolsLogsVerifyAndView": "Verify and view",
+  "toolsForwardingNoSessionError": "Select a connected SSH session.",
+  "toolsForwardingPortError": "Listen port must be 0–65535; target port must be 1–65535.",
+  "toolsForwardingSessionLost": "The session disconnected; the tunnel was not kept.",
+  "toolsForwardingCreateFailed": "Failed to create the tunnel; the port may be occupied or the server may refuse it.",
+  "toolsForwardingLocal": "Local forwarding",
+  "toolsForwardingRemote": "Remote forwarding",
+  "toolsForwardingDynamic": "Dynamic SOCKS5",
+  "toolsForwardingListenLabel": "Listen port (0 = automatic)",
+  "toolsForwardingTargetHost": "Target host",
+  "toolsForwardingTargetPort": "Target port",
+  "toolsForwardingDynamicNote": "Dynamic mode has no target fields; binding stays on local 127.0.0.1.",
+  "toolsForwardingRouteNote": "Binding stays on local 127.0.0.1; the middle route is the selected SSH session.",
+  "toolsForwardingCreating": "Creating…",
+  "toolsForwardingCreate": "Create tunnel",
+  "toolsForwardingDialogTitle": "SSH tunnels",
+  "toolsForwardingRunning": "Running tunnels",
+  "toolsForwardingDialogNote": "Each row closes only its running tunnel; nothing is saved as a forwarding profile.",
+  "toolsForwardingDialogEmpty": "This session has no running tunnels.",
+  "toolsForwardingCloseTooltip": "Close tunnel",
+  "toolsForwardingEmptyTitle": "No SSH session available",
+  "toolsForwardingEmptyBody": "Port forwarding only uses already connected SSH sessions; no connection is started automatically.",
+  "toolsForwardingGoHosts": "Go to hosts",
+  "toolsForwardingCreatorTitle": "Create for current session",
+  "toolsForwardingCreatorNote": "Only a connected SSH session can originate a tunnel; the middle route is that session.",
+  "toolsForwardingSessionHint": "Select a connected SSH session",
+  "toolsForwardingSessionItem": "{title} · SSH · Connected",
+  "@toolsForwardingSessionItem": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsForwardingRunningCount": "{count, plural, =1{1 running} other{{count} running}}",
+  "@toolsForwardingRunningCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsForwardingRunningNote": "Each row keeps its source session; close ends only that running tunnel.",
+  "toolsForwardingRunningEmpty": "No running tunnels.",
+  "toolsForwardingSource": "Source {title} · {status}",
+  "@toolsForwardingSource": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsForwardingConnected": "Connected",
+  "toolsForwardingSessionEnded": "Session ended",
+  "toolsForwardingTitle": "Port forwarding",
+  "toolsForwardingDescription": "Aggregates current SSH sessions; no persistent forwarding profile is saved.",
+  "toolsForwardingSummary": "{sessions} sessions · {running} running",
+  "@toolsForwardingSummary": {
+    "placeholders": {
+      "sessions": {
+        "type": "int"
+      },
+      "running": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsKnownUnknownAlgorithm": "Unknown algorithm",
+  "toolsKnownCopied": "Public fingerprint copied.",
+  "toolsKnownRemoveTitle": "Remove known-host trust?",
+  "toolsKnownRemoveBody": "This removes the trust record for {endpoint} ({algorithm}).\nThe next connection to that endpoint will ask for trust again.",
+  "@toolsKnownRemoveBody": {
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      },
+      "algorithm": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsKnownRemoved": "Host trust record removed.",
+  "toolsKnownRemoveFailed": "Could not remove {endpoint}; the record was kept. Verify again or retry later.",
+  "@toolsKnownRemoveFailed": {
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsKnownTitle": "Known hosts",
+  "toolsKnownSubtitle": "Local trust records · Not synced",
+  "toolsKnownDescription": "Shows endpoints, algorithms and SHA256 fingerprints; removal needs confirmation and public fingerprints can be copied.",
+  "toolsKnownCount": "{count, plural, =1{1 pin} other{{count} pins}}",
+  "@toolsKnownCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsKnownNote": "A key change blocks the connection until it is verified again. Removal asks for confirmation; there is no import.",
+  "toolsKnownSearch": "Search endpoint, algorithm or fingerprint",
+  "toolsKnownCopyTooltip": "Copy public fingerprint",
+  "toolsKnownRemovingTooltip": "Removing trust record",
+  "toolsKnownRemoveTooltip": "Remove trust record",
+  "toolsKnownNoMatchTitle": "No matching trust records",
+  "toolsKnownEmptyTitle": "No known hosts yet",
+  "toolsKnownNoMatchBody": "“{query}” does not match an endpoint, algorithm or fingerprint.",
+  "@toolsKnownNoMatchBody": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsKnownEmptyBody": "After you connect to a host and confirm trust, its endpoint, algorithm and SHA256 fingerprint will appear here.",
+  "toolsSensitiveCredentialEditLabel": "Modify credentials and host trust",
+  "toolsSensitiveCredentialEditPrompt": "Verify the master password before modifying credentials or host trust",
+  "toolsSensitiveSecretRevealLabel": "Show sensitive content",
+  "toolsSensitiveSecretRevealPrompt": "Verify the master password before showing sensitive content",
+  "toolsSensitiveLogViewLabel": "View local logs",
+  "toolsSensitiveLogViewPrompt": "Verify the master password before viewing logs",
+  "toolsSensitiveMcpConfigureLabel": "Configure MCP permissions",
+  "toolsSensitiveMcpConfigurePrompt": "Verify the master password before configuring MCP",
+  "transportStatusConnecting": "Connecting",
+  "@transportStatusConnecting": {
+    "description": "Session status while a transport is opening."
+  },
+  "transportStatusConnected": "Connected",
+  "@transportStatusConnected": {
+    "description": "Session status after the transport opens."
+  },
+  "transportStatusDisconnected": "Disconnected",
+  "@transportStatusDisconnected": {
+    "description": "Session status after the transport ends."
+  },
+  "transportStatusConnectFailed": "Connection failed",
+  "@transportStatusConnectFailed": {
+    "description": "Session status when opening the transport fails."
+  },
+  "transportStatusClosed": "Closed",
+  "@transportStatusClosed": {
+    "description": "Session status after the user closes it."
+  },
+  "transportStatusStartFailed": "Failed to start",
+  "@transportStatusStartFailed": {
+    "description": "Status when a local terminal process cannot be started."
+  },
+  "transportStatusExited": "Exited",
+  "@transportStatusExited": {
+    "description": "Status after the local terminal process exits."
+  },
+  "transportStatusTelnetInsecure": "Telnet · Unencrypted",
+  "@transportStatusTelnetInsecure": {
+    "description": "Connected Telnet session status."
+  },
+  "transportStatusMoshConnected": "Mosh · Connected",
+  "@transportStatusMoshConnected": {
+    "description": "Connected Mosh session status."
+  },
+  "transportStatusSerial": "Serial · {baud} · {bits}/{stopBits}",
+  "@transportStatusSerial": {
+    "description": "Connected serial session status with baud rate and framing.",
+    "placeholders": {
+      "baud": {
+        "type": "int"
+      },
+      "bits": {
+        "type": "int"
+      },
+      "stopBits": {
+        "type": "int"
+      }
+    }
+  },
+  "transportStatusVncDirect": "VNC · Direct, unencrypted",
+  "@transportStatusVncDirect": {
+    "description": "Connected VNC session without an SSH jump host."
+  },
+  "transportStatusVncTunnel": "VNC · SSH tunnel",
+  "@transportStatusVncTunnel": {
+    "description": "Connected VNC session through an SSH jump host."
+  },
+  "transportStatusRdpTls": "RDP · TLS",
+  "@transportStatusRdpTls": {
+    "description": "Connected RDP session status."
+  },
+  "transportProbeWaitingStart": "Waiting to start probing",
+  "@transportProbeWaitingStart": {
+    "description": "Initial status of the scheduled host probe."
+  },
+  "transportProbeWaiting": "Waiting to sample",
+  "@transportProbeWaiting": {
+    "description": "Initial status of the session status probe."
+  },
+  "transportProbeSampling": "Sampling…",
+  "@transportProbeSampling": {
+    "description": "Status while a server sample is in flight."
+  },
+  "transportProbeUpdated": "Updated",
+  "@transportProbeUpdated": {
+    "description": "Status after a server sample produced metrics."
+  },
+  "transportProbeWaitingSample": "Waiting for the next sample",
+  "@transportProbeWaitingSample": {
+    "description": "Status after the baseline sample, before metrics exist."
+  },
+  "transportProbePausedRetry": "Probing paused. Retry manually.",
+  "@transportProbePausedRetry": {
+    "description": "Host probe paused and waiting for a manual retry."
+  },
+  "transportProbePausedReconnect": "Probing paused. Reconnect manually.",
+  "@transportProbePausedReconnect": {
+    "description": "Host probe paused after its connection ended."
+  },
+  "transportProbeUnsupported": "Resource collection is not supported on this system.",
+  "@transportProbeUnsupported": {
+    "description": "Probe stopped because the remote system is unsupported."
+  },
+  "transportProbePaused": "Sampling paused",
+  "@transportProbePaused": {
+    "description": "Generic paused status of the session status probe."
+  },
+  "transportProbePausedWith": "{reason}; paused",
+  "@transportProbePausedWith": {
+    "description": "Paused session status with the failure reason.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "transportProbeTimeout": "Sampling timed out; paused",
+  "@transportProbeTimeout": {
+    "description": "Session sample command timed out."
+  },
+  "transportProbeDataUnavailable": "Sample data is unavailable; paused",
+  "@transportProbeDataUnavailable": {
+    "description": "Session sample returned no usable data."
+  },
+  "transportProbeFailed": "Sampling failed; paused",
+  "@transportProbeFailed": {
+    "description": "Generic session probe failure."
+  },
+  "transportProbeProcessEmpty": "No processes to show",
+  "@transportProbeProcessEmpty": {
+    "description": "The process list is empty."
+  },
+  "transportProbeDockerEmpty": "No running containers",
+  "@transportProbeDockerEmpty": {
+    "description": "The Docker container list is empty."
+  },
+  "transportProbeUnavailablePermission": "{target} unavailable: permission denied",
+  "@transportProbeUnavailablePermission": {
+    "description": "Probe command failed because of permissions.",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "transportProbeUnavailableDocker": "{target} unavailable: the Docker service is not running",
+  "@transportProbeUnavailableDocker": {
+    "description": "Probe command could not reach the Docker daemon.",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "transportProbeUnavailableMissing": "{target} unavailable: not installed or not on PATH",
+  "@transportProbeUnavailableMissing": {
+    "description": "Probe command is missing on the remote host.",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "transportProbeUnavailableDetail": "{target} unavailable: {detail}",
+  "@transportProbeUnavailableDetail": {
+    "description": "Probe command failed with a remote error line.",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "transportProbeUnavailableExit": "{target} unavailable (exit code {code})",
+  "@transportProbeUnavailableExit": {
+    "description": "Probe command failed without useful output.",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "transportProbeExitUnknown": "unknown",
+  "@transportProbeExitUnknown": {
+    "description": "Exit code placeholder when the command did not report one."
+  },
+  "transportProbeProcessLabel": "Processes",
+  "@transportProbeProcessLabel": {
+    "description": "Name of the remote process list used in probe failures."
+  },
+  "transportProbeDockerLabel": "Docker",
+  "@transportProbeDockerLabel": {
+    "description": "Name of the remote Docker list used in probe failures."
+  },
+  "transportProbeCancelled": "Probing was cancelled.",
+  "@transportProbeCancelled": {
+    "description": "Host probe check failed because the probe was cancelled."
+  },
+  "transportProbeManualHostKey": "Connect manually first and confirm the host identity.",
+  "@transportProbeManualHostKey": {
+    "description": "Background probe cannot prompt for host key verification."
+  },
+  "transportProbeManualAuth": "A manual connection is required for interactive authentication.",
+  "@transportProbeManualAuth": {
+    "description": "Background probe cannot complete interactive authentication."
+  },
+  "transportMetricsSummary": "CPU {cpu}% · Memory {used}/{total} GiB",
+  "@transportMetricsSummary": {
+    "description": "One-line CPU and memory metric summary.",
+    "placeholders": {
+      "cpu": {
+        "type": "String"
+      },
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "transportMetricsNetwork": "↓ {receive} ↑ {transmit} KiB/s",
+  "@transportMetricsNetwork": {
+    "description": "Network receive and transmit rates.",
+    "placeholders": {
+      "receive": {
+        "type": "String"
+      },
+      "transmit": {
+        "type": "String"
+      }
+    }
+  },
+  "transportUptimeDays": "{days}d {hours}h",
+  "@transportUptimeDays": {
+    "description": "Uptime with days.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "transportUptimeHours": "{hours}h {minutes}m",
+  "@transportUptimeHours": {
+    "description": "Uptime with hours.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "transportUptimeMinutes": "{minutes}m",
+  "@transportUptimeMinutes": {
+    "description": "Uptime with minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "transportUptimeSeconds": "{seconds}s",
+  "@transportUptimeSeconds": {
+    "description": "Uptime with seconds.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "transportUptimeUnknown": "—",
+  "@transportUptimeUnknown": {
+    "description": "Placeholder when uptime is unknown."
+  },
+  "transportErrorHostKeySaved": "Host key saved. Click Connect again.",
+  "@transportErrorHostKeySaved": {
+    "description": "The host key was pinned but the connection must be retried."
+  },
+  "transportErrorSessionNotConnected": "The session is not connected yet.",
+  "@transportErrorSessionNotConnected": {
+    "description": "Input was written before the transport attached."
+  },
+  "transportErrorLogCloseFailed": "Could not close the log; the tail may not be saved. Recording has stopped.",
+  "@transportErrorLogCloseFailed": {
+    "description": "Closing the session log failed."
+  },
+  "transportErrorLogSizeLimit": "The log reached its size limit. Recording has stopped.",
+  "@transportErrorLogSizeLimit": {
+    "description": "The session log hit its configured size cap."
+  },
+  "transportErrorLogWriteFailed": "Log write failed; the terminal connection was kept.",
+  "@transportErrorLogWriteFailed": {
+    "description": "Writing to the session log failed."
+  },
+  "transportErrorReadFailed": "Could not read from the connection.",
+  "@transportErrorReadFailed": {
+    "description": "The session input stream reported an error."
+  },
+  "transportErrorInputRejected": "Input was not accepted or its state is unknown. Check the terminal and type again.",
+  "@transportErrorInputRejected": {
+    "description": "Sending terminal input failed."
+  },
+  "transportErrorHiddenOverflow": "[Output exceeded the buffer limit while locked]",
+  "@transportErrorHiddenOverflow": {
+    "description": "Terminal output discarded because the locked buffer overflowed."
+  },
+  "transportErrorContextExpired": "The connection context is no longer valid. Reconnect.",
+  "@transportErrorContextExpired": {
+    "description": "A pending open operation was cancelled or the session was locked."
+  },
+  "transportErrorSshConnect": "Connection failed. Check the address, credentials, or host key.",
+  "@transportErrorSshConnect": {
+    "description": "Generic SSH connection failure."
+  },
+  "transportErrorTelnetConnect": "Telnet connection failed.",
+  "@transportErrorTelnetConnect": {
+    "description": "Generic Telnet connection failure."
+  },
+  "transportErrorMoshNetwork": "Mosh network error. Close and reconnect with SSH.",
+  "@transportErrorMoshNetwork": {
+    "description": "Mosh reported a network error after connecting."
+  },
+  "transportErrorMoshStart": "Mosh failed to start. Confirm mosh-server is installed and UDP is reachable, or use SSH.",
+  "@transportErrorMoshStart": {
+    "description": "Mosh bootstrap failed."
+  },
+  "transportErrorSerialOpen": "Could not open the serial port.",
+  "@transportErrorSerialOpen": {
+    "description": "Generic serial port open failure."
+  },
+  "transportErrorLocalShellUnsupported": "Android does not provide a local shell.",
+  "@transportErrorLocalShellUnsupported": {
+    "description": "Local terminal is unavailable on Android."
+  },
+  "transportErrorLocalShellOpen": "Could not open the local terminal.",
+  "@transportErrorLocalShellOpen": {
+    "description": "Generic local terminal start failure."
+  },
+  "transportErrorClosePartial": "Some session resources failed to close; the remaining connections were still cleaned up.",
+  "@transportErrorClosePartial": {
+    "description": "A session resource failed during close."
+  },
+  "transportErrorListSeparator": "; ",
+  "@transportErrorListSeparator": {
+    "description": "Separator between accumulated session errors."
+  },
+  "transportRdpContextExpired": "The RDP connection context is no longer valid.",
+  "@transportRdpContextExpired": {
+    "description": "RDP open was cancelled or locked."
+  },
+  "transportErrorRdpInit": "FreeRDP initialization failed.",
+  "@transportErrorRdpInit": {
+    "description": "The native RDP handle could not be created."
+  },
+  "transportErrorRdpStart": "RDP could not start. Check the local FreeRDP library, jump host, and connection settings.",
+  "@transportErrorRdpStart": {
+    "description": "Generic RDP start failure."
+  },
+  "transportErrorRdpConnect": "RDP connection failed (FreeRDP {code}). Check authentication, the certificate, and server settings.",
+  "@transportErrorRdpConnect": {
+    "description": "RDP reported a protocol failure with a FreeRDP hex code.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "transportVncChallengeLength": "Invalid VNC challenge length.",
+  "@transportVncChallengeLength": {
+    "description": "The VNC authentication challenge was not 16 bytes."
+  },
+  "transportVncMessageTooLarge": "VNC message is too large.",
+  "@transportVncMessageTooLarge": {
+    "description": "A VNC protocol message exceeded the size cap."
+  },
+  "transportVncDisconnected": "VNC connection closed.",
+  "@transportVncDisconnected": {
+    "description": "The VNC stream ended while reading."
+  },
+  "transportVncResolution": "VNC resolution exceeds the 4096×4096 limit.",
+  "@transportVncResolution": {
+    "description": "The server reported an invalid framebuffer size."
+  },
+  "transportVncVersion": "Only RFB 3.3/3.7/3.8 are supported.",
+  "@transportVncVersion": {
+    "description": "The VNC server announced an unsupported RFB version."
+  },
+  "transportVncRejected": "The VNC server rejected the connection.",
+  "@transportVncRejected": {
+    "description": "The VNC server offered no security type."
+  },
+  "transportVncTlsUnsupported": "The server requires unsupported TLS/VeNCrypt authentication. Configure an SSH jump host and a compatible VNC authentication method.",
+  "@transportVncTlsUnsupported": {
+    "description": "The VNC server only offers unsupported authentication."
+  },
+  "transportVncAuthUnsupported": "Unsupported VNC authentication method.",
+  "@transportVncAuthUnsupported": {
+    "description": "The negotiated VNC security type is not implemented."
+  },
+  "transportVncAuthFailed": "Incorrect VNC password or authentication failed.",
+  "@transportVncAuthFailed": {
+    "description": "The VNC server rejected the password."
+  },
+  "transportVncNameTooLong": "The VNC desktop name is too long.",
+  "@transportVncNameTooLong": {
+    "description": "The VNC desktop name exceeds the size cap."
+  },
+  "transportVncTooManyRects": "The VNC update has too many rectangles.",
+  "@transportVncTooManyRects": {
+    "description": "A VNC framebuffer update exceeds the rectangle cap."
+  },
+  "transportVncRectBounds": "A VNC rectangle is outside the framebuffer.",
+  "@transportVncRectBounds": {
+    "description": "A VNC update rectangle exceeds the framebuffer."
+  },
+  "transportVncCopyBounds": "The VNC copy region is outside the framebuffer.",
+  "@transportVncCopyBounds": {
+    "description": "A VNC copy-rectangle source exceeds the framebuffer."
+  },
+  "transportVncEncoding": "The server sent an unnegotiated VNC encoding.",
+  "@transportVncEncoding": {
+    "description": "The VNC server used an encoding that was not negotiated."
+  },
+  "transportVncClipboardTooLarge": "The VNC clipboard is too large.",
+  "@transportVncClipboardTooLarge": {
+    "description": "A VNC clipboard update exceeds the size cap."
+  },
+  "transportVncUnknownMessage": "Unknown VNC server message.",
+  "@transportVncUnknownMessage": {
+    "description": "The VNC server sent an unrecognized message type."
+  },
+  "transportVncContextExpired": "VNC authorization is no longer valid.",
+  "@transportVncContextExpired": {
+    "description": "VNC open was cancelled or locked."
+  },
+  "transportVncClosed": "VNC is already closed.",
+  "@transportVncClosed": {
+    "description": "A VNC write was attempted after close."
+  },
+  "transportErrorVncConnect": "VNC connection failed. Check the address, password, and server authentication method.",
+  "@transportErrorVncConnect": {
+    "description": "Generic VNC connection failure."
+  },
+  "transportErrorVncEnded": "The VNC connection ended or received invalid data.",
+  "@transportErrorVncEnded": {
+    "description": "The VNC update loop ended unexpectedly."
+  },
+  "transportErrorSerialAndroid": "Android does not provide local serial ports.",
+  "@transportErrorSerialAndroid": {
+    "description": "Serial ports are unavailable on Android."
+  },
+  "transportErrorSerialLibrary": "Could not load libserialport. Install the system serial library.",
+  "@transportErrorSerialLibrary": {
+    "description": "The native serial library could not be opened."
+  },
+  "transportErrorSerialInvalid": "Invalid serial port settings.",
+  "@transportErrorSerialInvalid": {
+    "description": "Serial path or framing values are invalid."
+  },
+  "transportErrorSerialOperation": "Serial operation failed ({code}). Check the device, whether it is in use, and permissions.",
+  "@transportErrorSerialOperation": {
+    "description": "libserialport returned an error code.",
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "transportErrorSerialClosed": "The serial port is closed.",
+  "@transportErrorSerialClosed": {
+    "description": "A write was attempted after the serial port closed."
+  },
+  "transportErrorSerialWriteLimit": "Serial input exceeds the 64 KiB limit.",
+  "@transportErrorSerialWriteLimit": {
+    "description": "A serial write exceeds the per-write byte cap."
+  },
+  "transportErrorSerialClosedUnknown": "The serial port closed; the input result is unknown.",
+  "@transportErrorSerialClosedUnknown": {
+    "description": "The serial port closed while a write was in flight."
+  },
+  "transportErrorSerialWriteTimeout": "Serial write timed out; some data may have been sent.",
+  "@transportErrorSerialWriteTimeout": {
+    "description": "A serial write did not finish within its deadline."
+  },
+  "transportErrorAgentAndroid": "Android does not provide a desktop ssh-agent.",
+  "@transportErrorAgentAndroid": {
+    "description": "Desktop ssh-agent is unavailable on Android."
+  },
+  "transportErrorAgentLength": "Invalid ssh-agent request length.",
+  "@transportErrorAgentLength": {
+    "description": "An ssh-agent request was empty or too large."
+  },
+  "transportErrorAgentSocket": "SSH_AUTH_SOCK was not found. Start ssh-agent and load a key.",
+  "@transportErrorAgentSocket": {
+    "description": "The ssh-agent socket path is empty."
+  },
+  "transportErrorAgentIncomplete": "Incomplete ssh-agent response.",
+  "@transportErrorAgentIncomplete": {
+    "description": "The ssh-agent stream ended before a full response."
+  },
+  "transportErrorAgentResponseTooLarge": "ssh-agent response is too large.",
+  "@transportErrorAgentResponseTooLarge": {
+    "description": "The ssh-agent response exceeds the size cap."
+  },
+  "transportErrorAgentResponseLength": "Invalid ssh-agent response length.",
+  "@transportErrorAgentResponseLength": {
+    "description": "The ssh-agent response length field is out of range."
+  },
+  "transportErrorAgentListRejected": "ssh-agent refused to list keys.",
+  "@transportErrorAgentListRejected": {
+    "description": "The ssh-agent identities request was rejected."
+  },
+  "transportErrorAgentTooManyKeys": "ssh-agent has too many keys.",
+  "@transportErrorAgentTooManyKeys": {
+    "description": "The ssh-agent key count exceeds the cap."
+  },
+  "transportErrorAgentSignRejected": "ssh-agent refused to sign.",
+  "@transportErrorAgentSignRejected": {
+    "description": "The ssh-agent sign request was rejected."
+  },
+  "transportErrorAgentAlgorithmMismatch": "ssh-agent signature algorithm does not match.",
+  "@transportErrorAgentAlgorithmMismatch": {
+    "description": "The ssh-agent returned a different signature type."
+  },
+  "transportErrorAgentNoKeys": "ssh-agent has no supported keys loaded.",
+  "@transportErrorAgentNoKeys": {
+    "description": "No usable key was found in ssh-agent."
+  },
+  "transportErrorAgentTruncated": "Agent data is truncated.",
+  "@transportErrorAgentTruncated": {
+    "description": "An ssh-agent response ended mid-field."
+  },
+  "transportErrorAgentFieldTruncated": "Agent field is truncated.",
+  "@transportErrorAgentFieldTruncated": {
+    "description": "An ssh-agent string field exceeds the remaining data."
+  },
+  "transportErrorAgentPipePath": "Windows ssh-agent accepts only a local \\\\.\\pipe\\ named pipe.",
+  "@transportErrorAgentPipePath": {
+    "description": "The ssh-agent path is not a local Windows named pipe."
+  },
+  "transportErrorAgentBusy": "Too many ssh-agent requests. Try again shortly.",
+  "@transportErrorAgentBusy": {
+    "description": "The local ssh-agent request cap was reached."
+  },
+  "transportErrorAgentTimeout": "ssh-agent request timed out.",
+  "@transportErrorAgentTimeout": {
+    "description": "An ssh-agent request exceeded its deadline."
+  },
+  "transportErrorAgentPipeConnect": "Could not connect to the local ssh-agent (Windows {code}). Start the OpenSSH Authentication Agent and load a key.",
+  "@transportErrorAgentPipeConnect": {
+    "description": "Opening the Windows ssh-agent pipe failed.",
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "transportErrorAgentPipeBusyTimeout": "The ssh-agent pipe is busy; connection timed out.",
+  "@transportErrorAgentPipeBusyTimeout": {
+    "description": "The Windows ssh-agent pipe stayed busy past the deadline."
+  },
+  "transportErrorAgentEvent": "Could not create the ssh-agent pipe event.",
+  "@transportErrorAgentEvent": {
+    "description": "Windows event creation for overlapped IO failed."
+  },
+  "transportErrorAgentPipeIo": "ssh-agent pipe read/write failed (Windows {code}).",
+  "@transportErrorAgentPipeIo": {
+    "description": "An overlapped Windows pipe operation failed.",
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "transportErrorAgentPipeIncomplete": "Incomplete ssh-agent response (Windows {code}).",
+  "@transportErrorAgentPipeIncomplete": {
+    "description": "An overlapped pipe operation ended without a full response.",
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "transportErrorAgentPipeShort": "Incomplete ssh-agent response.",
+  "@transportErrorAgentPipeShort": {
+    "description": "A Windows pipe transfer returned no bytes or too many."
+  },
+  "transportTunnelLocal": "{listen} → {target}",
+  "@transportTunnelLocal": {
+    "description": "Local forwarding description.",
+    "placeholders": {
+      "listen": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "transportTunnelRemote": "Remote {listen} → {target}",
+  "@transportTunnelRemote": {
+    "description": "Remote forwarding description.",
+    "placeholders": {
+      "listen": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "transportTunnelDynamic": "SOCKS5 · {listen}",
+  "@transportTunnelDynamic": {
+    "description": "Dynamic SOCKS5 forwarding description.",
+    "placeholders": {
+      "listen": {
+        "type": "String"
+      }
+    }
+  },
+  "transportErrorRemoteForwardRejected": "The server rejected the remote forward.",
+  "@transportErrorRemoteForwardRejected": {
+    "description": "A remote port forward could not be established."
+  },
+  "transportInputContextExpired": "Input context is no longer valid. Type again.",
+  "@transportInputContextExpired": {
+    "description": "Queued terminal input belongs to an expired context."
+  },
+  "transportInputQueueFull": "The input queue is full; this input was not accepted.",
+  "@transportInputQueueFull": {
+    "description": "Terminal input queue or byte budget is full."
+  },
+  "transportInputStateUnknown": "Input state is unknown or no longer valid. Check the terminal and type again.",
+  "@transportInputStateUnknown": {
+    "description": "A queued terminal input failed while being written."
+  },
+  "transportInputDiscarded": "Queued input was discarded and will not be replayed.",
+  "@transportInputDiscarded": {
+    "description": "Queued terminal input invalidated by lock or close."
+  },
+  "transportSampleLinuxOnly": "Resource collection only supports Linux hosts.",
+  "@transportSampleLinuxOnly": {
+    "description": "The remote sample command reported a non-Linux host."
+  },
+  "transportSampleMissingCpu": "The CPU sample is missing.",
+  "@transportSampleMissingCpu": {
+    "description": "Parsed sample had no cpu line."
+  },
+  "transportSampleInvalidCpu": "The CPU sample is invalid.",
+  "@transportSampleInvalidCpu": {
+    "description": "Parsed CPU line had too few counters."
+  },
+  "transportProbeCommandFailed": "Sampling command failed (exit code {code})",
+  "@transportProbeCommandFailed": {
+    "description": "The session probe command exited non-zero without stderr.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "transportProbeSessionClosed": "The status panel is closed.",
+  "@transportProbeSessionClosed": {
+    "description": "The session status panel was disposed."
+  },
+  "transportProbeSessionUnavailable": "The session is unavailable.",
+  "@transportProbeSessionUnavailable": {
+    "description": "The bound terminal session cannot run commands."
+  },
+  "workspaceLibraryTab": "Host library",
+  "workspaceHomeTab": "Home",
+  "workspaceHomeTitle": "Home",
+  "workspaceHomeSubtitle": "Connect to a host, or resume a recent session.",
+  "workspaceNewConnection": "New connection",
+  "workspaceNewConnectionHint": "host, host:port, user@host:port or [IPv6]",
+  "workspaceNewConnectionDraftNote": "Opens an unsaved draft. Nothing is saved or connected until you choose save.",
+  "workspaceSearchOnlyHint": "This text is not an explicit target, so it only filters saved hosts.",
+  "workspaceSavedHosts": "Saved hosts",
+  "workspaceMatchCount": "{count} shown",
+  "@workspaceMatchCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceNoSavedHosts": "No saved hosts yet.",
+  "workspaceNoHostMatch": "No saved host matches this search.",
+  "workspaceNoHosts": "This vault has no saved hosts.",
+  "workspaceClearSearch": "Clear search",
+  "workspaceLocalEntries": "Local",
+  "workspaceLocalEntriesNote": "Does not use the vault",
+  "workspaceLocalTerminal": "Local terminal",
+  "workspaceSerial": "Serial",
+  "workspaceRecent": "Recent connections",
+  "workspaceRecentNote": "Last 50, this device only",
+  "workspaceClearHistory": "Clear",
+  "workspaceHistoryStorage": "Encrypted on this device. Not synced and never reconnected automatically.",
+  "workspaceNoRecent": "No recent connections.",
+  "workspaceOpenRecent": "Open",
+  "workspaceRemoveRecent": "Remove from history",
+  "workspaceQuickSwitch": "Quick switch",
+  "workspaceQuickSwitchShortcut": "Ctrl+Shift+K",
+  "workspaceQuickSwitchSession": "{status}",
+  "@workspaceQuickSwitchSession": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceSettings": "Settings",
+  "workspaceCloseSettings": "Close settings",
+  "workspaceSettingsSubtitle": "Local preferences and sync",
+  "workspaceStatusSettings": "Settings · local preferences and sync",
+  "workspaceStatusHome": "Home",
+  "workspaceStatusLibrary": "{hosts} hosts",
+  "@workspaceStatusLibrary": {
+    "placeholders": {
+      "hosts": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceStatusCounts": "{hosts} hosts · {scripts} scripts",
+  "@workspaceStatusCounts": {
+    "placeholders": {
+      "hosts": {
+        "type": "int"
+      },
+      "scripts": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceReady": "Ready",
+  "workspaceKindTerminal": "Terminal",
+  "workspaceStatusSession": "{kind} · {title} · {status}",
+  "@workspaceStatusSession": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceStatusSessionCompact": "{kind} · {status}",
+  "@workspaceStatusSessionCompact": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceProbeDisabled": "Probe disabled",
+  "workspaceRetryProbe": "Retry probe",
+  "workspaceCloseFailed": "Close did not finish. Try again.",
+  "workspaceHistoryUnchanged": "History unchanged.",
+  "workspaceCloseSplitTitle": "Close both sessions?",
+  "workspaceCloseSplitBody": "This closes {names}.",
+  "@workspaceCloseSplitBody": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceSplitChoose": "Choose a session to split",
+  "workspaceSplitFromHosts": "Open a new session from the host library",
+  "workspacePaneSemantic": "{title}, {state}",
+  "@workspacePaneSemantic": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "workspacePaneCurrent": "current pane",
+  "workspacePaneSplit": "split pane",
+  "workspaceLock": "Lock",
+  "workspaceLockApp": "Lock app",
+  "workspaceLockUnavailable": "Set a master password to lock",
+  "workspaceNavigationMenu": "Resource navigation",
+  "workspaceHideNavigation": "Hide navigation",
+  "workspaceShowNavigation": "Show navigation",
+  "workspaceResourceHosts": "Hosts",
+  "workspaceResourceKeys": "Keys",
+  "workspaceResourceTunnels": "Port forwarding",
+  "workspaceResourceScripts": "Scripts",
+  "workspaceResourceKnownHosts": "Known hosts",
+  "workspaceResourceLogs": "Logs",
+  "workspaceAllHosts": "All hosts",
+  "workspaceImportConfig": "Import",
+  "workspaceNewHost": "New host",
+  "workspaceSearchHostsHint": "Search hosts",
+  "workspaceClearHostSearch": "Clear host search",
+  "workspaceAllGroups": "All groups",
+  "workspaceSavedHostCount": "{count} saved",
+  "@workspaceSavedHostCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceFilteredHostCount": "{count} of {total}",
+  "@workspaceFilteredHostCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceHostCardSemantic": "{protocol}, {username} at {address}:{port}",
+  "@workspaceHostCardSemantic": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      },
+      "username": {
+        "type": "String"
+      },
+      "address": {
+        "type": "String"
+      },
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceSelected": "Selected",
+  "workspaceBackToHosts": "Back to hosts",
+  "workspaceEdit": "Edit",
+  "workspaceConnect": "Connect",
+  "workspaceDetailEmpty": "Select a host to see details.",
+  "workspaceDetailEmptyHint": "Tap a host to open details.",
+  "workspaceCredentialNone": "No saved credential",
+  "workspaceCredentialSaved": "Saved and hidden",
+  "workspaceCredential": "Credential",
+  "workspaceAuthMethod": "Authentication",
+  "workspaceAuthTelnet": "Telnet",
+  "workspaceAuthAgent": "ssh-agent",
+  "workspaceAuthKey": "Private key",
+  "workspaceAuthPassword": "Password",
+  "workspaceAuthNone": "None",
+  "workspaceFieldName": "Name",
+  "workspaceFieldProtocol": "Protocol",
+  "workspaceFieldAddress": "Address",
+  "workspaceFieldPort": "Port",
+  "workspaceFieldUsername": "Username",
+  "workspaceFieldGroup": "Group",
+  "workspaceSectionConnection": "Connection",
+  "workspaceSectionAuth": "Authentication",
+  "workspaceSectionStatus": "Server status",
+  "workspaceSectionJumps": "Jump hosts",
+  "workspaceProbeSetting": "Periodic status probe",
+  "workspaceProbeOn": "On",
+  "workspaceProbeOff": "Off",
+  "workspaceJumpMissing": "Missing jump host",
+  "workspaceUngrouped": "Ungrouped",
+  "workspaceOpenHostOverview": "Host list",
+  "workspaceNewLocalSession": "Local terminal",
+  "workspaceRecentSubtitle": "{kind} · {time} · {count} connections",
+  "@workspaceRecentSubtitle": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceTerminalOutputKept": "{status}. Terminal output is preserved.",
+  "@workspaceTerminalOutputKept": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceReconnect": "Reconnect",
+  "workspaceReconnecting": "Reconnecting…",
+  "workspaceFilesNeedSsh": "File transfer needs an SSH host.",
+  "workspaceProtocolChangedReopen": "The host protocol changed. Reopen it from the host library.",
+  "workspaceProbeCpuUnknown": "CPU — · Memory —",
+  "workspaceProbeUptime": "Uptime {value}",
+  "@workspaceProbeUptime": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceProbeSampling": "Sampling",
+  "workspaceLockNeedsUnlock": "Unlock salp first",
+  "workspaceRecoveryCleaned": "The previous download was interrupted; cleaned {count} temporary files.",
+  "@workspaceRecoveryCleaned": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceRecoveryUncertain": "{count} files have an unknown completion state; check the destination.",
+  "@workspaceRecoveryUncertain": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceRecoveryPending": "{count} temporary files cannot be cleaned yet; restore destination access and reopen the app.",
+  "@workspaceRecoveryPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceDismiss": "Got it",
+  "workspaceProbePausedHidden": "App hidden; sampling paused",
+  "workspaceProbePausedLocked": "App locked; waiting for manual retry",
+  "workspaceMasterPasswordIncorrect": "Incorrect master password",
+  "workspaceRecentRecordFailed": "Connected, but the recent record could not be saved.",
+  "workspaceVncConfirmTitle": "Connect to unencrypted VNC?",
+  "workspaceVncConfirmBody": "Direct VNC video and keyboard input are unencrypted, and legacy password authentication is weak. Use it only on a trusted network or configure an SSH jump host.",
+  "workspaceRdpCertTitle": "Verify RDP certificate",
+  "workspaceRdpCertBody": "The system cannot trust this certificate automatically. Verify the details below through a trusted channel; confirmation applies only to this connection.\n\n{details}",
+  "@workspaceRdpCertBody": {
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceHostActions": "Host actions",
+  "workspaceDeleteHostTitle": "Delete host?",
+  "workspaceDeleteHostBody": "{host}\nThis removes the host configuration and saved credentials, not remote data.",
+  "@workspaceDeleteHostBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceJumpHostInUse": "This host is still used as a jump host; update those paths first.",
+  "workspaceDeleteIncomplete": "Delete did not finish; the existing configuration was preserved.",
+  "workspaceConnectDesktop": "Connect desktop",
+  "workspaceConnectTerminal": "Connect terminal",
+  "workspaceOpenFileTransfer": "Open file transfer",
+  "workspaceDuplicateConfig": "Duplicate configuration",
+  "workspaceHostHighlight": "Highlight rules for this host",
+  "workspaceDelete": "Delete",
+  "workspaceSplitLayout": "Split and layout",
+  "workspaceSplitApart": "Separate split",
+  "workspaceSplitAxis": "Switch split direction",
+  "workspaceClosePane": "Close this pane",
+  "workspaceCloseCurrentPane": "Close current pane",
+  "workspaceLocalHost": "This machine",
+  "workspaceSshTunnel": "SSH tunnel",
+  "workspaceFindTerminalShortcut": "Find in terminal (Ctrl+Shift+F)",
+  "workspaceOpenSftpTab": "Open a separate SFTP tab",
+  "workspaceToggleSplit": "Toggle split",
+  "workspaceSessionTools": "Session tools",
+  "workspaceSplit": "Split",
+  "workspaceCopySelectionShortcut": "Copy selection ({shortcut})",
+  "@workspaceCopySelectionShortcut": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
+  "workspacePasteShortcut": "Paste ({shortcut})",
+  "@workspacePasteShortcut": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceSelectAllShortcut": "Select all output ({shortcut})",
+  "@workspaceSelectAllShortcut": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceFindTerminal": "Find in terminal",
+  "workspaceCommandSnippets": "Command snippets",
+  "workspaceStartEncryptedLog": "Start local encrypted log",
+  "workspaceStopLogging": "Stop logging",
+  "workspaceViewLocalLogs": "View local logs",
+  "workspaceLogRecordTitle": "Record this session's output?",
+  "workspaceLogRecordBody": "{policy} Change this in “View local logs → Log settings”.",
+  "@workspaceLogRecordBody": {
+    "placeholders": {
+      "policy": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceLogCreateFailed": "Could not create the log",
+  "workspaceCloseBanner": "Dismiss",
+  "workspaceCloseSession": "Close session",
+  "workspaceCloseSplitSession": "Close split session",
+  "workspaceSessionUnavailable": "Session unavailable",
+  "workspaceSystemLockTitle": "Waiting for system unlock",
+  "workspaceSystemLockBody": "Connections are preserved; waiting for the system session to resume (depends on the OS lock policy).",
+  "workspaceLockedTitle": "salp is locked",
+  "workspaceSystemAuthNoPassword": "No app master password is set. salp only observes system session lock/unlock events and waits for the system session to resume.",
+  "workspaceSystemAuthEventsCannotVerify": "These events cannot verify that a credential challenge occurred. Without an app master password, this path depends on the system lock-screen security policy.",
+  "workspaceSystemAuthRecommend": "Enable a system lock-screen credential (password, PIN, biometrics, etc.), then lock and unlock the system session.",
+  "workspaceSystemAuthAppVerification": "For app-level verification, set a master password before locking.",
+  "workspaceSystemAuthConnectionsPreserved": "Connections are preserved; waiting for the system session to resume. OS lock/unlock events only indicate session state changes, not completed credential verification.",
+  "workspaceLockKeepWorking": "Connections are preserved; unlock to continue working.",
+  "workspaceMasterPassword": "Master password",
+  "workspaceVerifying": "Verifying…",
+  "workspaceUnlock": "Unlock",
+  "workspaceUnlockFailed": "Incorrect master password or verification failed",
+  "workspaceUnlockStale": "Unlock expired; the app remains locked",
+  "hostEditorHostKeyFirstTitle": "Confirm the host key for the first connection",
+  "hostEditorHostKeyChangedTitle": "Host key changed",
+  "hostEditorHostKeyFirstBody": "Verify the fingerprint through a trusted channel. After saving, click connect again.",
+  "hostEditorHostKeyChangedBody": "Connection blocked. Verify why the key changed; after saving the new key, reconnect.",
+  "hostEditorHostKeyPrevious": "Previously saved key",
+  "hostEditorCancel": "Cancel",
+  "hostEditorTrustAndSaveKey": "Trust and save this key",
+  "hostEditorServerAuth": "Server authentication",
+  "hostEditorContinue": "Continue",
+  "hostEditorConfirm": "Confirm",
+  "hostEditorOk": "OK",
+  "hostEditorCopyName": "Copy of {label}",
+  "@hostEditorCopyName": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "hostEditorCopyNameIndex": "Copy {index} of {label}",
+  "@hostEditorCopyNameIndex": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "hostEditorAddressRequired": "Enter a host name or IP address",
+  "hostEditorAddressInvalid": "The address must not contain a protocol, path, username or spaces",
+  "hostEditorPortInvalid": "The port must be an integer from 1 to 65535",
+  "hostEditorUsernameRequired": "Enter the login username",
+  "hostEditorJumpUnavailable": "An unavailable jump host is selected. Remove or reselect it before saving.",
+  "hostEditorEditExpired": "This edit is no longer valid. Close the editor and open it again.",
+  "hostEditorSaveFailed": "Save failed; check the system secure storage and disk space",
+  "hostEditorDiscardNewTitle": "Discard unsaved host?",
+  "hostEditorDiscardBody": "Closing discards these changes; saved hosts are unaffected.",
+  "hostEditorContinueEditing": "Continue editing",
+  "hostEditorDiscardChanges": "Discard changes",
+  "hostEditorSaveNewTitle": "Save new host?",
+  "hostEditorSaveChangesTitle": "Save unsaved changes?",
+  "hostEditorSaveChoiceBody": "Save these changes, discard them and continue, or return to editing.",
+  "hostEditorSave": "Save",
+  "hostEditorChooseGroup": "Choose an existing group",
+  "hostEditorCopyTitle": "Duplicate host",
+  "hostEditorCreateTitle": "New host",
+  "hostEditorEditTitle": "Edit host",
+  "hostEditorCopyNote": "Reuses the connection and authentication data of “{host}”, saved as an independently editable copy.",
+  "@hostEditorCopyNote": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "hostEditorSectionJumps": "Jump hosts",
+  "hostEditorProbeSubtitle": "Off by default; pauses after a failed sample and waits for manual retry.",
+  "hostEditorProbeInterval": "Probe interval",
+  "hostEditorSeconds": "{value} s",
+  "@hostEditorSeconds": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "hostEditorMinutes": "{value} min",
+  "@hostEditorMinutes": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "hostEditorProbePersistent": "Keeps a separate SSH connection; after an unexpected disconnect, retry manually.",
+  "hostEditorProbeRelease": "Releases the temporary SSH connection after each sample and reconnects next cycle.",
+  "hostEditorUseAgent": "Use this machine's ssh-agent",
+  "hostEditorUseAgentSubtitle": "Sign locally with already loaded keys",
+  "hostEditorPassword": "Password",
+  "hostEditorNoKey": "No private key selected",
+  "hostEditorKeyLoaded": "Private key loaded (encrypted at rest)",
+  "hostEditorKeyReadFailed": "Private key read failed, exceeded 1 MiB, or the authorization expired",
+  "hostEditorChooseKey": "Choose private key",
+  "hostEditorRemoveKey": "Remove private key",
+  "hostEditorPassphrase": "Private key passphrase",
+  "hostEditorProtocolPasswordOnly": "{protocol} uses password authentication only; SSH keys and the local ssh-agent are not used.",
+  "@hostEditorProtocolPasswordOnly": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "hostEditorTelnetNote": "Telnet has no built-in authentication; enter login credentials in the terminal after connecting.",
+  "hostEditorJumpHint": "Builds the SSH path in add order, up to 8 hosts.",
+  "hostEditorJumpMissingRow": "Jump host no longer exists",
+  "hostEditorChooseJump": "Choose SSH or Mosh host",
+  "hostEditorRemoveJump": "Remove jump host {index}",
+  "@hostEditorRemoveJump": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "hostEditorAddJump": "Add jump host",
+  "hostEditorSaving": "Saving…",
+  "hostEditorSaveHost": "Save host",
+  "hostEditorSaveAndConnect": "Save and connect",
+  "hostEditorUnsaved": "Unsaved"
+}

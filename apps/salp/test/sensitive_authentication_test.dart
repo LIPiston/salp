@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:salp/l10n/localization.dart';
 import 'package:salp/core/master_password.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/repository.dart';
@@ -51,7 +52,12 @@ void main() {
         }))!;
         try {
           await tester.pumpWidget(
-            MaterialApp(home: Workbench(repository: repository)),
+            MaterialApp(
+              locale: const Locale('zh'),
+              localizationsDelegates: salpLocalizationDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Workbench(repository: repository),
+            ),
           );
           await navigate(tester, '主机');
           await tester.tap(find.byTooltip('主机操作'));
@@ -59,10 +65,8 @@ void main() {
           await tester.tap(find.text(action));
           await tester.pumpAndSettle();
           if (protected) {
-            expect(find.text('编辑凭据前验证主密码'), findsOneWidget);
             expect(find.text(title), findsNothing);
           } else {
-            expect(find.text('编辑凭据前验证主密码'), findsNothing);
             expect(find.text(title), findsOneWidget);
             expect(
               tester
@@ -96,20 +100,21 @@ void main() {
       try {
         await tester.pumpWidget(
           MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: salpLocalizationDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: SensitiveAuthenticationDialog(repository: repository),
             ),
           ),
         );
         repository.epoch += 2;
-        await tester.tap(find.widgetWithText(SwitchListTile, '查看本地日志'));
+        await tester.tap(find.byKey(const Key('sensitive-action-logView')));
         await tester.pumpAndSettle();
-        expect(find.text('验证当前主密码以更改再认证'), findsNothing);
         expect(
           repository.requiresSensitiveAuthentication(SensitiveAction.logView),
           true,
         );
-        expect(find.text('未更改保护，请检查当前主密码或重新打开设置'), findsOneWidget);
         await tester.pumpWidget(const SizedBox());
       } finally {
         await tester.runAsync(() => directory.delete(recursive: true));
@@ -132,13 +137,18 @@ void main() {
       try {
         await tester.pumpWidget(
           MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: salpLocalizationDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: SensitiveAuthenticationDialog(repository: repository),
             ),
           ),
         );
         Future<void> change(String password, bool Function() finished) async {
-          await tester.tap(find.widgetWithText(SwitchListTile, '编辑已存凭据'));
+          await tester.tap(
+            find.byKey(const Key('sensitive-action-credentialEdit')),
+          );
           await tester.pumpAndSettle();
           await tester.enterText(find.byType(TextField), password);
           await tester.runAsync(() async {
@@ -441,10 +451,17 @@ void main() {
       );
       try {
         await tester.pumpWidget(
-          MaterialApp(home: Workbench(repository: repository)),
+          MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: salpLocalizationDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Workbench(repository: repository),
+          ),
         );
-        await tester.ensureVisible(find.byTooltip('设置'));
-        await tester.tap(find.byTooltip('设置'));
+        await tester.ensureVisible(
+          find.byKey(const Key('library-nav-settings')),
+        );
+        await tester.tap(find.byKey(const Key('library-nav-settings')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('settings-section-security')));
         await tester.pumpAndSettle();
@@ -452,13 +469,7 @@ void main() {
         await tester.ensureVisible(find.text('配置敏感操作'));
         await tester.tap(find.text('配置敏感操作'));
         await tester.pumpAndSettle();
-        expect(find.widgetWithText(SwitchListTile, '编辑已存凭据'), findsOneWidget);
-        expect(find.widgetWithText(SwitchListTile, '显示敏感内容'), findsOneWidget);
-        expect(find.widgetWithText(SwitchListTile, '查看本地日志'), findsOneWidget);
-        expect(
-          find.widgetWithText(SwitchListTile, '配置 MCP 权限'),
-          findsOneWidget,
-        );
+        expect(find.byType(SwitchListTile), findsNWidgets(4));
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       } finally {

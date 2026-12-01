@@ -1,0 +1,2915 @@
+{
+  "@@locale": "zh",
+  "appName": "salp",
+  "appRetry": "重试",
+  "appOpeningVaultError": "无法打开系统安全存储或本地保险库。请解锁系统密钥库后重试；已有数据会保留。",
+  "appTemporaryFilesPending": "{count} 个临时文件暂时无法清理，请恢复目标目录访问后重新打开应用。",
+  "auxCommonBack": "返回",
+  "auxCommonCancel": "取消",
+  "auxCommonClose": "关闭",
+  "auxCommonConfirm": "确定",
+  "auxBackgroundTitle": "自定义背景",
+  "auxBackgroundDescription": "图片保存在本机。在线图片仅在点击应用时下载。",
+  "auxBackgroundChooseImage": "选择本机图片",
+  "auxBackgroundRemove": "移除背景",
+  "auxBackgroundUrlLabel": "在线图片 URL",
+  "auxBackgroundUrlHint": "https://…/image.png",
+  "auxBackgroundApplyUrl": "应用在线图片",
+  "auxBackgroundLoading": "正在读取与验证图片…",
+  "auxBackgroundUpdateFailed": "背景未更新，已保留原图片",
+  "auxBackgroundPreview": "背景预览 · Terminal 0123456789",
+  "auxBackgroundOpacity": "不透明度 {percent}%",
+  "@auxBackgroundOpacity": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "auxBackgroundBlur": "模糊 {px} px",
+  "@auxBackgroundBlur": {
+    "placeholders": {
+      "px": {
+        "type": "int"
+      }
+    }
+  },
+  "auxBackgroundScopeLabel": "应用范围",
+  "auxBackgroundScopeWorkspace": "工作台",
+  "auxBackgroundScopeTerminal": "终端",
+  "auxBackgroundScopeBoth": "工作台与终端",
+  "auxBackgroundFitLabel": "显示方式",
+  "auxBackgroundFitCover": "填充",
+  "auxBackgroundFitContain": "适应",
+  "auxBackgroundFitTile": "平铺",
+  "auxFontTitleTerminal": "选择终端字体",
+  "auxFontTitleUi": "选择界面字体",
+  "auxFontSearchLabel": "搜索系统字体",
+  "auxFontShowAll": "显示全部字体",
+  "auxFontShowAllHint": "默认只列出已确认的等宽字体",
+  "auxFontLoading": "正在加载字体…",
+  "auxFontReadFailed": "无法读取系统字体，请重试",
+  "auxFontLoadFailed": "字体无法加载，已保留原选择",
+  "auxFontSystemDefault": "系统默认",
+  "auxFontReading": "正在读取系统字体…",
+  "auxFontCurrentUnavailable": "{family} · 当前不可用",
+  "@auxFontCurrentUnavailable": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      }
+    }
+  },
+  "auxFontFallback": "使用系统字体回退",
+  "auxFontMonospaceHint": "等宽 · Aa 中文 0123456789",
+  "auxFontProportionalHint": "Aa 中文 0123456789",
+  "auxFontRefresh": "刷新列表",
+  "auxHighlightTitleGlobal": "终端规则着色",
+  "auxHighlightTitleHost": "此主机的着色规则",
+  "auxHighlightInherit": "继承全局规则",
+  "auxHighlightInheritHint": "预览使用全局规则；关闭继承后可保存独立规则。",
+  "auxHighlightEnable": "启用规则着色",
+  "auxHighlightEnableHint": "保留程序显式 ANSI 颜色，仅改变显示",
+  "auxHighlightOrderInfo": "按列表顺序匹配，先匹配的规则优先。正则在独立任务中计算，超时仅停用当前会话着色。",
+  "auxHighlightRuleLimit": "最多 64 条规则",
+  "auxHighlightInvalid": "规则无效",
+  "auxHighlightSaveFailed": "保存失败或授权失效",
+  "auxHighlightRegex": "正则",
+  "auxHighlightLiteral": "字面量",
+  "auxHighlightWholeLine": "整行",
+  "auxHighlightSegment": "匹配段",
+  "auxHighlightRaise": "提高优先级",
+  "auxHighlightDelete": "删除规则",
+  "auxHighlightPatternLabel": "匹配内容或正则",
+  "auxHighlightRegexExpression": "正则表达式",
+  "auxHighlightWholeLineToggle": "整行着色",
+  "auxHighlightColorRed": "红",
+  "auxHighlightColorYellow": "黄",
+  "auxHighlightColorTeal": "青绿",
+  "auxHighlightColorBlue": "蓝",
+  "auxHighlightColorPurple": "紫",
+  "auxHighlightAddPreview": "添加并预览",
+  "auxHighlightSave": "保存规则",
+  "auxImportIncludeLocalOnly": "Include目前仅支持本地文件目录",
+  "auxImportChooseScopeFailed": "选择目录失败或授权已失效",
+  "auxImportWindowClosed": "窗口已关闭",
+  "auxImportIncludeLocalFile": "Include仅支持本地文件",
+  "auxImportReadFailed": "读取或解析失败，未修改现有配置",
+  "auxImportCommitFailed": "导入失败，现有配置已保留",
+  "auxImportConflictSuffix": "（导入）",
+  "auxImportBackToHosts": "返回主机",
+  "auxImportTitle": "导入主机配置",
+  "auxImportChooseIncludeDir": "选择 Include 允许目录（可选）",
+  "auxImportAllowedDir": "允许目录：{path}",
+  "@auxImportAllowedDir": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "auxImportIncludeInfo": "只展开文件顶部Include；相对路径及~/以所选目录为根，常规用户配置选择.ssh目录。条件Include、越界或循环会停止预览。",
+  "auxImportChooseFile": "选择配置文件",
+  "auxImportInfo": "仅导入预览中列出的主机字段。密码和私钥不会自动读取；同名主机保留双方。",
+  "auxImportNyaTermInfo": "支持 NyaTerm version 1 JSON 中的 SSH/Telnet 主机。加密 .nya 备份不支持，请在来源应用转换为可读 JSON；凭据和引用需手动配置。",
+  "auxImportWindTermInfo": "支持 WindTerm user.sessions 中的 SSH/Telnet 主机。加密登录信息和凭据引用需手动配置。",
+  "auxImportHostsReady": "{count, plural, =0{没有可导入的主机} other{{count} 台主机可以导入}}",
+  "@auxImportHostsReady": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auxImportWarnings": "{count} 项未导入或需确认",
+  "@auxImportWarnings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auxImportHostSubtitle": "{protocol} · {target} · 跳板 {jumps}",
+  "@auxImportHostSubtitle": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      },
+      "jumps": {
+        "type": "int"
+      }
+    }
+  },
+  "auxImportImporting": "导入中…",
+  "auxImportCommit": "导入预览中的主机",
+  "auxLogsTitle": "终端日志设置",
+  "auxLogsIntro": "只在主动开启的会话中记录。设置和敏感词仅在本机加密保存，不同步。脱敏设置用于下次开启的日志，不会修改已有日志。保留期和总量清理会立即应用，活动日志停止后可清理。",
+  "auxLogsRetention": "保留期限",
+  "auxLogsDays": "{days} 天",
+  "@auxLogsDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "auxLogsMaxTotal": "日志总量上限",
+  "auxLogsRedact": "脱敏敏感词",
+  "auxLogsSecretsLabel": "字面敏感词（每行一个）",
+  "auxLogsSecretsHelp": "最多32个，每词最多256字符；区分大小写，保留空格，不使用正则",
+  "auxLogsRedactNote": "仅替换完全匹配的敏感词；未配置的机密仍可能被记录。脱敏仅影响日志，不改变终端显示。",
+  "auxLogsNeedSecret": "开启脱敏时请至少填写一个敏感词",
+  "auxLogsSaveFailed": "保存或清理失败；请检查日志设置",
+  "auxLogsSave": "保存设置",
+  "auxQuickSwitchTitle": "快速切换",
+  "auxQuickSwitchClose": "关闭快速切换",
+  "auxQuickSwitchSearch": "搜索会话、主机或操作",
+  "auxQuickSwitchNoMatches": "没有匹配项，试试名称、地址或分组",
+  "auxQuickSwitchFooter": "↑ ↓ 选择 · Enter 打开 · Esc 关闭",
+  "auxSensitivePasswordLabel": "当前主密码",
+  "auxSensitivePolicyChanged": "保护设置已变化",
+  "auxSensitiveAuthFailed": "主密码不正确或授权已失效，请重试",
+  "auxSensitiveVerifyChange": "验证当前主密码以更改再认证",
+  "auxSensitiveChangeFailed": "未更改保护，请检查当前主密码或重新打开设置",
+  "auxSensitiveTitle": "敏感操作再认证",
+  "auxSensitiveIntro": "各类默认开启；设置主密码后生效。更改开关需验证当前主密码。关闭仅跳过该类再次验证，保险库和日志仍加密，应用锁定与同步验证继续生效。普通连接不增加主密码验证。",
+  "auxSensitiveNeedMaster": "请先返回设置创建主密码；纯本地使用仍可不设置。",
+  "auxSerialTitle": "串口终端",
+  "auxSerialIntro": "配置仅保存在本机，不同步设备路径。载入配置后点击打开串口连接。",
+  "auxSerialLoad": "载入：{name}",
+  "@auxSerialLoad": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "auxSerialDeleteProfile": "删除{name}",
+  "@auxSerialDeleteProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "auxSerialProfileName": "配置名称",
+  "auxSerialSaveProfile": "保存当前配置",
+  "auxSerialChooseDevice": "选择设备或填写设备路径",
+  "auxSerialRefreshDevices": "刷新设备",
+  "auxSerialDevicePath": "设备路径",
+  "auxSerialDeviceHint": "/dev/ttyUSB0 或 COM3",
+  "auxSerialBaud": "波特率",
+  "auxSerialDataBits": "数据位",
+  "auxSerialStopBits": "停止位",
+  "auxSerialParity": "校验",
+  "auxSerialFlow": "流控制",
+  "auxSerialNone": "无",
+  "auxSerialOdd": "奇校验",
+  "auxSerialEven": "偶校验",
+  "auxSerialMark": "标记校验",
+  "auxSerialSpace": "空格校验",
+  "auxSerialLoadFailed": "配置不可读取或授权已失效",
+  "auxSerialReplaceTitle": "替换串口配置？",
+  "auxSerialReplaceBody": "将替换本机保存的“{name}”参数。",
+  "@auxSerialReplaceBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "auxSerialSaved": "已保存配置",
+  "auxSerialSaveFailed": "保存失败或授权已失效",
+  "auxSerialDeleteTitle": "删除串口配置？",
+  "auxSerialDeleteBody": "删除本机配置“{name}”。",
+  "@auxSerialDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "auxSerialDeleteFailed": "删除失败或授权已失效",
+  "auxSerialOpen": "打开串口",
+  "auxSerialInvalid": "请输入有效串口参数，并确认应用已解锁",
+  "auxServerStatusTitle": "服务器状态",
+  "auxServerStatusConnectingProbe": "正在建立采样通道…",
+  "auxServerStatusDisconnectedPaused": "连接已断开，状态面板已暂停",
+  "auxServerStatusUnsupported": "此会话不支持服务器状态（仅 SSH/Mosh）",
+  "auxServerStatusPaused": "面板已暂停",
+  "auxServerStatusDisconnected": "连接已断开",
+  "auxServerStatusMemory": "内存",
+  "auxServerStatusUptime": "运行 {uptime}",
+  "@auxServerStatusUptime": {
+    "placeholders": {
+      "uptime": {
+        "type": "String"
+      }
+    }
+  },
+  "auxServerStatusLoading": "正在采集…",
+  "auxServerStatusProcessCount": "{count} 项 · 最多 50 行",
+  "@auxServerStatusProcessCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auxServerStatusCollapsed": "默认折叠 · 展开后采集",
+  "auxServerStatusProcesses": "进程",
+  "auxServerStatusNoProcesses": "没有可显示的进程",
+  "auxServerStatusExpandProcesses": "展开后读取进程列表",
+  "auxServerStatusDockerCount": "{count} 个容器 · 最多 50 行",
+  "@auxServerStatusDockerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auxServerStatusNoContainers": "没有运行中的容器",
+  "auxServerStatusExpandContainers": "展开后读取容器列表",
+  "auxServerStatusRetry": "重试",
+  "auxSnippetsSessionChanged": "会话已变更",
+  "auxSnippetsInvalid": "请输入名称；片段不能超过 64 KiB",
+  "auxSnippetsDeleted": "已删除",
+  "auxSnippetsSaved": "已保存",
+  "auxSnippetsFailed": "操作未完成，请检查内容或重新打开片段",
+  "auxSnippetsNotConnected": "尚未连接",
+  "auxSnippetsSessionUnavailable": "会话不可用，请重新连接后打开片段",
+  "auxSnippetsTitle": "命令片段",
+  "auxSnippetsSearch": "搜索分组或名称",
+  "auxSnippetsAll": "全部",
+  "auxSnippetsUngrouped": "未分组",
+  "auxSnippetsNameLabel": "分组 / 名称",
+  "auxSnippetsNameHint": "维护 / 查看磁盘",
+  "auxSnippetsBodyLabel": "发送前预览并编辑内容",
+  "auxSnippetsNote": "粘贴会发送当前可见内容；片段中如含换行，远端可能立即执行。不会自动追加回车。",
+  "auxSnippetsDelete": "删除",
+  "auxSnippetsSave": "保存片段",
+  "auxSnippetsPaste": "粘贴到当前会话",
+  "auxSplitDragLabel": "拖动调整分屏大小",
+  "auxSyncTitle": "WebDAV 加密同步",
+  "auxSyncDescription": "同步主机、分组、密码、私钥和片段。外观偏好与主机密钥信任保留在本机。",
+  "auxSyncUrlLabel": "HTTPS 文件地址",
+  "auxSyncUrlHint": "https://example.com/dav/salp.vault",
+  "auxSyncUrlInfo": "填写现有目录中的同步地址；应用会创建相邻的加密版本目录。已有旧文件保留原样，请先升级所有设备。",
+  "auxSyncUsernameLabel": "WebDAV 用户名",
+  "auxSyncPasswordLabel": "WebDAV 密码或应用密码",
+  "auxSyncCredentialNote": "连接配置仅保存在本机加密保险库。服务器只能看到加密文件的大小和修改时间。",
+  "auxSyncPrepareTitle": "准备同步",
+  "auxSyncPrepareDescription": "点击“保存连接并预览”会保存上方配置，并连接服务器读取加密记录。",
+  "auxSyncMasterLabel": "应用主密码",
+  "auxSyncRemoteMasterLabel": "远端新主密码（通常留空）",
+  "auxSyncMasterNote": "其他设备更改主密码后，在此输入新密码；同步成功后本机也会改用新密码。主密码不会保存或发送给服务器。",
+  "auxSyncPreviewTitle": "同步预览",
+  "auxSyncPreviewSummary": "{local} 项本地记录 · {remote} 项远端记录 · {conflicts} 项冲突",
+  "@auxSyncPreviewSummary": {
+    "placeholders": {
+      "local": {
+        "type": "int"
+      },
+      "remote": {
+        "type": "int"
+      },
+      "conflicts": {
+        "type": "int"
+      }
+    }
+  },
+  "auxSyncPreviewNote": "独立修改会自动合并。冲突必须逐项选择，上传前会保存双方加密备份。",
+  "auxSyncBranchInfo": "{branch}\n左侧为本地及已确认的合并结果；右侧为本次远端分支。尚余 {remaining} 个分支，全部确认后才上传。",
+  "@auxSyncBranchInfo": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "auxSyncReveal": "显示详细内容（含密码、私钥）",
+  "auxSyncNoConflicts": "没有冲突，可以同步",
+  "auxSyncLocalConfirmed": "本地与已确认分支",
+  "auxSyncLocalVersion": "本地版本",
+  "auxSyncChooseVersion": "选择保留版本",
+  "auxSyncKeepMerged": "保留当前合并结果",
+  "auxSyncKeepLocal": "保留本地",
+  "auxSyncTakeBranch": "采用此分支",
+  "auxSyncKeepRemote": "保留远端",
+  "auxSyncBackupTitle": "本地加密备份",
+  "auxSyncRestoreBackup": "恢复同步备份",
+  "auxSyncNoBackup": "暂无记录。同步前会保存双方版本，恢复仅修改本机记录。",
+  "auxSyncMigrate": "迁移到新同步地址",
+  "auxSyncReprepare": "重新预览",
+  "auxSyncBusy": "处理中…",
+  "auxSyncPrepare": "保存连接并预览",
+  "auxSyncNextBranch": "确认并处理下一分支",
+  "auxSyncCommit": "同步已确认的版本",
+  "auxSyncPageClosed": "同步页面已关闭",
+  "auxSyncDiscardTitle": "放弃未提交的同步信息？",
+  "auxSyncDiscardBody": "关闭不会保存连接配置或连接服务器。",
+  "auxSyncContinueEditing": "继续编辑",
+  "auxSyncDiscard": "放弃修改",
+  "auxSyncNeedMaster": "请先在安全设置中创建主密码",
+  "auxSyncWrongMaster": "主密码不正确",
+  "auxSyncPreviewFailed": "无法完成同步预览；请检查连接和授权状态",
+  "auxSyncCompleted": "同步完成；双方同步前版本已保存在本地加密备份中",
+  "auxSyncCommitFailed": "同步未完成；本地数据与双方备份保留。请重新预览核对远端状态",
+  "auxSyncMigrated": "已填写新的同步地址。请输入主密码并预览，将当前本地记录发布到新地址；旧地址的全部历史继续保留。其他设备需改用这个新地址，再预览合并其离线修改。",
+  "auxSyncRestored": "已恢复本地记录，恢复前版本可撤销；远端尚未修改",
+  "auxSyncDeletedEntry": "删除此条目",
+  "auxSyncHostSummary": "{name}\n{endpoint}\n分组：{group}\n跳板：{jumps}\n凭据已隐藏",
+  "@auxSyncHostSummary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "endpoint": {
+        "type": "String"
+      },
+      "group": {
+        "type": "String"
+      },
+      "jumps": {
+        "type": "String"
+      }
+    }
+  },
+  "auxSyncSnippetHidden": "片段内容已隐藏；显示详细内容后可比较",
+  "auxSyncAuthExpired": "预览授权已失效，请重新打开同步",
+  "auxRestoreFailed": "恢复未完成；当前数据保留，请重试",
+  "auxRestoreHost": "主机：{name}",
+  "@auxRestoreHost": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "auxRestoreSnippet": "片段：{name}",
+  "@auxRestoreSnippet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "auxRestoreTitle": "恢复本地备份",
+  "auxRestoreIntro": "所选版本将替换本地主机、凭据和片段。恢复前版本会保留，可再次进入这里撤销恢复。下次同步前仍需预览确认。",
+  "auxRestoreBackupTime": "备份时间：{time}",
+  "@auxRestoreBackupTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "auxRestoreBackupSource": "备份来源：{source}",
+  "@auxRestoreBackupSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "auxRestoreVersionLabel": "选择版本",
+  "auxRestoreVersionLocal": "同步前的本地版本",
+  "auxRestoreVersionRemote": "同步前的远端版本",
+  "auxRestoreVersionUndo": "恢复前的版本（撤销恢复）",
+  "auxRestoreVersionBranch": "同步前的远端分支 {index}",
+  "@auxRestoreVersionBranch": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "auxRestoreCounts": "新增 {added} · 修改 {changed} · 移除 {removed}",
+  "@auxRestoreCounts": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "changed": {
+        "type": "int"
+      },
+      "removed": {
+        "type": "int"
+      }
+    }
+  },
+  "auxRestoreHidden": "凭据和片段内容已隐藏。",
+  "auxRestoreMore": "另有 {count} 项变更",
+  "@auxRestoreMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auxRestoreMasterLabel": "当前应用主密码",
+  "auxRestoreBusy": "恢复中…",
+  "auxRestoreCommit": "替换本地记录",
+  "auxTerminalSelectFirst": "请先选择终端输出",
+  "auxTerminalCopied": "已复制所选内容",
+  "auxTerminalClipboardWriteFailed": "无法写入剪贴板，请重试",
+  "auxTerminalClipboardEmpty": "剪贴板中没有可粘贴的文字",
+  "auxTerminalClipboardReadFailed": "无法读取剪贴板，请重试",
+  "auxTerminalCopy": "复制所选",
+  "auxTerminalPaste": "粘贴",
+  "auxTerminalSelectAll": "全选输出",
+  "auxTerminalSearch": "查找输出",
+  "auxTerminalNoMatches": "无匹配",
+  "auxTerminalCaseSensitive": "区分大小写",
+  "auxTerminalPreviousMatch": "上一处（Shift+Enter）",
+  "auxTerminalNextMatch": "下一处（Enter）",
+  "auxTerminalCloseSearch": "关闭查找（Esc）",
+  "auxTerminalSearchHint": "查找终端输出",
+  "auxVncHideKeyboard": "隐藏键盘",
+  "auxVncShowKeyboard": "显示键盘",
+  "auxVncScaleNote": "画面按窗口缩放 · 不同步剪贴板或重定向文件",
+  "auxTrayOpen": "打开 {app}",
+  "@auxTrayOpen": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "auxTrayQuit": "退出",
+  "mcpErrorAndroidUnsupported": "Android 不提供 MCP",
+  "mcpErrorAlreadyRunning": "MCP 已启动或正在切换状态",
+  "mcpErrorInvalidListen": "请输入有效监听IP与端口",
+  "mcpErrorNonLoopbackConfirmation": "非回环监听需要确认明文传输风险",
+  "mcpErrorAllowedHosts": "允许的主机必须为明确IP或域名，不含端口、通配符或路径",
+  "mcpErrorAllowedOrigins": "允许的Origin必须为完整http(s)来源，不含路径或通配符",
+  "mcpErrorStartCancelled": "MCP 启动已取消",
+  "mcpErrorLocked": "需要解锁 salp",
+  "mcpErrorStopped": "MCP 服务已停止",
+  "mcpErrorAgentRevoked": "agent 授权已撤销",
+  "mcpErrorUnauthorized": "需要有效 MCP 凭据",
+  "mcpErrorHostOrigin": "Host/Origin 不被允许",
+  "mcpErrorNoEndpoint": "无此端点",
+  "mcpErrorTooManyRequests": "请求过多",
+  "mcpErrorRequestTooLarge": "请求超过 128 KiB 上限",
+  "mcpErrorInvalidJsonRpc": "JSON-RPC 格式无效",
+  "mcpErrorClientContextExpired": "MCP 客户端上下文已失效，请重新初始化",
+  "mcpErrorClientContextLimit": "客户端上下文已达上限，请重启服务",
+  "mcpErrorUnsupportedMethod": "不支持的 MCP 方法",
+  "mcpErrorOperationFailed": "MCP 操作失败；不会自动重试",
+  "mcpErrorAuditUnavailable": "MCP审计已达容量或不可写，请重新启动MCP",
+  "mcpErrorScope": "目标不在当前 agent 授权范围",
+  "mcpErrorProtocol": "MCP 仅支持 SSH/Mosh 专用会话",
+  "mcpErrorSessionChanged": "会话上下文已变化，请重新申请操作",
+  "mcpErrorStructuredNeedsSsh": "结构化工具需要SSH专用会话",
+  "mcpErrorUnsupportedArgs": "包含不支持的参数，不允许本地文件路径",
+  "mcpErrorInputSize": "输入必须为 1–65536 字节",
+  "mcpErrorToolMissing": "工具不存在",
+  "mcpErrorNotApproved": "操作未获批准",
+  "mcpErrorSessionBusy": "此代理会话有操作进行中，请等待结果",
+  "mcpErrorSessionLimit": "代理会话已达 16 个上限",
+  "mcpErrorNotConnected": "会话尚未连接",
+  "mcpErrorApprovalChanged": "审批上下文已变化",
+  "mcpErrorCommandOwnership": "命令不属于此代理会话",
+  "mcpErrorStructuredConnection": "结构化操作需要已连接的 SSH 专用会话",
+  "mcpErrorCommandLimit": "请关闭旧命令，最多保留16个",
+  "mcpErrorCommandInvalid": "命令必须为1–32768字节且不含NUL",
+  "mcpErrorCommandTimeout": "命令提交超时，结果未知；不会自动重试",
+  "mcpErrorFileTimeout": "文件操作超时，可能部分完成；不会自动重试",
+  "mcpErrorUploadLimit": "最多保留4个上传，请先完成或取消",
+  "mcpErrorUploadManifest": "需要0–64MiB长度及小写SHA-256",
+  "mcpErrorUploadOwnership": "上传不属于此会话",
+  "mcpErrorUploadExpired": "上传已失效；请显式取消临时文件后重新开始",
+  "mcpErrorUploadOffset": "上传偏移或长度无效，必须按顺序发送最多64KiB",
+  "mcpErrorUploadTempChanged": "远端临时文件已变化",
+  "mcpErrorUploadIncomplete": "上传尚未完整，不会提交",
+  "mcpErrorUploadDigest": "SHA-256校验失败，不会提交",
+  "mcpErrorUploadTempType": "远端临时文件长度或类型已变化",
+  "mcpErrorUploadTempGrew": "远端临时文件变长，不会提交",
+  "mcpErrorUploadRemoteDigest": "远端文件SHA-256或长度不符，不会提交",
+  "mcpErrorListOffset": "目录偏移必须在0–10000",
+  "mcpErrorReadRange": "读取范围无效，单次最多64KiB",
+  "mcpErrorRegularOnly": "只读取普通文件",
+  "mcpErrorWriteSize": "单次文件写入最多64KiB",
+  "mcpErrorOverwriteBool": "overwrite必须为boolean",
+  "mcpErrorNoPosixRename": "服务器未声明posix-rename@openssh.com版本1，无法原子覆盖",
+  "mcpErrorOverwriteSource": "覆盖移动仅允许普通文件或符号链接，不移动目录或特殊文件",
+  "mcpErrorOverwriteTarget": "覆盖目标仅允许普通文件或符号链接，不删除目录或特殊文件",
+  "mcpErrorBatchSize": "批量操作必须为1–100项",
+  "mcpErrorBatchEntry": "批量条目无效",
+  "mcpErrorBatchKind": "仅支持移动或删除",
+  "mcpErrorBatchArgs": "批量条目参数无效",
+  "mcpErrorPathChoice": "必须提供{key}或{key}Base64之一",
+  "@mcpErrorPathChoice": {
+    "placeholders": {
+      "key": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpErrorRemotePath": "远端路径必须为1–4096字节且不含NUL",
+  "mcpErrorOutputOffset": "输出偏移无效",
+  "mcpExecutionInterrupted": "传输中断",
+  "mcpExecutionSent": "已发送",
+  "mcpExecutionSending": "发送中",
+  "mcpExecutionInteractiveUnknown": "交互输出区段，命令完成状态未知",
+  "mcpExecutionWaiting": "等待执行结果…",
+  "mcpExecutionInterruptedUnknown": "中断 · 结果未知",
+  "mcpExecutionExitUnknown": "退出状态未知",
+  "mcpExecutionExit": "exit {code}",
+  "@mcpExecutionExit": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpExecutionHeader": "AI #{sequence} · {client}",
+  "@mcpExecutionHeader": {
+    "placeholders": {
+      "sequence": {
+        "type": "int"
+      },
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpExecutionTruncated": "输出已截断（256 KiB）",
+  "mcpApprovalTitle": "{agent} 请求操作",
+  "@mcpApprovalTitle": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpApprovalSession": "专用会话 {sessionId}",
+  "@mcpApprovalSession": {
+    "placeholders": {
+      "sessionId": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpApprovalBytes": "字节数：{count}。不可见字节与反斜线以 \\xHH 显示。批准只适用于本次精确输入。",
+  "@mcpApprovalBytes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpApprovalWarning": "远端命令可能修改数据或使用远端网络与凭据。锁定、人工输入或会话变化后此审批失效。",
+  "mcpDeny": "拒绝",
+  "mcpApproveOnce": "仅批准这一次",
+  "mcpNameRequired": "请填写 agent 名称并选择主机范围",
+  "mcpYoloTitle": "允许这些主机免逐次审批？",
+  "mcpYoloBody": "YOLO 仅作用于所选主机。agent 可发送任意远端命令，可能删除数据或访问远端网络；主机密钥和应用锁定仍生效。",
+  "mcpCreated": "已创建，只能访问勾选的主机",
+  "mcpCreateFailed": "创建失败或授权已失效",
+  "mcpInvalidPort": "端口无效",
+  "mcpInvalidListenIp": "请输入有效监听IP",
+  "mcpNonLoopbackTitle": "允许非回环明文监听？",
+  "mcpNonLoopbackBody": "监听 {ip}:{port} 会让其他设备有机会连接。HTTP会明文传输agent密钥、命令和输出，旁路监听者可能取得远端操作权限。这不适合直接暴露到公网。仅允许以下主机头：{hosts}。",
+  "@mcpNonLoopbackBody": {
+    "placeholders": {
+      "ip": {
+        "type": "String"
+      },
+      "port": {
+        "type": "int"
+      },
+      "hosts": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpServiceOpFailed": "服务操作失败，请检查地址、端口与授权状态",
+  "mcpTitle": "MCP 服务与客户端",
+  "mcpIntro": "默认监听本机回环地址，需要请求头密钥。非回环监听需另行确认。agent 使用专用终端及独立SSH/SFTP通道，无法操作本地 shell、串口或任意本地文件。服务默认关闭。审计只记录元数据，在本机加密保留7天，总量约20MiB。",
+  "mcpListenIpLabel": "监听 IP",
+  "mcpPortLabel": "端口（0 表示系统分配）",
+  "mcpAllowedHostsLabel": "允许访问的主机名或 IP",
+  "mcpAllowedHostsHelper": "逗号分隔，不含端口。通常留空；监听0.0.0.0或::时必须填写实际访问地址。",
+  "mcpAllowedOriginsLabel": "额外允许的浏览器 Origin",
+  "mcpAllowedOriginsHelper": "通常留空；填写完整http(s)来源，逗号分隔，不含路径。",
+  "mcpStop": "停止 MCP 并关闭代理会话",
+  "mcpStart": "启动 MCP",
+  "mcpViewAudit": "查看本地审计",
+  "mcpAgentSummary": "{mode} · {count} 台主机",
+  "@mcpAgentSummary": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpRevokeAgent": "撤销 agent",
+  "mcpRevokeFailed": "撤销未完成，请重试",
+  "mcpNewAgentLabel": "新 agent 名称",
+  "mcpApprovalModeLabel": "审批模式",
+  "mcpModeApprove": "每次操作审批",
+  "mcpModeSmart": "智能：读取免审批，输入仍审批",
+  "mcpModeYolo": "YOLO：所选主机免逐次审批",
+  "mcpHostScopeLabel": "允许访问的主机（创建后扩大范围需要新建授权）",
+  "mcpCreateAgent": "创建 agent 与随机密钥",
+  "mcpTokenWarning": "请保存此密钥，以 Authorization 请求头使用。此处只显示本次创建的密钥。",
+  "mcpCopyKey": "复制密钥",
+  "mcpClose": "关闭",
+  "mcpExecutionRecords": "MCP 执行记录 · {count}",
+  "@mcpExecutionRecords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpExecutionInteractiveTitle": "AI · {client} · 交互结果未知",
+  "@mcpExecutionInteractiveTitle": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpCollapseRecords": "收起执行记录",
+  "mcpExpandRecords": "展开执行记录",
+  "mcpCopyCommand": "复制命令",
+  "mcpCopyOutput": "复制输出",
+  "mcpCopyAnnotated": "复制含标注记录",
+  "storageHostAddressInvalid": "请输入有效的主机地址与端口",
+  "storageHostUsernameRequired": "用户名不能为空",
+  "storageHostJumpPathInvalid": "跳板路径无效或形成循环",
+  "storageFileTooLarge": "文件超过大小上限",
+  "storageHostKeyInvalid": "无效主机密钥",
+  "storageDocumentCreateFailed": "无法创建目标文件",
+  "storageDocumentsPickerBusy": "文件选择器已打开",
+  "storageDocumentsPickerUnavailable": "无法打开目录选择器",
+  "storageDocumentsConflict": "目标已存在",
+  "storageDocumentsIoFailed": "文件操作失败，请检查授权或可用空间",
+  "storageDocumentsPermission": "无法保留目录授权",
+  "storageDocumentsClosed": "窗口已关闭",
+  "storageDocumentsFailed": "文件操作失败",
+  "storageDownloadCommitDenied": "无法提交下载：目标已存在或文件系统拒绝操作",
+  "storageDownloadCommitUnsupported": "无法提交下载：目标已存在或文件系统不支持硬链接",
+  "storageBackgroundRequestCancelled": "背景请求已取消",
+  "storageBackgroundUrlScheme": "请输入 HTTP 或 HTTPS 图片地址",
+  "storageBackgroundTooManyRedirects": "图片地址重定向过多",
+  "storageBackgroundRedirectInvalid": "重定向地址无效",
+  "storageBackgroundHttpFailure": "图片服务器未返回成功响应",
+  "storageBackgroundTooLarge": "图片超过 10 MiB",
+  "storageBackgroundFetchFailed": "无法获取图片",
+  "storageBackgroundUnsupportedImage": "只支持 PNG、JPEG 和静态 WebP 图片",
+  "storageBackgroundTooManyPixels": "图片超过 25 MP",
+  "storageBackgroundAnimated": "请选择静态图片",
+  "storageHighlightRuleLength": "规则必须为 1–256 个字符",
+  "storageHighlightRuleInvalidRegex": "正则表达式无效",
+  "storageHighlightTooManyRules": "最多 64 条规则",
+  "storageHighlightParseFailed": "规则解析失败",
+  "storageHighlightWorkerFailed": "规则计算超时或失败，当前会话规则着色已停用；终端继续运行",
+  "storageMasterPasswordTooShort": "主密码至少需要 8 个字符",
+  "storageSessionLogTooLarge": "日志过大",
+  "storageSessionLogTruncated": "日志末尾不完整",
+  "storageSessionLogRecordTruncated": "日志记录不完整",
+  "storageFontCollectionInvalid": "字体集合无效",
+  "storageFontCollectionIndexInvalid": "字体集合索引无效",
+  "storageFontFileTooLarge": "字体文件过大",
+  "storageFontListFailed": "系统字体列表读取失败",
+  "storageLogPolicyInvalid": "日志设置无效：最多32个敏感词，每词1–256字符",
+  "storageLogPolicyDescriptionRedacted": "按{secretCount}个字面敏感词脱敏（不自动识别其他机密）；只在本机加密保存，不同步；单份最多16 MiB，总量最多{totalMiB} MiB，保留{retentionDays}天。达到总量时先清理最旧的已停止日志，活动日志达到上限会停止记录。",
+  "@storageLogPolicyDescriptionRedacted": {
+    "placeholders": {
+      "secretCount": {
+        "type": "int"
+      },
+      "totalMiB": {
+        "type": "int"
+      },
+      "retentionDays": {
+        "type": "int"
+      }
+    }
+  },
+  "storageLogPolicyDescriptionPlain": "不脱敏，记录原始输出；只在本机加密保存，不同步；单份最多16 MiB，总量最多{totalMiB} MiB，保留{retentionDays}天。达到总量时先清理最旧的已停止日志，活动日志达到上限会停止记录。",
+  "@storageLogPolicyDescriptionPlain": {
+    "placeholders": {
+      "totalMiB": {
+        "type": "int"
+      },
+      "retentionDays": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportEntryContext": "第 {index} 项",
+  "@storageImportEntryContext": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportEntryInvalid": "{context} 格式无效",
+  "@storageImportEntryInvalid": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportProtocolConflict": "{context} 协议标记冲突，整项跳过",
+  "@storageImportProtocolConflict": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportProtocolUnsupported": "{context} 协议未支持或无效，整项跳过；请手动配置",
+  "@storageImportProtocolUnsupported": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportProtocolUnsupportedNamed": "{context} 协议 {protocol} 未支持或无效，整项跳过；请手动配置",
+  "@storageImportProtocolUnsupportedNamed": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      },
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportRouteUnsupported": "{context}：存在未支持的路由或网络配置，整项跳过；请手动配置",
+  "@storageImportRouteUnsupported": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportLoginRouteUnsupported": "{context}：登录数据含未支持的路由，整项跳过",
+  "@storageImportLoginRouteUnsupported": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportLoginUsernameOnly": "{context}：仅读取明文登录用户名；凭据未导入，请手动配置",
+  "@storageImportLoginUsernameOnly": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportLoginEncrypted": "{context}：加密或无法读取的登录凭据未导入；请在来源应用解锁，认证信息需手动配置",
+  "@storageImportLoginEncrypted": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportCredentialRefSkipped": "{context}：来源凭据引用未导入，请手动配置；不会读取其它本地文件",
+  "@storageImportCredentialRefSkipped": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportAuthSkipped": "{context}：来源凭据和认证引用未导入，请手动配置",
+  "@storageImportAuthSkipped": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportGroupPathInvalid": "{context} 分组路径无效，整项跳过",
+  "@storageImportGroupPathInvalid": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportUnknownFields": "{context}：未导入字段 {fields}；凭据和命令需手动配置",
+  "@storageImportUnknownFields": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      },
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportEntryAddressInvalid": "{context} 地址、用户名或端口无效",
+  "@storageImportEntryAddressInvalid": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportEntryNoUser": "{context}：未指定可读取的用户名，暂使用 root，请在预览后确认",
+  "@storageImportEntryNoUser": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportUnsupportedFormat": "未支持的导入格式",
+  "storageImportNyaVersion": "仅支持 NyaTerm JSON version 1；加密 .nya 备份请在来源应用解锁并转换",
+  "storageImportUnrecognizedStructure": "未识别的配置结构；需要 sessions/hosts 数组",
+  "storageImportCredentialsNotImported": "来源中的凭据库和引用未导入；密码、私钥和口令请手动配置。不会读取引用的本地文件。",
+  "storageImportRootGroupsSkipped": "根级 groups 独立分组未导入（包括空分组）；仅保留会话中声明的分组路径。",
+  "storageImportRootFieldsSkipped": "根级未导入字段 {fields}；不读取字段内容或引用文件。",
+  "@storageImportRootFieldsSkipped": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportUnterminatedQuote": "配置引号或转义未结束",
+  "storageImportIncludeOutsideRoot": "Include超出所选目录",
+  "storageImportIncludeLimits": "Include循环、深度或文件数量超过限制",
+  "storageImportConditionalInclude": "暂不展开Host/Match条件块内的Include，请整理为文件顶部Include后重试",
+  "storageImportIncludeMissingPath": "Include缺少路径",
+  "storageImportIncludeVariables": "Include暂不支持变量或字符集合匹配",
+  "storageImportIncludeHome": "Include用户目录不在所选范围",
+  "storageImportIncludeTooManyEntries": "Include目录条目过多",
+  "storageImportIncludeSymlink": "Include符号链接超出所选目录",
+  "storageImportIncludeTooManyMatches": "Include匹配文件过多",
+  "storageImportIncludeNoMatch": "Include {pattern} 未匹配文件",
+  "@storageImportIncludeNoMatch": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportIncludeNotFile": "Include目标不是普通文件",
+  "storageImportIncludeExpanded": "Include已在所选目录内展开；相对路径及~/以该目录为根。行号为展开后的行号。未执行任何配置命令。",
+  "storageImportSyntaxInvalid": "第 {line} 行语法无效，未导入",
+  "@storageImportSyntaxInvalid": {
+    "placeholders": {
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportMatchSkipped": "第 {line} 行 Match 条件未导入；其后的条件配置跳过",
+  "@storageImportMatchSkipped": {
+    "placeholders": {
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportDirectiveUnsupported": "第 {line} 行 {keyword} 未导入",
+  "@storageImportDirectiveUnsupported": {
+    "placeholders": {
+      "line": {
+        "type": "int"
+      },
+      "keyword": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportDirectiveIdentityFile": "第 {line} 行 {keyword} 未导入：请通过主机编辑器手动选择私钥",
+  "@storageImportDirectiveIdentityFile": {
+    "placeholders": {
+      "line": {
+        "type": "int"
+      },
+      "keyword": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportUnresolvedRoute": "{alias}：包含未解析的路由或 Include，整项跳过；请手动配置",
+  "@storageImportUnresolvedRoute": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportInvalidHost": "{alias}：主机或端口无效，未导入",
+  "@storageImportInvalidHost": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNoUser": "{alias}：未指定 User，暂使用 root，请在预览后确认",
+  "@storageImportNoUser": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportVariablesUnsupported": "{alias}：配置变量展开未实现，未导入",
+  "@storageImportVariablesUnsupported": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportJumpCycle": "{alias}：跳板形成循环",
+  "@storageImportJumpCycle": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportJumpUndefined": "{alias}：跳板 {jump} 未定义，请手动配置后再导入",
+  "@storageImportJumpUndefined": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      },
+      "jump": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportJumpInvalid": "{alias}：跳板路径重复或过长",
+  "@storageImportJumpInvalid": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      }
+    }
+  },
+  "storageSyncRemoteChanged": "远端已被其他设备修改；请重新拉取并处理冲突",
+  "storageSyncQuotaExceeded": "同步历史已达到容量限制；完整版本均保留。请迁移到同一服务器的新文件地址以继续同步",
+  "storageSyncConflictChoiceRequired": "请为每个冲突选择保留版本",
+  "storageSyncVaultTooLarge": "同步保险库过大（上限 16 MiB）",
+  "storageSyncVaultVersionUnsupported": "不支持的同步保险库版本",
+  "storageSyncSaltInvalid": "盐长度错误",
+  "storageSyncOpenFailed": "主密码不正确或远端保险库损坏；本地数据未修改",
+  "storageSyncUrlInvalid": "请使用不含账号信息的 HTTPS 文件地址（本机测试可用 HTTP）",
+  "storageSyncEtagMissing": "服务器未提供强 ETag，已停止同步以防覆盖冲突",
+  "storageSyncConditionalUnsupported": "服务器未遵守条件写入，已停止同步；不会覆盖保险库",
+  "storageSyncProbeCleanupFailed": "同步检查文件清理失败；已停止同步，请检查 WebDAV 写入和删除权限",
+  "storageSyncFetchHttpFailure": "拉取失败（HTTP {status}），本地数据未修改",
+  "@storageSyncFetchHttpFailure": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "storageSyncRemoteTooLarge": "远端保险库超过 16 MiB 上限",
+  "storageSyncPropfindUnsupported": "服务器不支持安全同步所需 PROPFIND（HTTP {status}）；本地与远端版本保留",
+  "@storageSyncPropfindUnsupported": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "storageSyncDirectoryCorrupt": "WebDAV 目录响应损坏",
+  "storageSyncUnsafeVersionUrl": "WebDAV 返回了不安全的版本地址",
+  "storageSyncUnsafeVersionPath": "WebDAV 返回了不安全的版本路径",
+  "storageSyncUnknownObject": "同步目录中存在未知对象；已停止以保留数据",
+  "storageSyncCommittedMissing": "已提交的同步版本缺失；已停止以防退回旧数据",
+  "storageSyncCommittedCorrupt": "已提交的同步版本损坏；已停止以防退回旧数据",
+  "storageSyncChainCorrupt": "同步版本链损坏；所有版本保留",
+  "storageSyncLockUnsupported": "服务器不支持独占 WebDAV LOCK（HTTP {status}）；已停止安全同步",
+  "@storageSyncLockUnsupported": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "storageSyncUploadUnconfirmed": "上传未确认（HTTP {status}）；旧完整版本保留，请重新拉取核对",
+  "@storageSyncUploadUnconfirmed": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "storageSyncEtagInvalid": "缺少有效的强 ETag，拒绝覆盖",
+  "storageSyncMkcolUnsupported": "服务器不支持版本目录 MKCOL（HTTP {status}）；远端数据保留",
+  "@storageSyncMkcolUnsupported": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "storageSyncUploadVerificationFailed": "上传完整性核对失败；旧版本保留",
+  "storageSyncVersionCorrupt": "同步版本内容损坏；本地与远端版本保留",
+  "storageSyncRemote": "远端",
+  "storageSyncRemoteBranch": "远端分支 {index}/{total}（{id}）",
+  "@storageSyncRemoteBranch": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "storageSyncNoPendingBranch": "没有待处理分支",
+  "storageSyncInProgress": "同步正在进行",
+  "storageSyncLocalPasswordIncorrect": "本机主密码不正确",
+  "storageSyncKeyPinMissing": "本机同步历史缺少数据密钥指纹，已停止同步以防替换；本地与远端数据均保留。请使用“迁移到新同步地址”重新初始化",
+  "storageSyncRemoteMissing": "远端保险库缺失；已停止同步，本地数据保留。请检查地址和服务器备份",
+  "storageSyncKeyPinMismatch": "远端数据密钥与本机同步历史不一致，已停止同步；本地与远端数据均保留。请检查服务器是否被替换",
+  "storageSyncBranchKeyMismatch": "远端分支数据密钥与本机不一致，已停止同步；所有分支与本地数据均已保留",
+  "storageSyncPreviewStale": "此同步预览已失效",
+  "storageSyncStateChanged": "主密码或同步历史已变化，请重新生成预览",
+  "storageSyncLocalChanged": "本地配置已修改，请重新生成同步预览",
+  "storageSyncPendingBranches": "请先逐一处理所有远端分支",
+  "storageSyncCurrentPasswordIncorrect": "当前主密码不正确",
+  "storageSyncRemoteMissingPassword": "远端保险库缺失，未更改主密码",
+  "storageSyncKeyPinUnbound": "同步地址尚未通过同步预览绑定数据密钥指纹；请先完成一次同步预览，再更改主密码",
+  "storageSyncBranchesPending": "远端存在多个保留分支；请先完成同步冲突处理，再更改主密码",
+  "storageSyncKeyPinMismatchPassword": "远端数据密钥与本机同步历史不一致，未更改主密码；本地与远端数据均保留",
+  "storageSyncKeyChanged": "数据密钥在轮换中发生变化，未上传；主密码未更改",
+  "storageSyncPasswordChanged": "主密码已变更，请重新验证",
+  "storageSyncLocalSaveFailed": "本地主密码保存未完成；如果远端已更新，请用旧本机密码和新远端密码同步恢复",
+  "repoAuthorityExpired": "授权上下文已失效",
+  "repoSyncBusy": "同步、恢复或主密码变更正在进行",
+  "repoVaultKeyMissing": "系统安全存储缺少解密密钥；现有保险库已保留",
+  "repoWrongMasterPassword": "当前主密码不正确",
+  "repoMasterPasswordChanged": "主密码已变更，请重新验证",
+  "repoProtectionChanged": "保护设置或主密码已变化，请重新验证",
+  "repoInvalidProfileName": "配置名称必须为1–100字符且不含控制字符",
+  "repoSerialProfileLimit": "最多保存100份串口配置",
+  "repoTooManySyncEntries": "同步条目过多",
+  "repoHostIdentityMismatch": "主机身份不匹配",
+  "repoUnknownSyncEntry": "未知同步条目，不会覆盖本地数据",
+  "repoMissingJumpHost": "同步主机引用了缺失的跳板，请保留相应跳板或修改主机",
+  "repoInvalidSyncFingerprint": "同步数据密钥指纹格式无效",
+  "repoSyncIdentityMismatch": "同步地址与数据密钥指纹不匹配",
+  "repoSyncPreviewOutdated": "本地配置已修改，请重新生成同步预览",
+  "repoMissingBackup": "所选备份不存在",
+  "repoRestorePreviewOutdated": "本地数据、备份或主密码已变化，请重新预览",
+  "filesKeyboardShortcutsTitle": "文件管理快捷键",
+  "filesKeyboardShortcutsBody": "Ctrl+L　转到当前面板目录\nCtrl+F　筛选当前面板\nF5 / Ctrl+R　刷新当前面板\nAlt+← / →　后退 / 前进\nAlt+↑　上级目录\nEnter　打开聚焦项\nEsc　清空筛选，再按一次返回文件区\n\n仅在文件页内生效，输入框保留原有文字编辑快捷键。",
+  "filesClose": "关闭",
+  "filesSessionUnavailable": "文件会话不可用",
+  "filesLinkNotOpenable": "符号链接和特殊文件不可打开",
+  "filesGoToDirectoryTitle": "转到目录",
+  "filesGoToLocalTitle": "转到本地文件夹",
+  "filesFilterRemoteTitle": "筛选当前目录",
+  "filesFilterLocalTitle": "筛选本地文件夹",
+  "filesOperationFailed": "操作失败，请检查权限、文件名或连接状态",
+  "filesConflictTitle": "目标文件已存在",
+  "filesConflictBody": "{name}\n现有文件将被保留。",
+  "@filesConflictBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesSkip": "跳过",
+  "filesKeepBoth": "保留双方",
+  "filesLocalTab": "本地",
+  "filesRemoteTab": "远端",
+  "filesLocalPaneTitle": "本地文件",
+  "filesRemotePaneTitle": "远端文件",
+  "filesChooseLocalFolder": "选择本地文件夹",
+  "filesCopyLocalPath": "复制本地路径",
+  "filesGoToLocalDirectory": "转到本地目录",
+  "filesBack": "后退",
+  "filesForward": "前进",
+  "filesParent": "上级目录",
+  "filesRefreshLocal": "刷新本地文件夹",
+  "filesUploadSelected": "上传所选",
+  "filesFilter": "筛选",
+  "filesLocalBrowserOptions": "本地浏览选项",
+  "filesChooseFolder": "选择文件夹",
+  "filesInitialDirectory": "初始目录",
+  "filesSortName": "按名称排序",
+  "filesSortSize": "按大小排序",
+  "filesSortModified": "按修改时间排序",
+  "filesSortDescending": "降序排列",
+  "filesShowHidden": "显示隐藏文件",
+  "filesSelectAllFiles": "选择所有文件",
+  "filesClearSelection": "取消选择",
+  "filesSwitchToRemote": "切换到远端文件",
+  "filesSwitchToLocal": "切换到本地文件",
+  "filesKeyboardShortcuts": "键盘快捷键",
+  "filesNoLocalHome": "无法确定系统用户主目录。请选择一个本地文件夹开始浏览。",
+  "filesNoMatches": "没有匹配的文件",
+  "filesShowHiddenHint": "可在浏览选项中显示隐藏文件。",
+  "filesTryOtherName": "尝试其他名称，或清空筛选。",
+  "filesLocalReadFailed": "本地文件夹读取失败",
+  "filesReadingLocal": "正在读取本地文件夹…",
+  "filesLocalListHint": "目录列表会在读取完成后显示。",
+  "filesFolderEmpty": "此文件夹为空",
+  "filesLocalEmptyHint": "本地文件会显示在这里。",
+  "filesClearLocalFilter": "清空本地筛选",
+  "filesItemsCount": "{visible} / {total} 项",
+  "@filesItemsCount": {
+    "placeholders": {
+      "visible": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "filesSelectedSuffix": " · 已选 {count}",
+  "@filesSelectedSuffix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesViewLocalError": "查看本地目录错误",
+  "filesLocalFileActions": "本地文件操作",
+  "filesOpen": "打开",
+  "filesUpload": "上传",
+  "filesRefresh": "刷新",
+  "filesNewDirectory": "新建目录",
+  "filesUploadFiles": "上传文件",
+  "filesDownloadSelected": "下载所选",
+  "filesFilterFiles": "筛选文件",
+  "filesBrowseOptions": "浏览选项",
+  "filesSelectAllDownloadable": "选择所有可下载文件",
+  "filesReconnectingHint": "正在重新连接，列表将在连接建立后刷新。",
+  "filesDirectoryReadFailed": "目录读取失败",
+  "filesReconnectingShort": "正在重新连接…",
+  "filesCannotReadDirectory": "无法读取目录",
+  "filesReconnectSession": "重新连接文件会话",
+  "filesReconnecting": "正在重连…",
+  "filesReconnect": "重新连接",
+  "filesViewDirectoryError": "查看目录错误",
+  "filesReadingDirectory": "正在读取目录…",
+  "filesReadingWait": "请稍候，目录列表会在这里显示。",
+  "filesConnectToBrowse": "连接建立后可浏览远端文件。",
+  "filesDirectoryEmpty": "此目录为空",
+  "filesRemoteEmptyHint": "上传文件或新建目录后会显示在这里。",
+  "filesFilterCurrent": "筛选当前目录",
+  "filesClearFilter": "清空筛选",
+  "filesDirectoryType": "目录",
+  "filesSymlinkType": "符号链接",
+  "filesFileType": "文件",
+  "filesOtherType": "其他",
+  "filesFileActions": "文件操作",
+  "filesRename": "重命名",
+  "filesDelete": "删除",
+  "filesDeleteConfirmTitle": "删除远端条目？",
+  "filesDownload": "下载",
+  "filesClearCompleted": "清除已完成记录",
+  "filesOpenQueue": "打开传输队列",
+  "filesExpandQueue": "展开传输队列",
+  "filesCollapseQueue": "收起传输队列",
+  "filesCloseQueue": "关闭传输队列",
+  "filesTransferQueue": "传输队列",
+  "filesUnknown": "未知",
+  "filesViewFailureReason": "查看失败原因",
+  "filesTransferIncomplete": "传输未完成",
+  "filesRetryHint": "请检查连接与文件权限后重试。",
+  "filesRetry": "重试",
+  "filesCancelAction": "取消",
+  "filesStateQueued": "排队中",
+  "filesStateRunning": "传输中",
+  "filesStateComplete": "完成",
+  "filesStateCancelled": "已取消",
+  "filesStateFailed": "失败，可重试",
+  "filesTransferProgress": "{state} · {current} / {total}",
+  "@filesTransferProgress": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      },
+      "current": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "filesTransferFailureDetail": "{name}\n\n{reason}",
+  "@filesTransferFailureDetail": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "filesCopyRemotePath": "复制远端路径",
+  "filesGoToRemoteDirectory": "转到目录",
+  "filesUnknownSize": "未知大小",
+  "filesErrorInvalidRemoteName": "无效远端文件名",
+  "filesErrorConnectionContextExpired": "文件连接上下文已失效",
+  "filesErrorOperationContextExpired": "文件操作上下文已失效",
+  "filesErrorOperationContextChanged": "文件操作上下文已变化，请重新选择",
+  "filesErrorConnectionClosed": "文件连接已经结束",
+  "filesErrorHostConfigChanged": "主机连接配置已更改，请从主机总览重新打开文件传输。",
+  "filesErrorConnectFailed": "SFTP 连接失败，请检查网络、凭据和主机密钥后重试。",
+  "filesErrorDisconnected": "连接已断开，列表尚未刷新。重新连接后可继续浏览；未完成的传输需要手动重试。",
+  "filesErrorInterrupted": "连接已中断，传输结果未确认。请检查目标文件，再决定是否重试。",
+  "filesErrorSessionUnavailable": "文件会话不可用",
+  "filesErrorNeedReload": "请先重新读取目录",
+  "filesErrorInvalidRemotePath": "请输入有效的远端路径",
+  "filesErrorDirectoryTooLarge": "目录超过 {max} 项上限，请进入较小的子目录",
+  "@filesErrorDirectoryTooLarge": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "filesErrorReadDirectory": "无法读取目标目录，请检查路径与权限（最多 {max} 项）。已保留当前列表。",
+  "@filesErrorReadDirectory": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "filesErrorPreviewSymlink": "预览不跟随符号链接",
+  "filesErrorPreviewLimit": "预览上限为 1 MiB",
+  "filesErrorQueueFull": "传输队列已满",
+  "filesErrorCannotRetry": "此任务不能重试",
+  "filesErrorDownloadSymlink": "下载不跟随符号链接",
+  "filesErrorUploadChanged": "本地源文件在选择后大小已变化，上传已取消。",
+  "filesTransferLocalIo": "无法读写本地文件，请检查保存位置、权限或可用空间。现有目标文件未覆盖。",
+  "filesTransferMissing": "远端文件或目录不存在，请刷新目录后重试。",
+  "filesTransferAccess": "远端拒绝访问，请检查文件和目录权限。",
+  "filesTransferTimeout": "传输等待超时，请检查连接后重试。",
+  "filesTransferGeneric": "传输未完成，请检查连接与文件权限后重试。现有目标文件未覆盖。",
+  "filesStatusConnecting": "连接中",
+  "filesStatusReconnecting": "重新连接中",
+  "filesStatusConnected": "已连接",
+  "filesStatusConnectFailed": "连接失败",
+  "filesStatusDisconnected": "已断开",
+  "filesStatusClosed": "已关闭",
+  "filesLocalErrorInvalidPath": "请输入有效的本地文件夹",
+  "filesLocalErrorHome": "无法确定系统用户主目录",
+  "filesLocalErrorAbsolute": "请输入绝对路径或先选择本地文件夹",
+  "filesLocalErrorUnavailable": "本地文件浏览不可用",
+  "filesLocalErrorSymlink": "不跟随符号链接目录",
+  "filesLocalErrorNotFolder": "本地文件夹不存在或不可读",
+  "filesLocalLimit": "本地文件夹已达到 {count} 项上限，仅显示前 {count} 项",
+  "@filesLocalLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesLocalErrorRead": "无法读取本地文件夹，请检查路径和权限。已保留当前目录。",
+  "filesLocalErrorStale": "本地文件操作上下文已失效",
+  "filesLocalErrorSourceChanged": "本地源文件已消失、被替换或不是普通文件，上传已取消。",
+  "filesLocalTypeFolder": "文件夹",
+  "filesLocalTypeFile": "文件",
+  "filesLocalTypeLink": "链接",
+  "filesLocalTypeOther": "其他",
+  "themeSectionGeneral": "关于",
+  "themeSectionMcp": "MCP",
+  "themeSectionAppearance": "外观",
+  "themeSectionTerminal": "终端",
+  "themeSectionSecurity": "安全",
+  "themeSectionSync": "同步",
+  "themeSettingsTitle": "设置",
+  "themeBackToCategories": "返回设置分类",
+  "themeSearchHint": "搜索设置",
+  "themeSettingsCategory": "设置分类",
+  "themeClose": "关闭",
+  "themeLanguageTitle": "语言",
+  "themeLanguageDescription": "跟随系统语言，或固定为中文 / English。",
+  "themeLanguageSystem": "跟随系统",
+  "themeLanguageChinese": "中文",
+  "themeLanguageEnglish": "English",
+  "themeSearchAppearance": "外观 主题 颜色预设 界面字体 字号 背景 图片 URL 状态栏 详细提示 本地终端 串口 语言",
+  "themeSearchTerminal": "终端 字体 字号 输出 着色 快捷键",
+  "themeSearchSecurity": "安全 主密码 锁定 敏感操作 身份核验",
+  "themeSearchSync": "同步 WebDAV 备份",
+  "themeSearchMcp": "MCP 服务 客户端 agent 监听 审批 密钥",
+  "themeSearchGeneral": "关于 版本 许可证 关闭 窗口 系统托盘",
+  "themeStatusSyncLocal": "连接配置仅保存在本机",
+  "themeStatusSaveFailed": "未保存，已恢复上一值",
+  "themeStatusSaving": "正在保存…",
+  "themeStatusDirty": "尚未保存",
+  "themeStatusSaved": "已保存到本机",
+  "themeFontDraftTitle": "字体名称尚未保存",
+  "themeFontDraftMessage": "已保存的设置会保留。如何处理尚未提交的字体名称？",
+  "themeContinueEditing": "继续编辑",
+  "themeDiscardDraft": "放弃未提交内容",
+  "themeSaveAndClose": "保存并关闭",
+  "themeUiFontFallback": "界面字体“{family}”：无法确认系统能否解析；如果不可用，将回退到系统界面字体。",
+  "@themeUiFontFallback": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      }
+    }
+  },
+  "themeTerminalFontFallback": "终端字体“{family}”：无法确认系统能否解析；如果不可用，将回退到系统等宽字体。",
+  "@themeTerminalFontFallback": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      }
+    }
+  },
+  "themeVerifyMasterPassword": "验证当前主密码",
+  "themeMasterPasswordIncorrect": "主密码不正确",
+  "themeSetMasterPasswordPrompt": "设置主密码（至少 8 字符）",
+  "themeConfirmMasterPassword": "再次输入主密码",
+  "themeMasterPasswordMismatch": "两次输入不一致",
+  "themeMasterPasswordSetupFailed": "主密码设置未完成，请检查密码长度与同步状态",
+  "themeVerifyMasterPasswordToChangeStartup": "验证主密码以更改启动保护",
+  "themeStartupProtectionFailed": "未更改启动保护，请检查主密码或重新打开设置",
+  "themeResetAppearanceTitle": "重置外观与终端？",
+  "themeResetAppearanceMessage": "只重置主题预设、界面字体与终端字体/字号；不会改动安全、同步、主机或凭据。",
+  "themeResetAppearanceButton": "重置外观与终端",
+  "themeCloseWindowTitle": "关闭窗口",
+  "themeCloseWindowDescription": "仅桌面端。开启且系统托盘可用时，关闭窗口会隐藏到托盘，MCP 继续运行。",
+  "themeKeepInTray": "关闭后保留在系统托盘",
+  "themeKeepInTrayOn": "关闭窗口只会隐藏；请从托盘菜单选择“退出”来结束应用。",
+  "themeKeepInTrayOff": "关闭窗口会退出应用。",
+  "themeTraySettingsFailed": "保留托盘设置未保存，已恢复上一值",
+  "themeAboutTitle": "关于 salp",
+  "themeAboutDescription": "跨平台 SSH 与远程访问工作台",
+  "themeVersion": "版本",
+  "themeOpenSourceLicense": "开源许可证",
+  "themeThirdPartyLicenses": "第三方许可证",
+  "themeMonospaceFontName": "等宽字体名称",
+  "themeUiFontName": "界面字体名称",
+  "themeFontHint": "系统默认 · 点选系统字体",
+  "themeChooseSystemFont": "选择系统字体",
+  "themeSaveFont": "保存字体",
+  "themeColorPresets": "颜色预设",
+  "themeColorPresetsDescription": "外观偏好仅保存在本机。",
+  "themePresetGraphiteTeal": "石墨青绿",
+  "themePresetTermiusBlueGray": "Termius 蓝灰",
+  "themePresetNocturneAmber": "暗夜琥珀",
+  "themePresetSlateAzure": "深岩天青",
+  "themeInterfaceText": "界面文字",
+  "themeInterfaceFont": "界面字体",
+  "themeInterfaceFontDescription": "从系统列表选择并预览，也可输入旧字体名称。",
+  "themeInterfaceFontSize": "界面字号",
+  "themeUiFontPreview": "连接你的工作空间 The quick brown fox jumps over the lazy dog 我可以吞下玻璃而不伤身体 Aa 0123456789",
+  "themeStatusBar": "状态栏",
+  "themeStatusBarDescription": "控制工作台底部状态栏的信息密度。",
+  "themeShowStatusBarHints": "显示详细提示",
+  "themeShowStatusBarHintsDescription": "开启后显示资源探测指标、重试与主机/脚本计数，并为本地终端和串口入口显示文字。",
+  "themeTerminalText": "终端文字",
+  "themeTerminalTextDescription": "独立于界面文字，应用于当前终端和预览。",
+  "themeTerminalFont": "终端字体",
+  "themeTerminalFontDescription": "建议使用等宽字体。",
+  "themeTerminalFontSize": "终端字号",
+  "themeOutputHighlighting": "输出着色",
+  "themeTerminalRuleHighlighting": "终端规则着色",
+  "themeTerminalRuleHighlightingDescription": "字面量 / 正则 · ANSI 颜色优先",
+  "themeEditHighlightRules": "编辑高亮规则",
+  "themeCommonShortcuts": "常用快捷键",
+  "themeCommonShortcutsDescription": "查找只检索当前终端的输出。Ctrl+C、Ctrl+D 等终端按键继续发送给远端。",
+  "themeShortcutQuickSwitch": "快速切换主机或会话",
+  "themeShortcutFindTerminal": "查找终端输出",
+  "themeShortcutPreviousNextTab": "上一个 / 下一个标签",
+  "themeShortcutPreviousNextMatch": "上一处 / 下一处匹配",
+  "themeShortcutCloseFind": "关闭查找，返回终端",
+  "themeMasterPassword": "主密码",
+  "themeMasterPasswordDescription": "本机数据始终加密保存；主密码用于应用锁定、敏感操作验证和加密同步。",
+  "themeMasterPasswordIsSet": "已设置主密码",
+  "themeMasterPasswordNotSet": "尚未设置主密码",
+  "themeChangeMasterPassword": "更改主密码",
+  "themeSetMasterPassword": "设置主密码",
+  "themeSessionLock": "会话锁定",
+  "themeSessionLockWithMaster": "手动锁定与空闲锁定使用主密码解锁。操作系统锁屏保护始终保留。",
+  "themeSessionLockWithoutMaster": "先设置主密码，才能使用应用手动锁定与空闲锁定。操作系统锁屏保护仍然有效。",
+  "themeVerifyMasterAtStartup": "启动时验证主密码",
+  "themeVerifyMasterAtStartupDescription": "关闭时使用系统密钥库自动打开。",
+  "themeAutoLockAfterIdle": "空闲后自动锁定",
+  "themeAutoLockOff": "关闭",
+  "themeAutoLockMinutes": "{minutes} 分钟",
+  "@themeAutoLockMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "themeAutoLockFailed": "自动锁定设置未保存",
+  "themeSensitiveReauth": "敏感操作再认证",
+  "themeSensitiveReauthDescription": "修改凭据与主机信任、显示敏感内容、查看本地日志、配置 MCP 权限。",
+  "themeVerifyByCategory": "按类别要求验证",
+  "themeVerifyByCategoryWithMaster": "更改需要验证当前主密码。",
+  "themeVerifyByCategoryWithoutMaster": "先设置主密码。",
+  "themeConfigureSensitiveActions": "配置敏感操作",
+  "themeHostKeyVerification": "SSH 主机身份核验",
+  "themeHostKeyVerificationDescription": "首次连接需核对并保存主机密钥。密钥变更会阻断连接，重新确认并保存后才能再次连接。",
+  "themeDecreaseSize": "减小{label}",
+  "@themeDecreaseSize": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "themeIncreaseSize": "增大{label}",
+  "@themeIncreaseSize": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "themeMcpUnavailableAndroid": "Android 暂不提供 MCP 服务",
+  "themeMcpServiceAndClients": "MCP 服务与客户端",
+  "themeManageMcp": "管理 MCP 服务与客户端",
+  "toolsAuthSshAgent": "SSH Agent",
+  "toolsAuthPrivateKeyPassphrase": "私钥 · 已配置口令",
+  "toolsAuthPrivateKey": "私钥",
+  "toolsKeysTitle": "密钥管理",
+  "toolsKeysSubtitle": "密钥认证主机 · 仅显示认证元数据",
+  "toolsKeysDescription": "按主机查看认证方式；编辑仍进入现有主机编辑器。",
+  "toolsKeysHostCount": "{count} 台主机",
+  "@toolsKeysHostCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsUngrouped": "未分组",
+  "toolsMetadataTitle": "仅显示认证元数据",
+  "toolsKeysMetadataBody": "不显示私钥、口令或指纹；这里不是独立密钥库，也不提供密钥 CRUD。",
+  "toolsEdit": "编辑",
+  "toolsEditHost": "编辑 {name}",
+  "@toolsEditHost": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsKeysEmptyTitle": "还没有密钥认证主机",
+  "toolsKeysEmptyBody": "在主机编辑中选择 SSH Agent 或导入私钥后，这里会显示主机标签、地址和认证方式。",
+  "toolsKeysEmptyFootnote": "仅元数据；不显示私钥、口令或指纹。",
+  "toolsKeysNoMatchTitle": "没有匹配的密钥主机",
+  "toolsKeysNoMatchBody": "“{query}”没有匹配主机名称、地址、用户名或分组。",
+  "@toolsKeysNoMatchBody": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsScriptsSelectToDelete": "请选择要删除的脚本",
+  "toolsScriptsInvalidName": "请输入名称；脚本不能超过 64 KiB",
+  "toolsScriptsDeleted": "已删除脚本",
+  "toolsScriptsSaved": "已保存脚本",
+  "toolsScriptsSaveFailed": "操作未完成，请检查内容或重新打开脚本管理",
+  "toolsScriptsSelectTarget": "请选择已连接的终端会话",
+  "toolsScriptsTargetUnavailable": "所选会话未连接或正在锁定",
+  "toolsScriptsPasted": "已粘贴当前预览内容，不会自动追加回车",
+  "toolsScriptsContent": "脚本内容",
+  "toolsScriptsSelected": "已选 · {name}",
+  "@toolsScriptsSelected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsScriptsSearch": "搜索脚本",
+  "toolsScriptsNoMatches": "还没有匹配的脚本。",
+  "toolsScriptsNameLabel": "分组 / 名称",
+  "toolsScriptsNameHint": "维护 / 查看磁盘",
+  "toolsScriptsPreviewLabel": "脚本预览（发送前在此编辑）",
+  "toolsScriptsPreviewNote": "粘贴只发送当前预览内容；如含换行，远端可能立即执行。不会自动追加回车。",
+  "toolsScriptsSave": "保存脚本",
+  "toolsScriptsDelete": "删除脚本",
+  "toolsScriptsPaste": "粘贴到所选会话",
+  "toolsScriptsClear": "清空表单",
+  "toolsScriptsTargetTitle": "粘贴目标",
+  "toolsScriptsTargetNote": "必须显式选择一个已连接终端；不会广播到其他会话。",
+  "toolsScriptsTargetLabel": "粘贴目标（已连接的终端）",
+  "toolsScriptsTargetDisconnected": "{label}（未连接）",
+  "@toolsScriptsTargetDisconnected": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsScriptsNoTarget": "尚未选择粘贴目标。",
+  "toolsScriptsDanger": "危险边界：内容含换行时，远端仍可能立即执行。粘贴只发送当前预览，不会自动追加回车。",
+  "toolsScriptsTitle": "脚本管理",
+  "toolsScriptsDescription": "基于现有 snippets；保存与粘贴都需要明确操作，不会自动执行。",
+  "toolsScriptsCount": "{count} 个脚本",
+  "@toolsScriptsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsLogsListFailed": "读取日志列表失败",
+  "toolsLogsReadFailed": "日志无法读取、尚未完成写入或授权已过期",
+  "toolsLogsDeleteTitle": "删除这份日志？",
+  "toolsLogsDeleteBody": "该操作仅删除所选本地日志；不会删除其他记录。",
+  "toolsLogsDeleteFailed": "删除失败",
+  "toolsLogsBack": "返回列表",
+  "toolsAuditDescription": "只含调用元数据，不含命令、文件路径、输出或密钥；本机加密，保留7天。started缺少结果表示操作结果未知。",
+  "toolsLogsDescription": "仅显示主动开启记录的会话；已有日志可能包含原始机密。当前设置：{policy}",
+  "@toolsLogsDescription": {
+    "placeholders": {
+      "policy": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsLogsSettings": "日志设置",
+  "toolsLogsEmpty": "没有本地日志",
+  "toolsLogsRowMeta": "本机加密 · {status} · {size} · {time}",
+  "@toolsLogsRowMeta": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsLogsActive": "记录中",
+  "toolsLogsStopped": "已停止",
+  "toolsLogsActiveDeleteTooltip": "请先停止记录，再删除活动日志",
+  "toolsLogsDeleteTooltip": "删除日志",
+  "toolsAuditFilesNote": "文件清单不附加主机、用户或评论元数据。",
+  "toolsLogsFilesNote": "文件清单不附加主机、用户或评论元数据；内容读取前沿用查看日志的敏感认证。",
+  "toolsAuditTitle": "本地MCP审计",
+  "toolsLogsTitle": "本地加密日志",
+  "toolsClose": "关闭",
+  "toolsLogsAuthRequired": "需要主密码验证后才能查看本地日志。",
+  "toolsLogsAuthExpired": "授权已失效，请重新验证。",
+  "toolsLogsPanelSubtitle": "本机加密 · 不同步 · 读取前需敏感认证",
+  "toolsLogsReauthTitle": "需要再验证",
+  "toolsLogsReauthBody": "查看本地日志前需要验证主密码。",
+  "toolsLogsVerifyAndView": "验证并查看",
+  "toolsForwardingNoSessionError": "请选择已连接的 SSH 会话",
+  "toolsForwardingPortError": "监听端口应为 0–65535；目标端口应为 1–65535",
+  "toolsForwardingSessionLost": "会话已断开，转发未保留",
+  "toolsForwardingCreateFailed": "转发创建失败，端口可能被占用或服务器不允许",
+  "toolsForwardingLocal": "本地转发",
+  "toolsForwardingRemote": "远端转发",
+  "toolsForwardingDynamic": "动态 SOCKS5",
+  "toolsForwardingListenLabel": "监听端口（0 自动分配）",
+  "toolsForwardingTargetHost": "目标地址",
+  "toolsForwardingTargetPort": "目标端口",
+  "toolsForwardingDynamicNote": "动态模式不填写目标字段；绑定仍限本机 127.0.0.1。",
+  "toolsForwardingRouteNote": "绑定仍限本机 127.0.0.1；中间路由就是所选 SSH 会话。",
+  "toolsForwardingCreating": "创建中…",
+  "toolsForwardingCreate": "创建隧道",
+  "toolsForwardingDialogTitle": "SSH 隧道",
+  "toolsForwardingRunning": "运行中的隧道",
+  "toolsForwardingDialogNote": "每行只关闭对应的运行中隧道；不会保存为转发配置。",
+  "toolsForwardingDialogEmpty": "当前会话没有运行中的隧道。",
+  "toolsForwardingCloseTooltip": "关闭隧道",
+  "toolsForwardingEmptyTitle": "没有可用的 SSH 会话",
+  "toolsForwardingEmptyBody": "端口转发只使用已经连接的 SSH 会话；不会自动发起连接。",
+  "toolsForwardingGoHosts": "前往主机连接",
+  "toolsForwardingCreatorTitle": "创建到当前会话",
+  "toolsForwardingCreatorNote": "只有已连接 SSH 会话可作为新建来源；中间路由就是该会话。",
+  "toolsForwardingSessionHint": "选择已连接的 SSH 会话",
+  "toolsForwardingSessionItem": "{title} · SSH · 已连接",
+  "@toolsForwardingSessionItem": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsForwardingRunningCount": "{count} 条",
+  "@toolsForwardingRunningCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsForwardingRunningNote": "每行保留来源会话；关闭只结束对应的运行中隧道。",
+  "toolsForwardingRunningEmpty": "没有运行中的隧道。",
+  "toolsForwardingSource": "来源 {title} · {status}",
+  "@toolsForwardingSource": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsForwardingConnected": "已连接",
+  "toolsForwardingSessionEnded": "会话已结束",
+  "toolsForwardingTitle": "端口转发",
+  "toolsForwardingDescription": "汇总当前 SSH 会话；不保存持久转发配置。",
+  "toolsForwardingSummary": "{sessions} 个会话 · {running} 条运行",
+  "@toolsForwardingSummary": {
+    "placeholders": {
+      "sessions": {
+        "type": "int"
+      },
+      "running": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsKnownUnknownAlgorithm": "未知算法",
+  "toolsKnownCopied": "已复制公开指纹",
+  "toolsKnownRemoveTitle": "移除已知主机信任？",
+  "toolsKnownRemoveBody": "将移除 {endpoint} 的信任记录（{algorithm}）。\n下次连接该端点将重新要求信任。",
+  "@toolsKnownRemoveBody": {
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      },
+      "algorithm": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsKnownRemoved": "已移除主机信任记录",
+  "toolsKnownRemoveFailed": "未能移除 {endpoint}；记录已保留，请重新验证或稍后重试。",
+  "@toolsKnownRemoveFailed": {
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsKnownTitle": "已知主机",
+  "toolsKnownSubtitle": "本机信任记录 · 不参与同步",
+  "toolsKnownDescription": "显示端点、算法与 SHA256 指纹；移除需确认并可复制公开指纹。",
+  "toolsKnownCount": "{count} 个 pin",
+  "@toolsKnownCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsKnownNote": "密钥变更会阻断连接，重新核验后才能再次连接。删除提供确认，不提供导入。",
+  "toolsKnownSearch": "搜索端点、算法或指纹",
+  "toolsKnownCopyTooltip": "复制公开指纹",
+  "toolsKnownRemovingTooltip": "正在移除信任记录",
+  "toolsKnownRemoveTooltip": "移除信任记录",
+  "toolsKnownNoMatchTitle": "没有匹配的信任记录",
+  "toolsKnownEmptyTitle": "还没有已知主机",
+  "toolsKnownNoMatchBody": "“{query}”没有匹配端点、算法或指纹。",
+  "@toolsKnownNoMatchBody": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "toolsKnownEmptyBody": "连接主机并确认信任后，这里会显示端点、算法和 SHA256 指纹。",
+  "toolsSensitiveCredentialEditLabel": "修改凭据与主机信任",
+  "toolsSensitiveCredentialEditPrompt": "修改凭据或主机信任前验证主密码",
+  "toolsSensitiveSecretRevealLabel": "显示敏感内容",
+  "toolsSensitiveSecretRevealPrompt": "显示敏感内容前验证主密码",
+  "toolsSensitiveLogViewLabel": "查看本地日志",
+  "toolsSensitiveLogViewPrompt": "查看日志前验证主密码",
+  "toolsSensitiveMcpConfigureLabel": "配置 MCP 权限",
+  "toolsSensitiveMcpConfigurePrompt": "配置 MCP 前验证主密码",
+  "transportStatusConnecting": "连接中",
+  "@transportStatusConnecting": {
+    "description": "Session status while a transport is opening."
+  },
+  "transportStatusConnected": "已连接",
+  "@transportStatusConnected": {
+    "description": "Session status after the transport opens."
+  },
+  "transportStatusDisconnected": "已断开",
+  "@transportStatusDisconnected": {
+    "description": "Session status after the transport ends."
+  },
+  "transportStatusConnectFailed": "连接失败",
+  "@transportStatusConnectFailed": {
+    "description": "Session status when opening the transport fails."
+  },
+  "transportStatusClosed": "已关闭",
+  "@transportStatusClosed": {
+    "description": "Session status after the user closes it."
+  },
+  "transportStatusStartFailed": "启动失败",
+  "@transportStatusStartFailed": {
+    "description": "Status when a local terminal process cannot be started."
+  },
+  "transportStatusExited": "已退出",
+  "@transportStatusExited": {
+    "description": "Status after the local terminal process exits."
+  },
+  "transportStatusTelnetInsecure": "Telnet · 未加密",
+  "@transportStatusTelnetInsecure": {
+    "description": "Connected Telnet session status."
+  },
+  "transportStatusMoshConnected": "Mosh · 已连接",
+  "@transportStatusMoshConnected": {
+    "description": "Connected Mosh session status."
+  },
+  "transportStatusSerial": "串口 · {baud} · {bits}/{stopBits}",
+  "@transportStatusSerial": {
+    "description": "Connected serial session status with baud rate and framing.",
+    "placeholders": {
+      "baud": {
+        "type": "int"
+      },
+      "bits": {
+        "type": "int"
+      },
+      "stopBits": {
+        "type": "int"
+      }
+    }
+  },
+  "transportStatusVncDirect": "VNC · 直连未加密",
+  "@transportStatusVncDirect": {
+    "description": "Connected VNC session without an SSH jump host."
+  },
+  "transportStatusVncTunnel": "VNC · SSH 隧道",
+  "@transportStatusVncTunnel": {
+    "description": "Connected VNC session through an SSH jump host."
+  },
+  "transportStatusRdpTls": "RDP · TLS",
+  "@transportStatusRdpTls": {
+    "description": "Connected RDP session status."
+  },
+  "transportProbeWaitingStart": "等待启动探测",
+  "@transportProbeWaitingStart": {
+    "description": "Initial status of the scheduled host probe."
+  },
+  "transportProbeWaiting": "等待采样",
+  "@transportProbeWaiting": {
+    "description": "Initial status of the session status probe."
+  },
+  "transportProbeSampling": "正在采样…",
+  "@transportProbeSampling": {
+    "description": "Status while a server sample is in flight."
+  },
+  "transportProbeUpdated": "已更新",
+  "@transportProbeUpdated": {
+    "description": "Status after a server sample produced metrics."
+  },
+  "transportProbeWaitingSample": "等待下一样本",
+  "@transportProbeWaitingSample": {
+    "description": "Status after the baseline sample, before metrics exist."
+  },
+  "transportProbePausedRetry": "探测已暂停，请手动重试",
+  "@transportProbePausedRetry": {
+    "description": "Host probe paused and waiting for a manual retry."
+  },
+  "transportProbePausedReconnect": "探测已暂停，请手动连接后重试",
+  "@transportProbePausedReconnect": {
+    "description": "Host probe paused after its connection ended."
+  },
+  "transportProbeUnsupported": "资源采集不支持此系统",
+  "@transportProbeUnsupported": {
+    "description": "Probe stopped because the remote system is unsupported."
+  },
+  "transportProbePaused": "采样已暂停",
+  "@transportProbePaused": {
+    "description": "Generic paused status of the session status probe."
+  },
+  "transportProbePausedWith": "{reason}，已暂停",
+  "@transportProbePausedWith": {
+    "description": "Paused session status with the failure reason.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "transportProbeTimeout": "采样超时，已暂停",
+  "@transportProbeTimeout": {
+    "description": "Session sample command timed out."
+  },
+  "transportProbeDataUnavailable": "采样数据不可用，已暂停",
+  "@transportProbeDataUnavailable": {
+    "description": "Session sample returned no usable data."
+  },
+  "transportProbeFailed": "采样失败，已暂停",
+  "@transportProbeFailed": {
+    "description": "Generic session probe failure."
+  },
+  "transportProbeProcessEmpty": "没有可显示的进程",
+  "@transportProbeProcessEmpty": {
+    "description": "The process list is empty."
+  },
+  "transportProbeDockerEmpty": "没有运行中的容器",
+  "@transportProbeDockerEmpty": {
+    "description": "The Docker container list is empty."
+  },
+  "transportProbeUnavailablePermission": "{target} 不可用：权限不足",
+  "@transportProbeUnavailablePermission": {
+    "description": "Probe command failed because of permissions.",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "transportProbeUnavailableDocker": "{target} 不可用：Docker 服务未运行",
+  "@transportProbeUnavailableDocker": {
+    "description": "Probe command could not reach the Docker daemon.",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "transportProbeUnavailableMissing": "{target} 不可用：未安装或不在 PATH",
+  "@transportProbeUnavailableMissing": {
+    "description": "Probe command is missing on the remote host.",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "transportProbeUnavailableDetail": "{target} 不可用：{detail}",
+  "@transportProbeUnavailableDetail": {
+    "description": "Probe command failed with a remote error line.",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "transportProbeUnavailableExit": "{target} 不可用（退出码 {code}）",
+  "@transportProbeUnavailableExit": {
+    "description": "Probe command failed without useful output.",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "transportProbeExitUnknown": "未知",
+  "@transportProbeExitUnknown": {
+    "description": "Exit code placeholder when the command did not report one."
+  },
+  "transportProbeProcessLabel": "进程",
+  "@transportProbeProcessLabel": {
+    "description": "Name of the remote process list used in probe failures."
+  },
+  "transportProbeDockerLabel": "Docker",
+  "@transportProbeDockerLabel": {
+    "description": "Name of the remote Docker list used in probe failures."
+  },
+  "transportProbeCancelled": "探测已取消",
+  "@transportProbeCancelled": {
+    "description": "Host probe check failed because the probe was cancelled."
+  },
+  "transportProbeManualHostKey": "请先手动连接并确认主机身份",
+  "@transportProbeManualHostKey": {
+    "description": "Background probe cannot prompt for host key verification."
+  },
+  "transportProbeManualAuth": "需要手动连接完成交互认证",
+  "@transportProbeManualAuth": {
+    "description": "Background probe cannot complete interactive authentication."
+  },
+  "transportMetricsSummary": "CPU {cpu}% · 内存 {used}/{total} GiB",
+  "@transportMetricsSummary": {
+    "description": "One-line CPU and memory metric summary.",
+    "placeholders": {
+      "cpu": {
+        "type": "String"
+      },
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "transportMetricsNetwork": "↓ {receive} ↑ {transmit} KiB/s",
+  "@transportMetricsNetwork": {
+    "description": "Network receive and transmit rates.",
+    "placeholders": {
+      "receive": {
+        "type": "String"
+      },
+      "transmit": {
+        "type": "String"
+      }
+    }
+  },
+  "transportUptimeDays": "{days}天 {hours}小时",
+  "@transportUptimeDays": {
+    "description": "Uptime with days.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "transportUptimeHours": "{hours}小时 {minutes}分",
+  "@transportUptimeHours": {
+    "description": "Uptime with hours.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "transportUptimeMinutes": "{minutes}分",
+  "@transportUptimeMinutes": {
+    "description": "Uptime with minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "transportUptimeSeconds": "{seconds}秒",
+  "@transportUptimeSeconds": {
+    "description": "Uptime with seconds.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "transportUptimeUnknown": "—",
+  "@transportUptimeUnknown": {
+    "description": "Placeholder when uptime is unknown."
+  },
+  "transportErrorHostKeySaved": "主机密钥已保存，请再次点击连接",
+  "@transportErrorHostKeySaved": {
+    "description": "The host key was pinned but the connection must be retried."
+  },
+  "transportErrorSessionNotConnected": "会话尚未连接",
+  "@transportErrorSessionNotConnected": {
+    "description": "Input was written before the transport attached."
+  },
+  "transportErrorLogCloseFailed": "日志关闭失败，末尾内容可能未保存；已停止记录",
+  "@transportErrorLogCloseFailed": {
+    "description": "Closing the session log failed."
+  },
+  "transportErrorLogSizeLimit": "日志达到大小上限，已停止记录",
+  "@transportErrorLogSizeLimit": {
+    "description": "The session log hit its configured size cap."
+  },
+  "transportErrorLogWriteFailed": "日志写入失败，终端连接保留",
+  "@transportErrorLogWriteFailed": {
+    "description": "Writing to the session log failed."
+  },
+  "transportErrorReadFailed": "连接读取失败",
+  "@transportErrorReadFailed": {
+    "description": "The session input stream reported an error."
+  },
+  "transportErrorInputRejected": "输入未接受或状态未知，请检查终端后重新输入",
+  "@transportErrorInputRejected": {
+    "description": "Sending terminal input failed."
+  },
+  "transportErrorHiddenOverflow": "[锁定期间输出超过缓冲上限]",
+  "@transportErrorHiddenOverflow": {
+    "description": "Terminal output discarded because the locked buffer overflowed."
+  },
+  "transportErrorContextExpired": "连接上下文已失效，请重新连接",
+  "@transportErrorContextExpired": {
+    "description": "A pending open operation was cancelled or the session was locked."
+  },
+  "transportErrorSshConnect": "连接失败，请检查地址、凭据或主机密钥",
+  "@transportErrorSshConnect": {
+    "description": "Generic SSH connection failure."
+  },
+  "transportErrorTelnetConnect": "Telnet 连接失败",
+  "@transportErrorTelnetConnect": {
+    "description": "Generic Telnet connection failure."
+  },
+  "transportErrorMoshNetwork": "Mosh 网络异常；可关闭后选择 SSH 重连",
+  "@transportErrorMoshNetwork": {
+    "description": "Mosh reported a network error after connecting."
+  },
+  "transportErrorMoshStart": "Mosh 启动失败，请确认服务器安装 mosh-server、UDP 可达，或手动选择 SSH",
+  "@transportErrorMoshStart": {
+    "description": "Mosh bootstrap failed."
+  },
+  "transportErrorSerialOpen": "无法打开串口",
+  "@transportErrorSerialOpen": {
+    "description": "Generic serial port open failure."
+  },
+  "transportErrorLocalShellUnsupported": "Android 不提供本地 shell",
+  "@transportErrorLocalShellUnsupported": {
+    "description": "Local terminal is unavailable on Android."
+  },
+  "transportErrorLocalShellOpen": "无法打开本地终端",
+  "@transportErrorLocalShellOpen": {
+    "description": "Generic local terminal start failure."
+  },
+  "transportErrorClosePartial": "部分会话资源关闭失败，已继续清理其余连接",
+  "@transportErrorClosePartial": {
+    "description": "A session resource failed during close."
+  },
+  "transportErrorListSeparator": "；",
+  "@transportErrorListSeparator": {
+    "description": "Separator between accumulated session errors."
+  },
+  "transportRdpContextExpired": "RDP 连接上下文失效",
+  "@transportRdpContextExpired": {
+    "description": "RDP open was cancelled or locked."
+  },
+  "transportErrorRdpInit": "FreeRDP 初始化失败",
+  "@transportErrorRdpInit": {
+    "description": "The native RDP handle could not be created."
+  },
+  "transportErrorRdpStart": "RDP 无法启动：请检查本机 FreeRDP 库、跳板和连接设置",
+  "@transportErrorRdpStart": {
+    "description": "Generic RDP start failure."
+  },
+  "transportErrorRdpConnect": "RDP 连接失败（FreeRDP {code}），请检查认证、证书与服务器设置",
+  "@transportErrorRdpConnect": {
+    "description": "RDP reported a protocol failure with a FreeRDP hex code.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "transportVncChallengeLength": "VNC challenge 长度错误",
+  "@transportVncChallengeLength": {
+    "description": "The VNC authentication challenge was not 16 bytes."
+  },
+  "transportVncMessageTooLarge": "VNC 消息过大",
+  "@transportVncMessageTooLarge": {
+    "description": "A VNC protocol message exceeded the size cap."
+  },
+  "transportVncDisconnected": "VNC 连接已断开",
+  "@transportVncDisconnected": {
+    "description": "The VNC stream ended while reading."
+  },
+  "transportVncResolution": "VNC 分辨率超过 4096×4096 上限",
+  "@transportVncResolution": {
+    "description": "The server reported an invalid framebuffer size."
+  },
+  "transportVncVersion": "仅支持 RFB 3.3/3.7/3.8",
+  "@transportVncVersion": {
+    "description": "The VNC server announced an unsupported RFB version."
+  },
+  "transportVncRejected": "VNC 服务器拒绝连接",
+  "@transportVncRejected": {
+    "description": "The VNC server offered no security type."
+  },
+  "transportVncTlsUnsupported": "服务器需要未支持的 TLS/VeNCrypt 认证，请配置 SSH 跳板与兼容的 VNC 认证",
+  "@transportVncTlsUnsupported": {
+    "description": "The VNC server only offers unsupported authentication."
+  },
+  "transportVncAuthUnsupported": "不支持的 VNC 认证方式",
+  "@transportVncAuthUnsupported": {
+    "description": "The negotiated VNC security type is not implemented."
+  },
+  "transportVncAuthFailed": "VNC 密码错误或认证失败",
+  "@transportVncAuthFailed": {
+    "description": "The VNC server rejected the password."
+  },
+  "transportVncNameTooLong": "VNC 桌面名称过长",
+  "@transportVncNameTooLong": {
+    "description": "The VNC desktop name exceeds the size cap."
+  },
+  "transportVncTooManyRects": "VNC 矩形过多",
+  "@transportVncTooManyRects": {
+    "description": "A VNC framebuffer update exceeds the rectangle cap."
+  },
+  "transportVncRectBounds": "VNC 矩形越界",
+  "@transportVncRectBounds": {
+    "description": "A VNC update rectangle exceeds the framebuffer."
+  },
+  "transportVncCopyBounds": "VNC 复制区域越界",
+  "@transportVncCopyBounds": {
+    "description": "A VNC copy-rectangle source exceeds the framebuffer."
+  },
+  "transportVncEncoding": "服务器发送了未协商的 VNC 编码",
+  "@transportVncEncoding": {
+    "description": "The VNC server used an encoding that was not negotiated."
+  },
+  "transportVncClipboardTooLarge": "VNC 剪贴板过大",
+  "@transportVncClipboardTooLarge": {
+    "description": "A VNC clipboard update exceeds the size cap."
+  },
+  "transportVncUnknownMessage": "未知 VNC 服务端消息",
+  "@transportVncUnknownMessage": {
+    "description": "The VNC server sent an unrecognized message type."
+  },
+  "transportVncContextExpired": "VNC 授权已失效",
+  "@transportVncContextExpired": {
+    "description": "VNC open was cancelled or locked."
+  },
+  "transportVncClosed": "VNC 已关闭",
+  "@transportVncClosed": {
+    "description": "A VNC write was attempted after close."
+  },
+  "transportErrorVncConnect": "VNC 连接失败，请检查地址、密码和服务端认证方式",
+  "@transportErrorVncConnect": {
+    "description": "Generic VNC connection failure."
+  },
+  "transportErrorVncEnded": "VNC 连接结束或收到无效数据",
+  "@transportErrorVncEnded": {
+    "description": "The VNC update loop ended unexpectedly."
+  },
+  "transportErrorSerialAndroid": "Android 不提供本地串口",
+  "@transportErrorSerialAndroid": {
+    "description": "Serial ports are unavailable on Android."
+  },
+  "transportErrorSerialLibrary": "无法加载 libserialport；请安装系统串口库",
+  "@transportErrorSerialLibrary": {
+    "description": "The native serial library could not be opened."
+  },
+  "transportErrorSerialInvalid": "串口参数无效",
+  "@transportErrorSerialInvalid": {
+    "description": "Serial path or framing values are invalid."
+  },
+  "transportErrorSerialOperation": "串口操作失败（{code}），请检查设备、占用情况和用户权限",
+  "@transportErrorSerialOperation": {
+    "description": "libserialport returned an error code.",
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "transportErrorSerialClosed": "串口已关闭",
+  "@transportErrorSerialClosed": {
+    "description": "A write was attempted after the serial port closed."
+  },
+  "transportErrorSerialWriteLimit": "串口输入超过 64 KiB 上限",
+  "@transportErrorSerialWriteLimit": {
+    "description": "A serial write exceeds the per-write byte cap."
+  },
+  "transportErrorSerialClosedUnknown": "串口已关闭，输入结果未知",
+  "@transportErrorSerialClosedUnknown": {
+    "description": "The serial port closed while a write was in flight."
+  },
+  "transportErrorSerialWriteTimeout": "串口写入超时，部分数据可能已发送",
+  "@transportErrorSerialWriteTimeout": {
+    "description": "A serial write did not finish within its deadline."
+  },
+  "transportErrorAgentAndroid": "Android 不提供桌面 ssh-agent",
+  "@transportErrorAgentAndroid": {
+    "description": "Desktop ssh-agent is unavailable on Android."
+  },
+  "transportErrorAgentLength": "ssh-agent 请求长度无效",
+  "@transportErrorAgentLength": {
+    "description": "An ssh-agent request was empty or too large."
+  },
+  "transportErrorAgentSocket": "未找到 SSH_AUTH_SOCK，请启动 ssh-agent 并加载密钥",
+  "@transportErrorAgentSocket": {
+    "description": "The ssh-agent socket path is empty."
+  },
+  "transportErrorAgentIncomplete": "ssh-agent 响应不完整",
+  "@transportErrorAgentIncomplete": {
+    "description": "The ssh-agent stream ended before a full response."
+  },
+  "transportErrorAgentResponseTooLarge": "ssh-agent 响应过大",
+  "@transportErrorAgentResponseTooLarge": {
+    "description": "The ssh-agent response exceeds the size cap."
+  },
+  "transportErrorAgentResponseLength": "ssh-agent 响应长度无效",
+  "@transportErrorAgentResponseLength": {
+    "description": "The ssh-agent response length field is out of range."
+  },
+  "transportErrorAgentListRejected": "ssh-agent 拒绝列出密钥",
+  "@transportErrorAgentListRejected": {
+    "description": "The ssh-agent identities request was rejected."
+  },
+  "transportErrorAgentTooManyKeys": "ssh-agent 密钥过多",
+  "@transportErrorAgentTooManyKeys": {
+    "description": "The ssh-agent key count exceeds the cap."
+  },
+  "transportErrorAgentSignRejected": "ssh-agent 拒绝签名",
+  "@transportErrorAgentSignRejected": {
+    "description": "The ssh-agent sign request was rejected."
+  },
+  "transportErrorAgentAlgorithmMismatch": "ssh-agent 签名算法不匹配",
+  "@transportErrorAgentAlgorithmMismatch": {
+    "description": "The ssh-agent returned a different signature type."
+  },
+  "transportErrorAgentNoKeys": "ssh-agent 未加载支持的密钥",
+  "@transportErrorAgentNoKeys": {
+    "description": "No usable key was found in ssh-agent."
+  },
+  "transportErrorAgentTruncated": "agent 数据截断",
+  "@transportErrorAgentTruncated": {
+    "description": "An ssh-agent response ended mid-field."
+  },
+  "transportErrorAgentFieldTruncated": "agent 字段截断",
+  "@transportErrorAgentFieldTruncated": {
+    "description": "An ssh-agent string field exceeds the remaining data."
+  },
+  "transportErrorAgentPipePath": "Windows ssh-agent 仅允许本机 \\\\.\\pipe\\ 命名管道",
+  "@transportErrorAgentPipePath": {
+    "description": "The ssh-agent path is not a local Windows named pipe."
+  },
+  "transportErrorAgentBusy": "ssh-agent 请求过多，请稍后重试",
+  "@transportErrorAgentBusy": {
+    "description": "The local ssh-agent request cap was reached."
+  },
+  "transportErrorAgentTimeout": "ssh-agent 请求超时",
+  "@transportErrorAgentTimeout": {
+    "description": "An ssh-agent request exceeded its deadline."
+  },
+  "transportErrorAgentPipeConnect": "无法连接本机 ssh-agent（Windows {code}）；请启动 OpenSSH Authentication Agent 并加载密钥",
+  "@transportErrorAgentPipeConnect": {
+    "description": "Opening the Windows ssh-agent pipe failed.",
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "transportErrorAgentPipeBusyTimeout": "ssh-agent 管道忙，连接超时",
+  "@transportErrorAgentPipeBusyTimeout": {
+    "description": "The Windows ssh-agent pipe stayed busy past the deadline."
+  },
+  "transportErrorAgentEvent": "ssh-agent 无法创建管道事件",
+  "@transportErrorAgentEvent": {
+    "description": "Windows event creation for overlapped IO failed."
+  },
+  "transportErrorAgentPipeIo": "ssh-agent 管道读写失败（Windows {code}）",
+  "@transportErrorAgentPipeIo": {
+    "description": "An overlapped Windows pipe operation failed.",
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "transportErrorAgentPipeIncomplete": "ssh-agent 响应不完整（Windows {code}）",
+  "@transportErrorAgentPipeIncomplete": {
+    "description": "An overlapped pipe operation ended without a full response.",
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "transportErrorAgentPipeShort": "ssh-agent 响应不完整",
+  "@transportErrorAgentPipeShort": {
+    "description": "A Windows pipe transfer returned no bytes or too many."
+  },
+  "transportTunnelLocal": "{listen} → {target}",
+  "@transportTunnelLocal": {
+    "description": "Local forwarding description.",
+    "placeholders": {
+      "listen": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "transportTunnelRemote": "远端 {listen} → {target}",
+  "@transportTunnelRemote": {
+    "description": "Remote forwarding description.",
+    "placeholders": {
+      "listen": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "transportTunnelDynamic": "SOCKS5 · {listen}",
+  "@transportTunnelDynamic": {
+    "description": "Dynamic SOCKS5 forwarding description.",
+    "placeholders": {
+      "listen": {
+        "type": "String"
+      }
+    }
+  },
+  "transportErrorRemoteForwardRejected": "服务器拒绝远端转发",
+  "@transportErrorRemoteForwardRejected": {
+    "description": "A remote port forward could not be established."
+  },
+  "transportInputContextExpired": "输入上下文已失效，请重新输入",
+  "@transportInputContextExpired": {
+    "description": "Queued terminal input belongs to an expired context."
+  },
+  "transportInputQueueFull": "输入队列已满，此次输入未接受",
+  "@transportInputQueueFull": {
+    "description": "Terminal input queue or byte budget is full."
+  },
+  "transportInputStateUnknown": "输入状态未知或已失效，请检查终端后重新输入",
+  "@transportInputStateUnknown": {
+    "description": "A queued terminal input failed while being written."
+  },
+  "transportInputDiscarded": "排队输入已作废，不会重放",
+  "@transportInputDiscarded": {
+    "description": "Queued terminal input invalidated by lock or close."
+  },
+  "transportSampleLinuxOnly": "资源采集仅支持 Linux 远端",
+  "@transportSampleLinuxOnly": {
+    "description": "The remote sample command reported a non-Linux host."
+  },
+  "transportSampleMissingCpu": "缺少 CPU 样本",
+  "@transportSampleMissingCpu": {
+    "description": "Parsed sample had no cpu line."
+  },
+  "transportSampleInvalidCpu": "CPU 样本无效",
+  "@transportSampleInvalidCpu": {
+    "description": "Parsed CPU line had too few counters."
+  },
+  "transportProbeCommandFailed": "采样命令失败（退出码 {code}）",
+  "@transportProbeCommandFailed": {
+    "description": "The session probe command exited non-zero without stderr.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "transportProbeSessionClosed": "状态面板已关闭",
+  "@transportProbeSessionClosed": {
+    "description": "The session status panel was disposed."
+  },
+  "transportProbeSessionUnavailable": "会话不可用",
+  "@transportProbeSessionUnavailable": {
+    "description": "The bound terminal session cannot run commands."
+  },
+  "workspaceLibraryTab": "主机库",
+  "workspaceHomeTab": "主页",
+  "workspaceHomeTitle": "主页",
+  "workspaceHomeSubtitle": "连接到主机，或继续最近的会话。",
+  "workspaceNewConnection": "新建连接",
+  "workspaceNewConnectionHint": "host、host:port、user@host:port 或 [IPv6]",
+  "workspaceNewConnectionDraftNote": "打开未保存的草稿；在你选择保存前不会写入或连接。",
+  "workspaceSearchOnlyHint": "这段文本不是明确的连接目标，只用于筛选已保存主机。",
+  "workspaceSavedHosts": "已保存主机",
+  "workspaceMatchCount": "显示 {count} 项",
+  "@workspaceMatchCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceNoSavedHosts": "还没有已保存主机。",
+  "workspaceNoHostMatch": "没有符合筛选的已保存主机。",
+  "workspaceNoHosts": "此保险库还没有已保存主机。",
+  "workspaceClearSearch": "清除搜索",
+  "workspaceLocalEntries": "本地",
+  "workspaceLocalEntriesNote": "不使用保险库",
+  "workspaceLocalTerminal": "本地终端",
+  "workspaceSerial": "串口",
+  "workspaceRecent": "最近连接",
+  "workspaceRecentNote": "最多 50 项，仅本机",
+  "workspaceClearHistory": "清除",
+  "workspaceHistoryStorage": "本机加密保存，不参与同步，也不会自动重连。",
+  "workspaceNoRecent": "暂无最近连接。",
+  "workspaceOpenRecent": "打开",
+  "workspaceRemoveRecent": "从历史记录移除",
+  "workspaceQuickSwitch": "快速切换",
+  "workspaceQuickSwitchShortcut": "Ctrl+Shift+K",
+  "workspaceQuickSwitchSession": "{status}",
+  "@workspaceQuickSwitchSession": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceSettings": "设置",
+  "workspaceCloseSettings": "关闭设置",
+  "workspaceSettingsSubtitle": "本机偏好与同步",
+  "workspaceStatusSettings": "设置 · 本机偏好与同步",
+  "workspaceStatusHome": "主页",
+  "workspaceStatusLibrary": "{hosts} 台主机",
+  "@workspaceStatusLibrary": {
+    "placeholders": {
+      "hosts": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceStatusCounts": "{hosts} 主机 · {scripts} 脚本",
+  "@workspaceStatusCounts": {
+    "placeholders": {
+      "hosts": {
+        "type": "int"
+      },
+      "scripts": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceReady": "就绪",
+  "workspaceKindTerminal": "终端",
+  "workspaceStatusSession": "{kind} · {title} · {status}",
+  "@workspaceStatusSession": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceStatusSessionCompact": "{kind} · {status}",
+  "@workspaceStatusSessionCompact": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceProbeDisabled": "资源探测未启用",
+  "workspaceRetryProbe": "重试探测",
+  "workspaceCloseFailed": "关闭未完成，请重试。",
+  "workspaceHistoryUnchanged": "历史记录未修改。",
+  "workspaceCloseSplitTitle": "关闭两个会话？",
+  "workspaceCloseSplitBody": "将关闭 {names}。",
+  "@workspaceCloseSplitBody": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceSplitChoose": "选择分屏会话",
+  "workspaceSplitFromHosts": "从主机库新建会话",
+  "workspacePaneSemantic": "{title}，{state}",
+  "@workspacePaneSemantic": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "workspacePaneCurrent": "当前窗格",
+  "workspacePaneSplit": "分屏窗格",
+  "workspaceLock": "锁定",
+  "workspaceLockApp": "锁定应用",
+  "workspaceLockUnavailable": "未设置主密码，无法锁定",
+  "workspaceNavigationMenu": "资源导航",
+  "workspaceHideNavigation": "收起导航",
+  "workspaceShowNavigation": "展开导航",
+  "workspaceResourceHosts": "主机",
+  "workspaceResourceKeys": "密钥",
+  "workspaceResourceTunnels": "端口转发",
+  "workspaceResourceScripts": "脚本",
+  "workspaceResourceKnownHosts": "已知主机",
+  "workspaceResourceLogs": "日志",
+  "workspaceAllHosts": "全部主机",
+  "workspaceImportConfig": "导入配置",
+  "workspaceNewHost": "新建主机",
+  "workspaceSearchHostsHint": "搜索主机",
+  "workspaceClearHostSearch": "清除主机搜索",
+  "workspaceAllGroups": "全部分组",
+  "workspaceSavedHostCount": "已保存 {count} 台主机",
+  "@workspaceSavedHostCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceFilteredHostCount": "筛选出 {count} / {total} 台",
+  "@workspaceFilteredHostCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceHostCardSemantic": "{protocol}，{username} 位于 {address}:{port}",
+  "@workspaceHostCardSemantic": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      },
+      "username": {
+        "type": "String"
+      },
+      "address": {
+        "type": "String"
+      },
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceSelected": "已选择",
+  "workspaceBackToHosts": "返回主机",
+  "workspaceEdit": "编辑",
+  "workspaceConnect": "连接",
+  "workspaceDetailEmpty": "选择一台主机查看详情。",
+  "workspaceDetailEmptyHint": "点按主机打开详情。",
+  "workspaceCredentialNone": "未保存凭据",
+  "workspaceCredentialSaved": "已保存并隐藏",
+  "workspaceCredential": "凭据",
+  "workspaceAuthMethod": "认证方式",
+  "workspaceAuthTelnet": "Telnet",
+  "workspaceAuthAgent": "ssh-agent",
+  "workspaceAuthKey": "私钥",
+  "workspaceAuthPassword": "密码",
+  "workspaceAuthNone": "无",
+  "workspaceFieldName": "名称",
+  "workspaceFieldProtocol": "协议",
+  "workspaceFieldAddress": "地址",
+  "workspaceFieldPort": "端口",
+  "workspaceFieldUsername": "用户名",
+  "workspaceFieldGroup": "分组",
+  "workspaceSectionConnection": "连接",
+  "workspaceSectionAuth": "认证",
+  "workspaceSectionStatus": "服务器状态",
+  "workspaceSectionJumps": "跳板主机",
+  "workspaceProbeSetting": "定时探测服务器状态",
+  "workspaceProbeOn": "开",
+  "workspaceProbeOff": "关",
+  "workspaceJumpMissing": "跳板缺失",
+  "workspaceUngrouped": "未分组",
+  "workspaceOpenHostOverview": "主机列表",
+  "workspaceNewLocalSession": "本地终端",
+  "workspaceRecentSubtitle": "{kind} · {time} · {count} 次连接",
+  "@workspaceRecentSubtitle": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceTerminalOutputKept": "{status}，终端输出已保留。",
+  "@workspaceTerminalOutputKept": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceReconnect": "重新连接",
+  "workspaceReconnecting": "正在重连…",
+  "workspaceFilesNeedSsh": "文件传输需要 SSH 主机。",
+  "workspaceProtocolChangedReopen": "主机协议已更改，请从主机库重新打开。",
+  "workspaceProbeCpuUnknown": "CPU — · 内存 —",
+  "workspaceProbeUptime": "运行 {value}",
+  "@workspaceProbeUptime": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceProbeSampling": "正在采样",
+  "workspaceLockNeedsUnlock": "需要解锁 salp",
+  "workspaceRecoveryCleaned": "上次下载已中断，已清理 {count} 个临时文件。",
+  "@workspaceRecoveryCleaned": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceRecoveryUncertain": "{count} 个文件的完成状态未知，请在目标目录核对。",
+  "@workspaceRecoveryUncertain": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceRecoveryPending": "{count} 个临时文件暂时无法清理，请恢复目标目录访问后重新打开应用。",
+  "@workspaceRecoveryPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceDismiss": "知道了",
+  "workspaceProbePausedHidden": "应用隐藏，采样已暂停",
+  "workspaceProbePausedLocked": "应用锁定，等待手动重试",
+  "workspaceMasterPasswordIncorrect": "主密码不正确",
+  "workspaceRecentRecordFailed": "连接成功，但近期记录未保存。",
+  "workspaceVncConfirmTitle": "连接未加密的 VNC？",
+  "workspaceVncConfirmBody": "直连 VNC 的画面与键盘输入未加密，传统密码认证较弱。只在可信网络使用，或配置 SSH 跳板。",
+  "workspaceRdpCertTitle": "核对 RDP 证书",
+  "workspaceRdpCertBody": "系统无法自动信任此证书。请通过可信渠道核对以下信息；确认仅适用于本次连接。\n\n{details}",
+  "@workspaceRdpCertBody": {
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceHostActions": "主机操作",
+  "workspaceDeleteHostTitle": "删除主机？",
+  "workspaceDeleteHostBody": "{host}\n会移除主机配置和保存的凭据，不会删除远端数据。",
+  "@workspaceDeleteHostBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceJumpHostInUse": "此主机仍被用作跳板，请先修改相关路径。",
+  "workspaceDeleteIncomplete": "删除未完成，现有配置已保留。",
+  "workspaceConnectDesktop": "连接桌面",
+  "workspaceConnectTerminal": "连接终端",
+  "workspaceOpenFileTransfer": "打开文件传输",
+  "workspaceDuplicateConfig": "复制配置",
+  "workspaceHostHighlight": "此主机着色规则",
+  "workspaceDelete": "删除",
+  "workspaceSplitLayout": "分屏与布局",
+  "workspaceSplitApart": "拆开分屏",
+  "workspaceSplitAxis": "切换分屏方向",
+  "workspaceClosePane": "关闭此窗格",
+  "workspaceCloseCurrentPane": "关闭当前窗格",
+  "workspaceLocalHost": "本机",
+  "workspaceSshTunnel": "SSH 隧道",
+  "workspaceFindTerminalShortcut": "查找终端（Ctrl+Shift+F）",
+  "workspaceOpenSftpTab": "打开独立 SFTP 标签",
+  "workspaceToggleSplit": "切换分屏",
+  "workspaceSessionTools": "会话工具",
+  "workspaceSplit": "分屏",
+  "workspaceCopySelectionShortcut": "复制所选（{shortcut}）",
+  "@workspaceCopySelectionShortcut": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
+  "workspacePasteShortcut": "粘贴（{shortcut}）",
+  "@workspacePasteShortcut": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceSelectAllShortcut": "全选输出（{shortcut}）",
+  "@workspaceSelectAllShortcut": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceFindTerminal": "查找终端",
+  "workspaceCommandSnippets": "命令片段",
+  "workspaceStartEncryptedLog": "开始本地加密日志",
+  "workspaceStopLogging": "停止记录日志",
+  "workspaceViewLocalLogs": "查看本地日志",
+  "workspaceLogRecordTitle": "记录此会话的输出？",
+  "workspaceLogRecordBody": "{policy} 可在“查看本地日志 → 日志设置”修改。",
+  "@workspaceLogRecordBody": {
+    "placeholders": {
+      "policy": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceLogCreateFailed": "日志创建失败",
+  "workspaceCloseBanner": "关闭提示",
+  "workspaceCloseSession": "关闭会话",
+  "workspaceCloseSplitSession": "关闭分屏会话",
+  "workspaceSessionUnavailable": "会话不可用",
+  "workspaceSystemLockTitle": "等待系统解锁",
+  "workspaceSystemLockBody": "连接保留；等待系统会话恢复（依赖系统锁屏安全策略）。",
+  "workspaceLockedTitle": "salp 已锁定",
+  "workspaceSystemAuthNoPassword": "当前没有应用主密码。salp 只观察系统会话锁定/解锁事件，并等待系统会话恢复。",
+  "workspaceSystemAuthEventsCannotVerify": "这些事件不能验证是否经过凭据挑战；无应用主密码时，此路径依赖系统锁屏安全策略。",
+  "workspaceSystemAuthRecommend": "建议先配置并启用系统锁屏凭据（密码、PIN 或生物识别等），再锁定系统会话（Win+L、Ctrl+Alt+L 或电源键）并解锁。",
+  "workspaceSystemAuthAppVerification": "如需应用级验证，请设置主密码；设置应发生在锁定之前。",
+  "workspaceSystemAuthConnectionsPreserved": "连接保留；等待系统会话恢复。OS 锁定/解锁事件只表示会话状态变化，不代表凭据验证已完成。",
+  "workspaceLockKeepWorking": "连接保留，解锁后继续工作。",
+  "workspaceMasterPassword": "主密码",
+  "workspaceVerifying": "正在验证…",
+  "workspaceUnlock": "解锁",
+  "workspaceUnlockFailed": "主密码不正确或验证失败",
+  "workspaceUnlockStale": "解锁已失效，应用保持锁定",
+  "hostEditorHostKeyFirstTitle": "确认首次连接的主机密钥",
+  "hostEditorHostKeyChangedTitle": "主机密钥已变更",
+  "hostEditorHostKeyFirstBody": "请通过可信渠道核对指纹。保存后需要再次点击连接。",
+  "hostEditorHostKeyChangedBody": "连接已阻断。请先核实变更原因；保存新密钥后需要重新连接。",
+  "hostEditorHostKeyPrevious": "之前保存的密钥",
+  "hostEditorCancel": "取消",
+  "hostEditorTrustAndSaveKey": "信任并保存这把密钥",
+  "hostEditorServerAuth": "服务器认证",
+  "hostEditorContinue": "继续",
+  "hostEditorConfirm": "确认",
+  "hostEditorOk": "确定",
+  "hostEditorCopyName": "{label} 副本",
+  "@hostEditorCopyName": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "hostEditorCopyNameIndex": "{label} 副本 {index}",
+  "@hostEditorCopyNameIndex": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "hostEditorAddressRequired": "请输入主机名或 IP 地址",
+  "hostEditorAddressInvalid": "地址不应包含协议、路径、用户名或空格",
+  "hostEditorPortInvalid": "端口须为 1–65535 的整数",
+  "hostEditorUsernameRequired": "请输入登录用户名",
+  "hostEditorJumpUnavailable": "存在不可用的跳板，请移除或重新选择后保存。",
+  "hostEditorEditExpired": "编辑已失效，请关闭窗口后重新打开。",
+  "hostEditorSaveFailed": "保存失败，请检查系统安全存储和磁盘空间",
+  "hostEditorDiscardNewTitle": "放弃未保存的主机？",
+  "hostEditorDiscardBody": "关闭后将丢弃这次修改，已保存的主机不受影响。",
+  "hostEditorContinueEditing": "继续编辑",
+  "hostEditorDiscardChanges": "放弃修改",
+  "hostEditorSaveNewTitle": "保存新主机？",
+  "hostEditorSaveChangesTitle": "保存未保存的修改？",
+  "hostEditorSaveChoiceBody": "可以保存这次修改，丢弃后继续其他操作，或返回继续编辑。",
+  "hostEditorSave": "保存",
+  "hostEditorChooseGroup": "选择已有分组",
+  "hostEditorCopyTitle": "复制主机",
+  "hostEditorCreateTitle": "新建主机",
+  "hostEditorEditTitle": "编辑主机",
+  "hostEditorCopyNote": "复用“{host}”的连接与认证信息，保存为可单独修改的副本。",
+  "@hostEditorCopyNote": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "hostEditorSectionJumps": "跳板",
+  "hostEditorProbeSubtitle": "默认关闭；采集失败后暂停，等待手动重试",
+  "hostEditorProbeInterval": "探测间隔",
+  "hostEditorSeconds": "{value} 秒",
+  "@hostEditorSeconds": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "hostEditorMinutes": "{value} 分钟",
+  "@hostEditorMinutes": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "hostEditorProbePersistent": "保持独立 SSH 连接；意外断开后需手动重试。",
+  "hostEditorProbeRelease": "每次采集后释放临时 SSH 连接，下个周期重新连接。",
+  "hostEditorUseAgent": "使用本机 ssh-agent",
+  "hostEditorUseAgentSubtitle": "使用已加载密钥进行本机签名",
+  "hostEditorPassword": "密码",
+  "hostEditorNoKey": "未选择私钥",
+  "hostEditorKeyLoaded": "已加载私钥（加密保存）",
+  "hostEditorKeyReadFailed": "私钥读取失败、超过 1 MiB 或授权已失效",
+  "hostEditorChooseKey": "选择私钥",
+  "hostEditorRemoveKey": "移除私钥",
+  "hostEditorPassphrase": "私钥口令",
+  "hostEditorProtocolPasswordOnly": "{protocol} 仅使用密码认证；不会使用 SSH 私钥或本机 ssh-agent。",
+  "@hostEditorProtocolPasswordOnly": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "hostEditorTelnetNote": "Telnet 不内置认证；连接后在终端输入登录凭据。",
+  "hostEditorJumpHint": "按添加顺序建立 SSH 路径，最多 8 台。",
+  "hostEditorJumpMissingRow": "跳板主机已不存在",
+  "hostEditorChooseJump": "请选择 SSH 或 Mosh 主机",
+  "hostEditorRemoveJump": "移除跳板 {index}",
+  "@hostEditorRemoveJump": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "hostEditorAddJump": "添加跳板主机",
+  "hostEditorSaving": "正在保存…",
+  "hostEditorSaveHost": "保存主机",
+  "hostEditorSaveAndConnect": "保存并连接",
+  "hostEditorUnsaved": "未保存"
+}

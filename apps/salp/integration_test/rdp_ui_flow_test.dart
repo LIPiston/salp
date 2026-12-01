@@ -10,6 +10,7 @@ import 'package:xterm/xterm.dart';
 import 'package:salp/core/connection.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/rdp.dart';
+import 'package:salp/core/vnc.dart';
 import 'package:salp/main.dart' as app;
 import 'package:salp/ui/vnc_view.dart';
 import 'package:salp/ui/workbench.dart';
@@ -249,8 +250,8 @@ void main() {
       // (2) Create the application master password and persist a real RDP host
       // through the settings and host editor UIs only.
       const masterPassword = 'salp-rdp-fixture-master-password';
-      await tester.ensureVisible(find.byTooltip('设置'));
-      await tester.tap(find.byTooltip('设置'));
+      await tester.ensureVisible(find.byKey(const Key('settings-open-button')));
+      await tester.tap(find.byKey(const Key('settings-open-button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('settings-section-security')));
       await tester.pumpAndSettle();
@@ -319,7 +320,7 @@ void main() {
       const name = 'SALP native RDP fixture';
       await tester.tap(find.widgetWithText(FilledButton, '新建主机'));
       await until(
-        () => find.text('保存主机').evaluate().isNotEmpty,
+        () => find.byKey(const Key('host-editor-save')).evaluate().isNotEmpty,
         reason: 'host editor did not open',
       );
       await tester.enterText(field('名称'), name);
@@ -334,11 +335,12 @@ void main() {
       await tester.enterText(field('端口'), '$port');
       await tester.enterText(field('用户名'), user);
       await tester.enterText(field('密码'), fixturePassword);
-      await tester.tap(find.text('保存主机'));
+      await tester.ensureVisible(find.byKey(const Key('host-editor-save')));
+      await tester.tap(find.byKey(const Key('host-editor-save')));
       await until(
         () =>
             repo.hosts.length == 1 &&
-            find.byType(AlertDialog).evaluate().isEmpty,
+            find.byKey(const Key('host-editor-save')).evaluate().isEmpty,
         reason: 'host editor did not close after saving',
       );
       expect(repo.hosts, hasLength(1));
@@ -357,6 +359,8 @@ void main() {
 
       // (3) The first connection must show a cancellable certificate prompt.
       await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('host-detail-connect')));
       await until(
         () => find.text('核对 RDP 证书').evaluate().isNotEmpty,
         timeout: const Duration(seconds: 15),
@@ -373,7 +377,7 @@ void main() {
       expect(firstNormalized, contains('salp-fixture.invalid'));
       await tester.tap(find.widgetWithText(TextButton, '取消'));
       await until(
-        () => pending.status == '连接失败' && pending.error != null,
+        () => pending.phase == VncPhase.failed && pending.error != null,
         timeout: const Duration(seconds: 20),
         reason: 'cancelled RDP certificate did not fail the session',
       );
@@ -404,6 +408,8 @@ void main() {
 
       // (4) The same host must prompt again: no certificate is remembered.
       await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('host-detail-connect')));
       await until(
         () => find.text('核对 RDP 证书').evaluate().isNotEmpty,
         timeout: const Duration(seconds: 15),
@@ -418,7 +424,7 @@ void main() {
           final tab = tabWhere((candidate) => candidate.desktop != null);
           if (tab == null) return false;
           final session = tab.desktop as RdpSession;
-          return session.status == 'RDP · TLS' && session.connected;
+          return session.phase == VncPhase.connected && session.connected;
         },
         timeout: const Duration(seconds: 15),
         reason: 'RDP did not connect',
@@ -548,8 +554,12 @@ void main() {
       // (6) Locking must hide the view, keep the connection, and suppress new
       // OS input.  The locked F9 attempt must not replay after unlocking.
       final tabsBeforeLock = tabs().length;
-      await tester.ensureVisible(find.byTooltip('锁定应用'));
-      await tester.tap(find.byTooltip('锁定应用'));
+      // The lock action lives in the library rail, which is offstage while the
+      // session view is visible, so open the library first.
+      await tester.tap(find.byKey(const Key('library-tab')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.ensureVisible(find.byKey(const Key('library-nav-lock')));
+      await tester.tap(find.byKey(const Key('library-nav-lock')));
       await until(
         () => find.text('salp 已锁定').evaluate().isNotEmpty,
         reason: 'application lock screen did not appear',
@@ -591,6 +601,10 @@ void main() {
         () => find.text('salp 已锁定').evaluate().isEmpty,
         reason: 'lock screen did not close after UI unlock',
       );
+      // The lock action was reached from the library rail, so reopen the RDP
+      // session before asserting the live connection came back.
+      await tester.tap(find.text('$name · RDP'));
+      await tester.pump(const Duration(milliseconds: 100));
       await until(
         () => rdp.locked == false && find.byType(VncView).evaluate().isNotEmpty,
         reason: 'RDP did not return after unlock',
@@ -637,8 +651,12 @@ void main() {
       );
 
       // (7) A local PTY must survive closing only the RDP tab.
-      await tester.ensureVisible(find.byTooltip('本地终端'));
-      await tester.tap(find.byTooltip('本地终端'));
+      await tester.tap(find.byKey(const Key('home-tab')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('home-local-terminal')),
+      );
+      await tester.tap(find.byKey(const Key('home-local-terminal')));
       await until(
         () => find.byType(TerminalView).evaluate().isNotEmpty,
         reason: 'local terminal did not open',
@@ -688,7 +706,7 @@ void main() {
       expect(rdp.closed, true);
       expect(rdp.connected, false);
       expect(rdp.frame, isNull);
-      expect(rdp.status, '已关闭');
+      expect(rdp.phase, VncPhase.closed);
       expect(find.byType(VncView), findsNothing);
       expect(tabWhere((tab) => tab.terminal != null)?.terminal, same(local));
       expect(local.connected, true);

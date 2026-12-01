@@ -23,12 +23,17 @@ double _contrastRatio(Color first, Color second) {
 
 void main() {
   group('appearance presets', () {
-    test('all three dark presets change primary and surface tokens', () {
+    test('every dark preset maps its accent and surface tokens', () {
       final expected = {
         AppearancePreset.graphiteTeal: (
           primary: const Color(0xff8ed8c7),
           surface: const Color(0xff141a1e),
           background: const Color(0xff0f1417),
+        ),
+        AppearancePreset.termiusBlueGray: (
+          primary: const Color(0xffa8c7fa),
+          surface: const Color(0xff25293b),
+          background: const Color(0xff1c2030),
         ),
         AppearancePreset.slateAzure: (
           primary: const Color(0xffa8c7fa),
@@ -41,9 +46,10 @@ void main() {
           background: const Color(0xff171511),
         ),
       };
+      expect(expected.keys.toSet(), AppearancePreset.values.toSet());
       expect(
-        expected.values.map((value) => value.primary).toSet(),
-        hasLength(3),
+        expected.values.map((value) => value.background).toSet(),
+        hasLength(4),
       );
       for (final entry in expected.entries) {
         final theme = salpTheme(
@@ -54,6 +60,60 @@ void main() {
         expect(theme.colorScheme.surface, entry.value.surface);
         expect(theme.scaffoldBackgroundColor, entry.value.background);
       }
+    });
+
+    test('termius blue-gray keeps the approved tab-strip token', () {
+      final palette = SalpPalette.forPreset(AppearancePreset.termiusBlueGray);
+      expect(palette.background, const Color(0xff1c2030));
+      expect(palette.surface, const Color(0xff25293b));
+      expect(palette.surfaceRaised, const Color(0xff2c3044));
+      expect(palette.surfaceHigh, const Color(0xff34394f));
+      expect(palette.surfaceHighest, const Color(0xff3d425b));
+      expect(palette.tabStrip, const Color(0xff171a28));
+      expect(palette.text, const Color(0xffe7e9ef));
+      expect(palette.textSecondary, const Color(0xffb9beca));
+      expect(palette.textTertiary, const Color(0xffb9beca));
+      expect(palette.separator, const Color(0xff454a57));
+      expect(palette.outline, const Color(0xff9aa3b5));
+      expect(palette.accent, const Color(0xffa8c7fa));
+      expect(palette.onAccent, const Color(0xff0b305f));
+      expect(palette.accentContainer, const Color(0xff2e4a6e));
+      expect(palette.focus, const Color(0xffc6daff));
+    });
+
+    test('preset ids round-trip and unknown ids keep the legacy default', () {
+      final termius = AppearanceSettings.fromJson({
+        'preset': 'termius-blue-gray',
+      });
+      expect(termius.preset, AppearancePreset.termiusBlueGray);
+      expect(termius.toJson()['preset'], 'termius-blue-gray');
+      expect(
+        AppearanceSettings.fromJson(const <String, Object?>{}).preset,
+        AppearancePreset.graphiteTeal,
+      );
+      expect(
+        AppearanceSettings.fromJson({'preset': 'violet-unknown'}).preset,
+        AppearancePreset.graphiteTeal,
+      );
+    });
+
+    test('language defaults to system and rejects unsupported ids', () {
+      expect(
+        AppearanceSettings.fromJson(const <String, Object?>{}).language,
+        AppearanceSettings.systemLanguage,
+      );
+      expect(
+        AppearanceSettings.fromJson({'language': 'zh'}).language,
+        'zh',
+      );
+      expect(
+        AppearanceSettings.fromJson({'language': 'fr'}).language,
+        AppearanceSettings.systemLanguage,
+      );
+      expect(
+        const AppearanceSettings(language: 'en').toJson()['language'],
+        'en',
+      );
     });
 
     test('every preset keeps text and enabled input edges legible', () {
@@ -116,5 +176,33 @@ void main() {
         expect(defaults.fontSize, 14);
       },
     );
+  });
+
+  group('theme density', () {
+    test('desktop and touch controls keep 40/48 targets', () {
+      final desktop = salpTheme();
+      expect(desktop.materialTapTargetSize, MaterialTapTargetSize.shrinkWrap);
+      expect(desktop.visualDensity, VisualDensity.compact);
+      expect(
+        desktop.filledButtonTheme.style!.minimumSize!.resolve({})!.height,
+        SalpTokens.controlDesktop,
+      );
+      expect(
+        desktop.iconButtonTheme.style!.minimumSize!.resolve({})!.height,
+        SalpTokens.controlDesktop,
+      );
+
+      final touch = salpTheme(touch: true);
+      expect(touch.materialTapTargetSize, MaterialTapTargetSize.padded);
+      expect(touch.visualDensity, VisualDensity.standard);
+      expect(
+        touch.filledButtonTheme.style!.minimumSize!.resolve({})!.height,
+        SalpTokens.controlTouch,
+      );
+      expect(
+        touch.iconButtonTheme.style!.minimumSize!.resolve({})!.height,
+        SalpTokens.controlTouch,
+      );
+    });
   });
 }

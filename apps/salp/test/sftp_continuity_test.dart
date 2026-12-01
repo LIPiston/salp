@@ -2,10 +2,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/sftp_session.dart';
+import 'package:salp/ui/host_library.dart';
 import 'package:salp/ui/workbench.dart';
 
 import 'daily_ssh_ux_test.dart' show setup;
 import 'sftp_browser_widget_test.dart' show entry;
+
+void seedEmptyLocal(SftpSession files) {
+  files.local
+    ..setLocked(true)
+    ..setLocked(false)
+    ..initialized = true
+    ..path = null
+    ..entries = []
+    ..error = null
+    ..loading = false
+    ..selectionPath = null;
+  files.local
+    ..selected.clear()
+    ..focused = null
+    ..revision = files.local.revision + 1;
+}
 
 Future<SftpSession> openFiles(WidgetTester tester) async {
   final repo = await setup(tester);
@@ -16,6 +33,7 @@ Future<SftpSession> openFiles(WidgetTester tester) async {
   workbench.files(repo.hosts.first);
   await tester.pumpAndSettle();
   final files = workbench.tabs.first.files as SftpSession;
+  seedEmptyLocal(files);
   files.entries = [
     entry('alpha.txt', size: 10),
     entry('beta.txt', size: 100),
@@ -48,7 +66,7 @@ void main() {
       await tester.tap(find.byTooltip('收起传输队列'));
       await tester.pumpAndSettle();
       final dynamic workbench = tester.state(find.byType(Workbench));
-      workbench.showOverview();
+      workbench.openLibrary(LibrarySection.hosts);
       await tester.pumpAndSettle();
       files.entries = [entry('new.txt')];
       files.setLocked(false);
@@ -71,6 +89,7 @@ void main() {
     workbench.files(first.host);
     await tester.pumpAndSettle();
     final second = workbench.tabs.last.files as SftpSession;
+    seedEmptyLocal(second);
     second.entries = [entry('second.txt')];
     second.setLocked(false);
     await tester.pumpAndSettle();
@@ -129,7 +148,7 @@ void main() {
       final dynamic workbench = tester.state(find.byType(Workbench));
       switch (destination) {
         case 'overview':
-          workbench.showOverview();
+          workbench.openLibrary(LibrarySection.hosts);
         case 'settings':
           workbench.settings();
         case 'terminal':
@@ -180,7 +199,7 @@ void main() {
     final previous = tester.state<ScrollableState>(scroll).position.pixels;
     expect(previous, greaterThan(500));
     final dynamic workbench = tester.state(find.byType(Workbench));
-    workbench.showOverview();
+    workbench.openLibrary(LibrarySection.hosts);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('session-tab-0')));
     await tester.pumpAndSettle();
@@ -199,7 +218,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(Checkbox));
       final dynamic workbench = tester.state(find.byType(Workbench));
-      workbench.showOverview();
+      workbench.openLibrary(LibrarySection.hosts);
       await tester.pumpAndSettle();
       files.setLocked(true);
       files.setLocked(false);

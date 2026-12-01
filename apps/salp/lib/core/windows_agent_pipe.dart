@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:win32/win32.dart' as win;
 
+import '../l10n/localization.dart';
+
 /// One OpenSSH-agent packet over a strictly local Windows pipe. Every kernel
 /// read/write is overlapped: waiting never blocks Flutter's event loop.
 Future<Uint8List> windowsAgentRequest(
@@ -17,9 +19,13 @@ Future<Uint8List> windowsAgentRequest(
     r'^\\\\\.\\pipe\\[^\\/\x00-\x20:]{1,200}$',
     caseSensitive: false,
   ).hasMatch(path)) {
-    throw const FormatException('Windows ssh-agent 仅允许本机 \\\\.\\pipe\\ 命名管道');
+    throw LocalizedFormatException(
+      (l10n) => l10n.transportErrorAgentPipePath,
+    );
   }
-  if (_active >= 4) throw StateError('ssh-agent 请求过多，请稍后重试');
+  if (_active >= 4) {
+    throw LocalizedStateError((l10n) => l10n.transportErrorAgentBusy);
+  }
   _active++;
   final clock = Stopwatch()..start();
   final name = path.toNativeUtf16();
@@ -27,7 +33,7 @@ Future<Uint8List> windowsAgentRequest(
   void check() {
     authorize();
     if (clock.elapsed >= const Duration(seconds: 15)) {
-      throw TimeoutException('ssh-agent 请求超时');
+      throw TimeoutException(appStrings.transportErrorAgentTimeout);
     }
   }
 
@@ -50,12 +56,12 @@ Future<Uint8List> windowsAgentRequest(
         break;
       }
       if (opened.error != win.ERROR_PIPE_BUSY) {
-        throw StateError(
-          '无法连接本机 ssh-agent（Windows ${opened.error}）；请启动 OpenSSH Authentication Agent 并加载密钥',
+        throw LocalizedStateError(
+          (l10n) => l10n.transportErrorAgentPipeConnect(opened.error),
         );
       }
       if (clock.elapsed >= const Duration(seconds: 5)) {
-        throw TimeoutException('ssh-agent 管道忙，连接超时');
+        throw TimeoutException(appStrings.transportErrorAgentPipeBusyTimeout);
       }
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
@@ -69,14 +75,20 @@ Future<Uint8List> windowsAgentRequest(
       final event = win.CreateEvent(null, true, false, null).value;
       var pending = false;
       try {
-        if (event.address == 0) throw StateError('ssh-agent 无法创建管道事件');
+        if (event.address == 0) {
+          throw LocalizedStateError(
+            (l10n) => l10n.transportErrorAgentEvent,
+          );
+        }
         overlapped.ref.hEvent = event;
         check();
         final started = output == null
             ? win.ReadFile(handle, buffer, count, transferred, overlapped)
             : win.WriteFile(handle, buffer, count, transferred, overlapped);
         if (!started.value && started.error != win.ERROR_IO_PENDING) {
-          throw StateError('ssh-agent 管道读写失败（Windows ${started.error}）');
+          throw LocalizedStateError(
+            (l10n) => l10n.transportErrorAgentPipeIo(started.error),
+          );
         }
         pending = !started.value;
         while (pending) {
@@ -91,14 +103,21 @@ Future<Uint8List> windowsAgentRequest(
             pending = false;
           } else if (result.error != win.ERROR_IO_INCOMPLETE) {
             pending = false;
-            throw StateError('ssh-agent 响应不完整（Windows ${result.error}）');
+            throw LocalizedStateError(
+              (l10n) =>
+                  l10n.transportErrorAgentPipeIncomplete(result.error),
+            );
           } else {
             await Future<void>.delayed(const Duration(milliseconds: 20));
           }
         }
         check();
         final length = transferred.value;
-        if (length == 0 || length > count) throw StateError('ssh-agent 响应不完整');
+        if (length == 0 || length > count) {
+          throw LocalizedStateError(
+            (l10n) => l10n.transportErrorAgentPipeShort,
+          );
+        }
         // A single WriteFile may be partial; the caller sends its remainder.
         return output == null
             ? Uint8List.fromList(buffer.asTypedList(length))
@@ -150,7 +169,9 @@ Future<Uint8List> windowsAgentRequest(
 
     final length = ByteData.sublistView(await read(4)).getUint32(0);
     if (length < 1 || length > 256 * 1024) {
-      throw StateError('ssh-agent 响应长度无效');
+      throw LocalizedStateError(
+        (l10n) => l10n.transportErrorAgentResponseLength,
+      );
     }
     final reply = await read(length);
     check();

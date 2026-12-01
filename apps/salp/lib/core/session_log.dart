@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../l10n/localization.dart';
 import 'vault_cipher.dart';
 import 'log_policy.dart';
 
@@ -172,13 +173,17 @@ class SessionLog {
     Uint8List key,
   ) async {
     if (await file.length() > 16 * 1024 * 1024) {
-      throw const FormatException('日志过大');
+      throw LocalizedFormatException((l10n) => l10n.storageSessionLogTooLarge);
     }
     final bytes = await file.readAsBytes();
     final rows = <Map<String, dynamic>>[];
     var offset = 0;
     while (offset < bytes.length) {
-      if (bytes.length - offset < 4) throw const FormatException('日志末尾不完整');
+      if (bytes.length - offset < 4) {
+        throw LocalizedFormatException(
+          (l10n) => l10n.storageSessionLogTruncated,
+        );
+      }
       final length = ByteData.sublistView(
         bytes,
         offset,
@@ -186,7 +191,9 @@ class SessionLog {
       ).getUint32(0);
       offset += 4;
       if (length < 33 || length > bytes.length - offset) {
-        throw const FormatException('日志记录不完整');
+        throw LocalizedFormatException(
+          (l10n) => l10n.storageSessionLogRecordTruncated,
+        );
       }
       final clear = VaultCipher().open(
         Uint8List.sublistView(bytes, offset, offset + length),

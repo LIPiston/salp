@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/host.dart';
 import '../core/repository.dart';
+import '../l10n/localization.dart';
 import 'app_theme.dart';
 
 /// Metadata-only inventory of hosts that authenticate with a key or agent.
@@ -11,30 +12,46 @@ class KeyInventory extends StatelessWidget {
     super.key,
     required this.repository,
     required this.onEdit,
+    this.query = '',
   });
 
   final Repository repository;
   final Future<void> Function(Host host) onEdit;
 
-  String _method(Credential credential) {
-    if (credential.useAgent) return 'SSH Agent';
-    if (credential.passphrase.isNotEmpty) return '私钥 · 已配置口令';
-    return '私钥';
+  /// Optional toolbar filter supplied by the library shell. Empty shows all.
+  final String query;
+
+  String _method(Credential credential, AppLocalizations l10n) {
+    if (credential.useAgent) return l10n.toolsAuthSshAgent;
+    if (credential.passphrase.isNotEmpty) {
+      return l10n.toolsAuthPrivateKeyPassphrase;
+    }
+    return l10n.toolsAuthPrivateKey;
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final needle = query.trim().toLowerCase();
     final entries = repository.hosts.where((host) {
       final credential = repository.credentials[host.id];
-      return credential != null &&
-          (credential.privateKey.isNotEmpty || credential.useAgent);
+      if (credential == null ||
+          (credential.privateKey.isEmpty && !credential.useAgent)) {
+        return false;
+      }
+      if (needle.isEmpty) return true;
+      return '${host.label} ${host.address} ${host.username} ${host.group}'
+          .toLowerCase()
+          .contains(needle);
     }).toList()..sort((a, b) => a.label.compareTo(b.label));
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 640;
         final grouped = <String, List<Host>>{};
         for (final host in entries) {
-          final group = host.group.trim().isEmpty ? '未分组' : host.group;
+          final group = host.group.trim().isEmpty
+              ? l10n.toolsUngrouped
+              : host.group;
           grouped.putIfAbsent(group, () => []).add(host);
         }
         final groups = grouped.keys.toList()..sort();
@@ -59,12 +76,12 @@ class KeyInventory extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '密钥管理',
+                              l10n.toolsKeysTitle,
                               style: Theme.of(context).textTheme.headlineSmall,
                             ),
                             const SizedBox(height: SalpTokens.space1),
                             Text(
-                              '密钥认证主机 · 仅显示认证元数据',
+                              l10n.toolsKeysSubtitle,
                               style: Theme.of(context).textTheme.labelMedium
                                   ?.copyWith(
                                     color: Theme.of(context)
@@ -74,7 +91,7 @@ class KeyInventory extends StatelessWidget {
                             ),
                             const SizedBox(height: SalpTokens.space1),
                             Text(
-                              '按主机查看认证方式；编辑仍进入现有主机编辑器。',
+                              l10n.toolsKeysDescription,
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
                                     color: Theme.of(context)
@@ -96,7 +113,9 @@ class KeyInventory extends StatelessWidget {
             ),
             Expanded(
               child: entries.isEmpty
-                  ? const _EmptyInventory()
+                  ? (needle.isEmpty
+                        ? const _EmptyInventory()
+                        : _NoInventoryMatches(query: query.trim()))
                   : ListView(
                       key: const Key('key-inventory-list'),
                       padding: EdgeInsets.fromLTRB(
@@ -155,6 +174,7 @@ class KeyInventory extends StatelessWidget {
                                 method: _method(
                                   repository.credentials[host.id] ??
                                       const Credential(),
+                                  l10n,
                                 ),
                                 compact: compact,
                                 onEdit: () => onEdit(host),
@@ -186,7 +206,7 @@ class _CountBadge extends StatelessWidget {
       borderRadius: BorderRadius.circular(SalpTokens.radiusFull),
     ),
     child: Text(
-      '$count 台主机',
+      context.l10n.toolsKeysHostCount(count),
       style: Theme.of(context).textTheme.labelMedium
           ?.copyWith(color: Theme.of(context).colorScheme.onPrimaryContainer),
     ),
@@ -229,12 +249,12 @@ class _MetadataBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '仅显示认证元数据',
+                  context.l10n.toolsMetadataTitle,
                   style: text.titleMedium?.copyWith(color: colors.onSurface),
                 ),
                 const SizedBox(height: SalpTokens.space1),
                 Text(
-                  '不显示私钥、口令或指纹；这里不是独立密钥库，也不提供密钥 CRUD。',
+                  context.l10n.toolsKeysMetadataBody,
                   style: text.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -265,7 +285,8 @@ class _HostMetadataTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final group = host.group.trim().isEmpty ? '未分组' : host.group;
+    final l10n = context.l10n;
+    final group = host.group.trim().isEmpty ? l10n.toolsUngrouped : host.group;
     return Container(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
@@ -336,7 +357,7 @@ class _HostMetadataTile extends StatelessWidget {
             ),
             const SizedBox(width: SalpTokens.space2),
             Tooltip(
-              message: '编辑 ${host.label}',
+              message: l10n.toolsEditHost(host.label),
               child: compact
                   ? IconButton(
                       onPressed: onEdit,
@@ -348,7 +369,7 @@ class _HostMetadataTile extends StatelessWidget {
                   : TextButton.icon(
                       onPressed: onEdit,
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('编辑'),
+                      label: Text(l10n.toolsEdit),
                     ),
             ),
           ],
@@ -380,6 +401,41 @@ class _MethodBadge extends StatelessWidget {
   );
 }
 
+class _NoInventoryMatches extends StatelessWidget {
+  const _NoInventoryMatches({required this.query});
+  final String query;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(SalpTokens.space8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.search_off, size: 28, color: colors.onSurfaceVariant),
+            const SizedBox(height: SalpTokens.space3),
+            Text(
+              context.l10n.toolsKeysNoMatchTitle,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(color: colors.onSurface),
+            ),
+            const SizedBox(height: SalpTokens.space2),
+            Text(
+              context.l10n.toolsKeysNoMatchBody(query),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _EmptyInventory extends StatelessWidget {
   const _EmptyInventory();
 
@@ -408,19 +464,19 @@ class _EmptyInventory extends StatelessWidget {
             ),
             const SizedBox(height: SalpTokens.space4),
             Text(
-              '还没有密钥认证主机',
+              context.l10n.toolsKeysEmptyTitle,
               textAlign: TextAlign.center,
               style: text.titleLarge?.copyWith(color: colors.onSurface),
             ),
             const SizedBox(height: SalpTokens.space2),
             Text(
-              '在主机编辑中选择 SSH Agent 或导入私钥后，这里会显示主机标签、地址和认证方式。',
+              context.l10n.toolsKeysEmptyBody,
               textAlign: TextAlign.center,
               style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: SalpTokens.space2),
             Text(
-              '仅元数据；不显示私钥、口令或指纹。',
+              context.l10n.toolsKeysEmptyFootnote,
               textAlign: TextAlign.center,
               style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
             ),

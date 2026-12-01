@@ -7,6 +7,7 @@ import 'package:salp/core/connection.dart';
 import 'package:salp/core/master_password.dart';
 import 'package:salp/core/mcp.dart';
 import 'package:salp/core/repository.dart';
+import 'package:salp/l10n/localization.dart';
 import 'package:salp/ui/mcp_dialog.dart';
 
 class FailingStartupRepository extends Repository {
@@ -48,37 +49,37 @@ Future<McpServer> pumpDialog(
     openSession: (h, t, authorize) async => TerminalSession(t, host: h),
   );
   await tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(
-        body: McpDialog(
-          repository: repository,
-          server: server,
-          embedded: embedded,
-        ),
-      ),
-    ),
+    _app(McpDialog(repository: repository, server: server, embedded: embedded)),
   );
   await tester.pumpAndSettle();
   return server;
 }
 
+Widget _app(Widget body) => MaterialApp(
+  locale: const Locale('zh'),
+  localizationsDelegates: salpLocalizationDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: Scaffold(body: body),
+);
+
 void main() {
+  setUp(() => LocaleController.synchronize(AppLanguage.zh.id));
+  tearDown(() => LocaleController.synchronize(AppLanguage.zh.id));
+
   testWidgets('legacy MCP dialog keeps its close action', (tester) async {
     final repo = Repository(Directory.systemTemp, Uint8List(32));
     final server = await pumpDialog(tester, repo);
     var closed = 0;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: McpDialog(
-            repository: repo,
-            server: server,
-            onClose: () => closed++,
-          ),
+      _app(
+        McpDialog(
+          repository: repo,
+          server: server,
+          onClose: () => closed++,
         ),
       ),
     );
-    await tester.tap(find.text('关闭'));
+    await tester.tap(find.text(appStrings.mcpClose));
     expect(closed, 1);
     await tester.pumpWidget(const SizedBox());
   });
@@ -107,7 +108,7 @@ void main() {
     expect(address, findsOneWidget);
     await tester.enterText(address, '0.0.0.0');
     await tester.enterText(
-      find.widgetWithText(TextField, '允许访问的主机名或 IP'),
+      find.widgetWithText(TextField, appStrings.mcpAllowedHostsLabel),
       '127.0.0.1',
     );
     await tester.ensureVisible(find.byKey(const Key('mcp-service-switch')));
@@ -116,9 +117,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('允许非回环明文监听？'), findsOneWidget);
     expect(server.running, false);
-    await tester.tap(find.text('取消'));
+    final confirmation = find.byType(AlertDialog).last;
+    await tester.tap(
+      find.descendant(of: confirmation, matching: find.byType(TextButton)),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('允许非回环明文监听？'), findsNothing);
+    expect(find.text(appStrings.mcpNonLoopbackTitle), findsNothing);
     expect(server.running, false);
     expect(repo.mcpAutoStart, false);
     expect(tester.takeException(), isNull);
