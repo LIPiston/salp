@@ -3,6 +3,8 @@ import 'dart:isolate';
 
 import 'package:xterm/xterm.dart';
 
+import '../l10n/localization.dart';
+
 class HighlightRule {
   HighlightRule(
     this.pattern,
@@ -15,9 +17,19 @@ class HighlightRule {
   final bool regex, wholeLine;
   void validate() {
     if (pattern.isEmpty || pattern.length > 256) {
-      throw const FormatException('规则必须为 1–256 个字符');
+      throw LocalizedFormatException(
+        (l10n) => l10n.storageHighlightRuleLength,
+      );
     }
-    if (regex) RegExp(pattern);
+    if (regex) {
+      try {
+        RegExp(pattern);
+      } on FormatException {
+        throw LocalizedFormatException(
+          (l10n) => l10n.storageHighlightRuleInvalidRegex,
+        );
+      }
+    }
   }
 
   Map<String, dynamic> toJson() => {
@@ -63,16 +75,20 @@ class TerminalHighlighter {
   bool _running = false, _disposed = false;
   int _epoch = 0;
   Isolate? _worker;
-  String? error;
+  bool _failed = false;
+  String? get error =>
+      _failed ? appStrings.storageHighlightWorkerFailed : null;
   void update(List<HighlightRule> rules) {
-    if (rules.length > 64) throw const FormatException('最多 64 条规则');
+    if (rules.length > 64) {
+      throw LocalizedFormatException((l10n) => l10n.storageHighlightTooManyRules);
+    }
     for (final rule in rules) {
       rule.validate();
     }
     _rules = [...rules];
     _cache.clear();
     _pending.clear();
-    error = null;
+    _failed = false;
     _epoch++;
     for (final waiter in _waiters.values) {
       if (!waiter.isCompleted) waiter.complete();
@@ -123,7 +139,7 @@ class TerminalHighlighter {
   }
 
   Map<int, int> cached(Buffer buffer, int row) {
-    if (_disposed || error != null || _rules.isEmpty) return {};
+    if (_disposed || _failed || _rules.isEmpty) return {};
     final snapshot = _snapshot(buffer, row);
     if (snapshot == null) return {};
     final entry = _cache[snapshot.key];
@@ -146,7 +162,7 @@ class TerminalHighlighter {
 
   Future<Map<int, int>> colors(Buffer buffer, int row) async {
     final snapshot = _snapshot(buffer, row);
-    if (snapshot == null || _rules.isEmpty || error != null) return {};
+    if (snapshot == null || _rules.isEmpty || _failed) return {};
     if (!_cache.containsKey(snapshot.key)) {
       _schedule(snapshot);
       await _waiters[snapshot.key]?.future;
@@ -165,7 +181,7 @@ class TerminalHighlighter {
     if (_running) return;
     _running = true;
     try {
-      while (_pending.isNotEmpty && !_disposed && error == null) {
+      while (_pending.isNotEmpty && !_disposed && !_failed) {
         final key = _pending.keys.first, epoch = _epoch;
         final snapshot = _pending.remove(key)!;
         final port = ReceivePort();
@@ -179,12 +195,16 @@ class TerminalHighlighter {
             const Duration(milliseconds: 250),
           );
           if (epoch != _epoch || _disposed) continue;
-          if (result is! List<int?>) throw const FormatException('规则解析失败');
+          if (result is! List<int?>) {
+            throw LocalizedFormatException(
+              (l10n) => l10n.storageHighlightParseFailed,
+            );
+          }
           _cache[key] = _Cached(snapshot, result);
           if (_cache.length > 256) _cache.remove(_cache.keys.first);
         } catch (_) {
           if (!_disposed && epoch == _epoch) {
-            error = '规则计算超时或失败，当前会话规则着色已停用；终端继续运行';
+            _failed = true;
             _pending.clear();
           }
         } finally {
@@ -198,7 +218,7 @@ class TerminalHighlighter {
       }
     } finally {
       _running = false;
-      if (error != null || _disposed) {
+      if (_failed || _disposed) {
         for (final waiter in _waiters.values) {
           if (!waiter.isCompleted) waiter.complete();
         }

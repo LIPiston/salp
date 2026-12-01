@@ -12,6 +12,7 @@ import 'package:salp/ui/terminal_pane.dart';
 import 'package:xterm/xterm.dart';
 
 import 'daily_ssh_ux_test.dart' show chord;
+import 'support/localized_app.dart';
 
 Future<List<TerminalSession>> openPanes(
   WidgetTester tester, {
@@ -34,7 +35,7 @@ Future<List<TerminalSession>> openPanes(
     }
   });
   await tester.pumpWidget(
-    MaterialApp(
+    localizedTestApp(
       home: Scaffold(
         body: Row(
           children: [
@@ -80,7 +81,7 @@ void main() {
     final session = TerminalSession('背景');
     final boundary = GlobalKey();
     await tester.pumpWidget(
-      MaterialApp(
+      localizedTestApp(
         home: RepaintBoundary(
           key: boundary,
           child: ColoredBox(

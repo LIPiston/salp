@@ -5,6 +5,7 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 import 'package:pointycastle/export.dart';
 
+import '../l10n/localization.dart';
 import 'connection.dart';
 import 'host.dart';
 import 'repository.dart';
@@ -16,13 +17,19 @@ class _RfbReader {
   int offset = 0;
   Future<Uint8List> read(int count) async {
     if (count < 0 || count > 64 * 1024 * 1024) {
-      throw const FormatException('VNC 消息过大');
+      throw LocalizedFormatException(
+        (l10n) => l10n.transportVncMessageTooLarge,
+      );
     }
     final output = Uint8List(count);
     var written = 0;
     while (written < count) {
       if (offset == pending.length) {
-        if (!await iterator.moveNext()) throw StateError('VNC 连接已断开');
+        if (!await iterator.moveNext()) {
+          throw LocalizedStateError(
+            (l10n) => l10n.transportVncDisconnected,
+          );
+        }
         pending = iterator.current;
         offset = 0;
       }
@@ -38,7 +45,11 @@ class _RfbReader {
 }
 
 Uint8List vncPasswordResponse(String password, Uint8List challenge) {
-  if (challenge.length != 16) throw const FormatException('VNC challenge 长度错误');
+  if (challenge.length != 16) {
+    throw LocalizedFormatException(
+      (l10n) => l10n.transportVncChallengeLength,
+    );
+  }
   final bytes = latin1.encode(password);
   final key = Uint8List(24);
   for (var i = 0; i < 8; i++) {
@@ -57,9 +68,14 @@ Uint8List vncPasswordResponse(String password, Uint8List challenge) {
   return output;
 }
 
+enum VncPhase { connecting, connected, disconnected, failed, closed }
+
+enum DesktopTransport { vnc, rdp }
+
 class VncSession extends ChangeNotifier {
-  VncSession(this.host);
+  VncSession(this.host, {this.transport = DesktopTransport.vnc});
   final Host host;
+  final DesktopTransport transport;
   SSHSocket? _socket;
   SshConnection? _jump;
   _RfbReader? _reader;
@@ -67,6 +83,7 @@ class VncSession extends ChangeNotifier {
   Uint8List? frame;
   Uint8List? _pixels;
   bool connected = false, closed = false, locked = false;
+  bool _viaJump = false;
   int _epoch = 0;
   String status = '连接中', name = '';
   String? error;
@@ -80,7 +97,9 @@ class VncSession extends ChangeNotifier {
     void check() {
       repo.checkAuthority(authority);
       if (closed || locked || generation != _epoch) {
-        throw StateError('VNC 授权已失效');
+        throw LocalizedStateError(
+          (l10n) => l10n.transportVncContextExpired,
+        );
       }
     }
 
@@ -128,8 +147,8 @@ class VncSession extends ChangeNotifier {
     } catch (e) {
       _socket?.destroy();
       await _jump?.close();
-      error = e is TrustSaved
-          ? e.toString()
+      _error = e is TrustSaved || e is LocalizedException
+          ? e
           : e is FormatException
           ? e.message
           : 'VNC 连接失败，请检查地址、密码和服务端认证方式';
@@ -140,7 +159,9 @@ class VncSession extends ChangeNotifier {
 
   void _dimensions(int w, int h) {
     if (w < 1 || h < 1 || w > 4096 || h > 4096) {
-      throw const FormatException('VNC 分辨率超过 4096×4096 上限');
+      throw LocalizedFormatException(
+        (l10n) => l10n.transportVncResolution,
+      );
     }
     width = w;
     height = h;

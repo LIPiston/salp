@@ -79,7 +79,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(
-    'search and terminal tools fit a narrow split with sidebar open',
+    'search and terminal tools fit a narrow split with the library hidden',
     (tester) async {
       final repo = await setup(tester);
       tester.view.physicalSize = const Size(760, 700);
@@ -90,8 +90,7 @@ void main() {
       await state.terminal(repo.hosts.first);
       await state.terminal(repo.hosts.first);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('展开导航'));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('library-nav')), findsNothing);
       await tester.tap(find.byTooltip('切换分屏'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(SimpleDialogOption).first);
@@ -271,7 +270,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('host-card-build')), findsOneWidget);
     expect(find.byKey(const Key('host-card-docs')), findsNothing);
-    await tester.tap(find.byTooltip('清空主机搜索'));
+    await tester.tap(find.byTooltip('清除主机搜索'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('host-group-测试')));
     await tester.pumpAndSettle();

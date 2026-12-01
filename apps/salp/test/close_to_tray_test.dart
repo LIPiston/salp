@@ -12,6 +12,8 @@ import 'package:salp/core/vault_cipher.dart';
 import 'package:salp/main.dart';
 import 'package:salp/ui/workbench.dart';
 
+import 'support/localized_app.dart';
+
 Future<void> writeVault(
   Directory directory,
   Uint8List key,
@@ -235,7 +237,7 @@ void main() {
       addTearDown(() => directory.deleteSync(recursive: true));
       final repository = Repository(directory, Uint8List(32));
       await tester.pumpWidget(
-        MaterialApp(home: Workbench(repository: repository)),
+        localizedTestApp(home: Workbench(repository: repository)),
       );
 
       final state = tester.state<State<Workbench>>(find.byType(Workbench));

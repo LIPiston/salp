@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:pointycastle/export.dart';
 
+import '../l10n/localization.dart';
 import 'vault_cipher.dart';
 
 class MasterPassword {
@@ -15,7 +16,9 @@ class MasterPassword {
       );
 
   static Future<Map<String, String>> create(String password) async {
-    if (password.length < 8) throw const FormatException('主密码至少需要 8 个字符');
+    if (password.length < 8) {
+      throw LocalizedFormatException((l10n) => l10n.storageMasterPasswordTooShort);
+    }
     final salt = VaultCipher.randomBytes(16);
     final digest = await compute(_derive, {
       'password': password,

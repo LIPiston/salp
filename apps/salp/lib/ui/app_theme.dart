@@ -99,6 +99,7 @@ class SalpPalette {
     required this.accentContainer,
     required this.onAccentContainer,
     required this.focus,
+    required this.tabStrip,
   });
 
   final Color seed;
@@ -118,10 +119,15 @@ class SalpPalette {
   final Color onAccentContainer;
   final Color focus;
 
+  /// Continuous workbench tab-strip backdrop. Kept below [background] so the
+  /// active tab reads as raised without adding another surface scale.
+  final Color tabStrip;
+
   static SalpPalette forPreset(AppearancePreset preset) => switch (preset) {
     AppearancePreset.graphiteTeal => graphiteTeal,
-    AppearancePreset.slateAzure => slateAzure,
+    AppearancePreset.termiusBlueGray => termiusBlueGray,
     AppearancePreset.nocturneAmber => nocturneAmber,
+    AppearancePreset.slateAzure => slateAzure,
   };
 
   static const graphiteTeal = SalpPalette(
@@ -141,6 +147,30 @@ class SalpPalette {
     accentContainer: SalpTokens.accentContainer,
     onAccentContainer: SalpTokens.onAccentContainer,
     focus: SalpTokens.focus,
+    tabStrip: SalpTokens.background,
+  );
+
+  /// Termius blue-gray direction from the approved token sheet. The accent
+  /// roles intentionally match [slateAzure]; only the surface ladder and the
+  /// continuous tab-strip backdrop change.
+  static const termiusBlueGray = SalpPalette(
+    seed: Color(0xff7ea9e6),
+    background: Color(0xff1c2030),
+    surface: Color(0xff25293b),
+    surfaceRaised: Color(0xff2c3044),
+    surfaceHigh: Color(0xff34394f),
+    surfaceHighest: Color(0xff3d425b),
+    separator: Color(0xff454a57),
+    outline: Color(0xff9aa3b5),
+    text: Color(0xffe7e9ef),
+    textSecondary: Color(0xffb9beca),
+    textTertiary: Color(0xffb9beca),
+    accent: Color(0xffa8c7fa),
+    onAccent: Color(0xff0b305f),
+    accentContainer: Color(0xff2e4a6e),
+    onAccentContainer: Color(0xffd5e3ff),
+    focus: Color(0xffc6daff),
+    tabStrip: Color(0xff171a28),
   );
 
   static const slateAzure = SalpPalette(
@@ -160,6 +190,7 @@ class SalpPalette {
     accentContainer: Color(0xff2e4a6e),
     onAccentContainer: Color(0xffd5e3ff),
     focus: Color(0xffc6daff),
+    tabStrip: Color(0xff111318),
   );
 
   static const nocturneAmber = SalpPalette(
@@ -179,6 +210,7 @@ class SalpPalette {
     accentContainer: Color(0xff5a4720),
     onAccentContainer: Color(0xffffe5a6),
     focus: Color(0xffffe4a0),
+    tabStrip: Color(0xff171511),
   );
 }
 

@@ -1,19 +1,18 @@
-import 'form_surface.dart';
-
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart' show listEquals;
-
-import '../core/platform_files.dart';
-
 import 'package:material_ui/material_ui.dart';
 
-import '../core/host.dart';
-import '../core/repository.dart';
 import '../core/bounded_read.dart';
+import '../core/host.dart';
+import '../core/platform_files.dart';
+import '../core/repository.dart';
+import '../l10n/localization.dart';
 import 'app_theme.dart';
+import 'form_surface.dart';
 
 Future<bool> verifyHostDialog(
   BuildContext context,
@@ -26,7 +25,11 @@ Future<bool> verifyHostDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: Text(previous == null ? '确认首次连接的主机密钥' : '主机密钥已变更'),
+        title: Text(
+          previous == null
+              ? context.l10n.hostEditorHostKeyFirstTitle
+              : context.l10n.hostEditorHostKeyChangedTitle,
+        ),
         content: SizedBox(
           width: 520,
           child: Column(
@@ -37,14 +40,14 @@ Future<bool> verifyHostDialog(
               const SizedBox(height: 16),
               Text(
                 previous == null
-                    ? '请通过可信渠道核对指纹。保存后需要再次点击连接。'
-                    : '连接已阻断。请先核实变更原因；保存新密钥后需要重新连接。',
+                    ? context.l10n.hostEditorHostKeyFirstBody
+                    : context.l10n.hostEditorHostKeyChangedBody,
               ),
               const SizedBox(height: 16),
               SelectableText('$algorithm\n$fingerprint'),
               if (previous != null) ...[
                 const SizedBox(height: 16),
-                const Text('之前保存的密钥'),
+                Text(context.l10n.hostEditorHostKeyPrevious),
                 SelectableText(previous),
               ],
             ],
@@ -54,11 +57,11 @@ Future<bool> verifyHostDialog(
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(context.l10n.hostEditorCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('信任并保存这把密钥'),
+            child: Text(context.l10n.hostEditorTrustAndSaveKey),
           ),
         ],
       ),
@@ -100,7 +103,9 @@ class _AuthDialogContentState extends State<_AuthDialogContent> {
   Widget build(BuildContext context) {
     final request = widget.request;
     return AlertDialog(
-      title: Text(request.name.isEmpty ? '服务器认证' : request.name),
+      title: Text(
+        request.name.isEmpty ? context.l10n.hostEditorServerAuth : request.name,
+      ),
       content: SizedBox(
         width: 420,
         child: Column(
@@ -125,12 +130,12 @@ class _AuthDialogContentState extends State<_AuthDialogContent> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(context.l10n.hostEditorCancel),
         ),
         FilledButton(
           onPressed: () =>
               Navigator.pop(context, controllers.map((c) => c.text).toList()),
-          child: const Text('继续'),
+          child: Text(context.l10n.hostEditorContinue),
         ),
       ],
     );
@@ -186,11 +191,11 @@ class _TextDialogContentState extends State<_TextDialogContent> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('取消'),
+        child: Text(context.l10n.hostEditorCancel),
       ),
       FilledButton(
         onPressed: () => Navigator.pop(context, controller.text),
-        child: const Text('确定'),
+        child: Text(context.l10n.hostEditorOk),
       ),
     ],
   );
@@ -210,16 +215,40 @@ Future<bool> confirmDialog(
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(context.l10n.hostEditorCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('确认'),
+            child: Text(context.l10n.hostEditorConfirm),
           ),
         ],
       ),
     ) ??
     false;
+
+/// Values prefilled into a new, still unsaved host draft. The user must save
+/// before any connection is opened; no credential is inferred from the text.
+class HostDraft {
+  const HostDraft({
+    this.name = '',
+    this.address = '',
+    this.username = '',
+    this.port,
+    this.protocol = Protocol.ssh,
+  });
+
+  final String name;
+  final String address;
+  final String username;
+  final int? port;
+  final Protocol protocol;
+}
+
+/// Result of leaving an embedded editor. [saved] means the repository write
+/// completed; [cancelled] means the draft is still open and unmodified on disk.
+enum HostEditorOutcome { saved, discarded, cancelled }
+
+enum _DirtyChoice { save, discard, continueEditing }
 
 class HostEditor extends StatefulWidget {
   const HostEditor({
@@ -228,16 +257,34 @@ class HostEditor extends StatefulWidget {
     this.host,
     this.duplicate = false,
     this.embedded = false,
-  }) : assert(!duplicate || host != null);
+    this.draft,
+    this.onSaved,
+    this.onBack,
+  }) : assert(!duplicate || host != null),
+       assert(draft == null || (host == null && !duplicate));
   final Repository repository;
   final Host? host;
   final bool duplicate;
+
+  /// Embedded editors fill their host surface; the legacy dialog form stays
+  /// available for direct callers and tests.
   final bool embedded;
+  final HostDraft? draft;
+
+  /// Reports a completed repository save. [connect] is true only when the user
+  /// chose save-and-connect, so the caller can reuse the normal connect path
+  /// after persistence succeeded.
+  final void Function(Host host, bool connect)? onSaved;
+
+  /// Embedded back/cancel. The host shell owns the dirty save/discard/continue
+  /// decision and removes the draft when it resolves.
+  final VoidCallback? onBack;
+
   @override
-  State<HostEditor> createState() => _HostEditorState();
+  State<HostEditor> createState() => HostEditorState();
 }
 
-class _HostEditorState extends State<HostEditor> {
+class HostEditorState extends State<HostEditor> {
   final name = TextEditingController(),
       address = TextEditingController(),
       port = TextEditingController(text: '22'),
@@ -249,6 +296,7 @@ class _HostEditorState extends State<HostEditor> {
   late final int authority;
   late final String hostId;
   late final List<String> initialValues;
+  late final List<TextEditingController> _fields;
   final fieldErrors = <TextEditingController, String>{};
   final fieldKeys = <TextEditingController, GlobalKey>{};
   Protocol protocol = Protocol.ssh;
@@ -258,6 +306,7 @@ class _HostEditorState extends State<HostEditor> {
   bool saving = false, useAgent = false, closing = false;
   String? error;
   final errorKey = GlobalKey();
+
   Host? jumpHost(String id) =>
       widget.repository.hosts.where((host) => host.id == id).firstOrNull;
   bool canJump(Host? host) =>
@@ -277,6 +326,16 @@ class _HostEditorState extends State<HostEditor> {
     '$probeEnabled:$probeInterval',
     ...jumps,
   ];
+  bool get dirty => !listEquals(initialValues, values);
+
+  AppLocalizations get l10n => context.l10n;
+
+  bool get _canSaveAndConnect =>
+      widget.embedded &&
+      widget.onSaved != null &&
+      widget.host == null &&
+      !widget.duplicate;
+
   int defaultPort(Protocol value) => switch (value) {
     Protocol.ssh || Protocol.mosh => 22,
     Protocol.telnet => 23,
@@ -299,9 +358,9 @@ class _HostEditorState extends State<HostEditor> {
       name.text = host.name;
       if (widget.duplicate) {
         final existing = widget.repository.hosts.map((h) => h.label).toSet();
-        var label = '${host.label} 副本';
+        var label = appStrings.hostEditorCopyName(host.label);
         for (var suffix = 2; existing.contains(label); suffix++) {
-          label = '${host.label} 副本 $suffix';
+          label = appStrings.hostEditorCopyNameIndex(host.label, suffix);
         }
         name.text = label;
       }
@@ -315,13 +374,17 @@ class _HostEditorState extends State<HostEditor> {
       password.text = c?.password ?? '';
       privateKey.text = c?.privateKey ?? '';
       passphrase.text = c?.passphrase ?? '';
+    } else if (widget.draft != null) {
+      final draft = widget.draft!;
+      protocol = draft.protocol;
+      name.text = draft.name;
+      address.text = draft.address;
+      port.text = draft.port?.toString() ?? '${defaultPort(draft.protocol)}';
+      // An omitted user from explicit input must stay empty so the form can
+      // require it instead of silently connecting as the local default.
+      username.text = draft.username;
     }
-    initialValues = values;
-  }
-
-  @override
-  void dispose() {
-    for (final c in [
+    _fields = [
       name,
       address,
       port,
@@ -330,28 +393,57 @@ class _HostEditorState extends State<HostEditor> {
       password,
       privateKey,
       passphrase,
-    ]) {
+    ];
+    for (final field in _fields) {
+      field.addListener(_fieldChanged);
+    }
+    initialValues = values;
+  }
+
+  void _fieldChanged() {
+    if (mounted && !saving) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    for (final c in _fields) {
+      c.removeListener(_fieldChanged);
       c.dispose();
     }
     super.dispose();
   }
 
-  Future<void> save() async {
-    if (saving) return;
+  Future<void> save({bool connect = false}) => _save(
+    connect: connect,
+    close: !widget.embedded,
+  );
+
+  Future<void> _save({required bool connect, required bool close}) async {
+    final host = await _persist(connect: connect);
+    if (host == null) return;
+    if (widget.embedded) {
+      widget.onSaved?.call(host, connect);
+    } else if (close && mounted) {
+      Navigator.pop(context, true);
+    }
+  }
+
+  Future<Host?> _persist({required bool connect}) async {
+    if (saving) return null;
     fieldErrors.clear();
     final hostAddress = address.text.trim();
     if (hostAddress.isEmpty) {
-      fieldErrors[address] = '请输入主机名或 IP 地址';
+      fieldErrors[address] = l10n.hostEditorAddressRequired;
     } else if (hostAddress.contains(RegExp(r'[\s\x00-\x1f/\\@]'))) {
-      fieldErrors[address] = '地址不应包含协议、路径、用户名或空格';
+      fieldErrors[address] = l10n.hostEditorAddressInvalid;
     }
     final hostPort = int.tryParse(port.text.trim());
     if (hostPort == null || hostPort < 1 || hostPort > 65535) {
-      fieldErrors[port] = '端口须为 1–65535 的整数';
+      fieldErrors[port] = l10n.hostEditorPortInvalid;
     }
     if ((protocol == Protocol.ssh || protocol == Protocol.mosh) &&
         username.text.trim().isEmpty) {
-      fieldErrors[username] = '请输入登录用户名';
+      fieldErrors[username] = l10n.hostEditorUsernameRequired;
     }
     if (fieldErrors.isNotEmpty) {
       setState(() => error = null);
@@ -366,12 +458,12 @@ class _HostEditorState extends State<HostEditor> {
           );
         }
       });
-      return;
+      return null;
     }
     if (jumps.any((id) => !canJump(jumpHost(id)))) {
-      setState(() => error = '存在不可用的跳板，请移除或重新选择后保存。');
+      setState(() => error = l10n.hostEditorJumpUnavailable);
       showSaveError();
-      return;
+      return null;
     }
     setState(() {
       saving = true;
@@ -382,7 +474,7 @@ class _HostEditorState extends State<HostEditor> {
       final host = Host(
         id: hostId,
         name: name.text.trim(),
-        address: address.text.trim(),
+        address: hostAddress,
         port: hostPort!,
         username: username.text.trim(),
         group: group.text.trim(),
@@ -404,19 +496,20 @@ class _HostEditorState extends State<HostEditor> {
           useAgent: useAgent,
         ),
       );
-      if (mounted) Navigator.pop(context, true);
+      return host;
     } catch (e) {
       if (mounted) {
         setState(() {
           error =
               widget.repository.locked || widget.repository.epoch != authority
-              ? '编辑已失效，请关闭窗口后重新打开。'
+              ? l10n.hostEditorEditExpired
               : e is FormatException
               ? e.message
-              : '保存失败，请检查系统安全存储和磁盘空间';
+              : l10n.hostEditorSaveFailed;
         });
         showSaveError();
       }
+      return null;
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -442,17 +535,17 @@ class _HostEditorState extends State<HostEditor> {
         final discard = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('放弃未保存的主机？'),
-            content: const Text('关闭后将丢弃这次修改，已保存的主机不受影响。'),
+            title: Text(context.l10n.hostEditorDiscardNewTitle),
+            content: Text(context.l10n.hostEditorDiscardBody),
             actions: [
               TextButton(
                 autofocus: true,
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('继续编辑'),
+                child: Text(context.l10n.hostEditorContinueEditing),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('放弃修改'),
+                child: Text(context.l10n.hostEditorDiscardChanges),
               ),
             ],
           ),
@@ -465,6 +558,66 @@ class _HostEditorState extends State<HostEditor> {
     }
   }
 
+  /// Embedded close path used when switching edit targets, opening another
+  /// resource or leaving the host library. Never pops a route.
+  Future<HostEditorOutcome> closeEmbedded() async {
+    if (saving || closing) return HostEditorOutcome.cancelled;
+    if (!dirty) return HostEditorOutcome.discarded;
+    closing = true;
+    try {
+      final choice = await showDialog<_DirtyChoice>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            widget.host == null && !widget.duplicate
+                ? context.l10n.hostEditorSaveNewTitle
+                : context.l10n.hostEditorSaveChangesTitle,
+          ),
+          content: Text(context.l10n.hostEditorSaveChoiceBody),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () =>
+                  Navigator.pop(context, _DirtyChoice.continueEditing),
+              child: Text(context.l10n.hostEditorContinueEditing),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, _DirtyChoice.discard),
+              child: Text(context.l10n.hostEditorDiscardChanges),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, _DirtyChoice.save),
+              child: Text(context.l10n.hostEditorSave),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          choice == null ||
+          choice == _DirtyChoice.continueEditing) {
+        return HostEditorOutcome.cancelled;
+      }
+      if (choice == _DirtyChoice.discard) return HostEditorOutcome.discarded;
+      final host = await _persist(connect: false);
+      if (host == null) return HostEditorOutcome.cancelled;
+      widget.onSaved?.call(host, false);
+      return HostEditorOutcome.saved;
+    } finally {
+      closing = false;
+    }
+  }
+
+  void _cancel() {
+    final back = widget.onBack;
+    if (back != null) {
+      back();
+    } else if (widget.embedded) {
+      unawaited(closeEmbedded());
+    } else {
+      unawaited(requestClose());
+    }
+  }
+
   double get controlHeight => MediaQuery.sizeOf(context).width < 600
       ? SalpTokens.controlTouch
       : SalpTokens.controlDesktop;
@@ -474,6 +627,7 @@ class _HostEditorState extends State<HostEditor> {
         key: fieldKeys.putIfAbsent(c, GlobalKey.new),
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
+          key: c == name ? const Key('host-editor-name') : null,
           controller: c,
           obscureText: secret,
           enabled: !saving,
@@ -502,7 +656,7 @@ class _HostEditorState extends State<HostEditor> {
             ),
             suffixIcon: c == group
                 ? PopupMenuButton<String>(
-                    tooltip: '选择已有分组',
+                    tooltip: l10n.hostEditorChooseGroup,
                     enabled: !saving,
                     padding: EdgeInsets.zero,
                     icon: const Icon(Icons.expand_more),
@@ -516,7 +670,10 @@ class _HostEditorState extends State<HostEditor> {
                               .toList()
                             ..sort();
                       return [
-                        const PopupMenuItem(value: '', child: Text('未分组')),
+                        PopupMenuItem(
+                          value: '',
+                          child: Text(l10n.workspaceUngrouped),
+                        ),
                         for (final value in groups)
                           PopupMenuItem(value: value, child: Text(value)),
                       ];
@@ -527,10 +684,14 @@ class _HostEditorState extends State<HostEditor> {
         ),
       );
 
-  Widget pair(Widget first, Widget second, {int firstFlex = 1}) {
+  Widget pair(
+    Widget first,
+    Widget second, {
+    required double width,
+    int firstFlex = 1,
+  }) {
     final compact =
-        MediaQuery.sizeOf(context).width < 600 ||
-        MediaQuery.textScalerOf(context).scale(14) > 19;
+        width < 240 || MediaQuery.textScalerOf(context).scale(14) > 19;
     return compact
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -556,15 +717,245 @@ class _HostEditorState extends State<HostEditor> {
       child: Text(title, style: Theme.of(context).textTheme.titleSmall),
     ),
   );
-  @override
-  Widget build(BuildContext context) => PopScope(
+
+  String get _title => widget.duplicate
+      ? l10n.hostEditorCopyTitle
+      : widget.host == null
+      ? l10n.hostEditorCreateTitle
+      : l10n.hostEditorEditTitle;
+
+  Widget _formContent(BuildContext context, double width) {
+    final l10n = context.l10n;
+    return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (widget.duplicate)
+        Text(
+          l10n.hostEditorCopyNote(widget.host!.label),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      section(l10n.workspaceSectionConnection),
+      field(name, l10n.workspaceFieldName),
+      DropdownButtonFormField<Protocol>(
+        initialValue: protocol,
+        decoration: InputDecoration(labelText: l10n.workspaceFieldProtocol),
+        items: Protocol.values
+            .map(
+              (p) =>
+                  DropdownMenuItem(value: p, child: Text(p.name.toUpperCase())),
+            )
+            .toList(),
+        onChanged: saving
+            ? null
+            : (p) {
+                if (p != null) {
+                  setState(() {
+                    if (int.tryParse(port.text.trim()) == defaultPort(protocol)) {
+                      port.text = '${defaultPort(p)}';
+                      fieldErrors.remove(port);
+                    }
+                    protocol = p;
+                    fieldErrors.remove(username);
+                  });
+                }
+              },
+      ),
+      const SizedBox(height: 12),
+      pair(
+        field(address, l10n.workspaceFieldAddress),
+        field(port, l10n.workspaceFieldPort),
+        width: width,
+        firstFlex: 3,
+      ),
+      pair(
+        field(username, l10n.workspaceFieldUsername),
+        field(group, l10n.workspaceFieldGroup),
+        width: width,
+      ),
+      if (protocol == Protocol.ssh || protocol == Protocol.mosh) ...[
+        SwitchListTile(
+          key: const Key('host-probe-enabled'),
+          title: Text(l10n.workspaceProbeSetting),
+          subtitle: Text(l10n.hostEditorProbeSubtitle),
+          value: probeEnabled,
+          onChanged: saving ? null : (v) => setState(() => probeEnabled = v),
+        ),
+        if (probeEnabled) ...[
+          DropdownButtonFormField<int>(
+            initialValue: probeInterval,
+            decoration: InputDecoration(
+              labelText: l10n.hostEditorProbeInterval,
+            ),
+            items: HostProbeSettings.intervals
+                .map(
+                  (v) => DropdownMenuItem(
+                    value: v,
+                    child: Text(
+                      v < 60
+                          ? l10n.hostEditorSeconds(v)
+                          : l10n.hostEditorMinutes(v ~/ 60),
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: saving
+                ? null
+                : (v) => setState(() => probeInterval = v!),
+          ),
+          Text(
+            probeInterval < 60
+                ? l10n.hostEditorProbePersistent
+                : l10n.hostEditorProbeRelease,
+          ),
+        ],
+      ],
+      section(l10n.workspaceSectionAuth),
+      if (protocol == Protocol.ssh || protocol == Protocol.mosh) ...[
+        if (!Platform.isAndroid)
+          SwitchListTile(
+            title: Text(l10n.hostEditorUseAgent),
+            subtitle: Text(l10n.hostEditorUseAgentSubtitle),
+            value: useAgent,
+            onChanged: saving
+                ? null
+                : (value) => setState(() => useAgent = value),
+          ),
+        field(password, l10n.hostEditorPassword, secret: true),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                privateKey.text.isEmpty
+                    ? l10n.hostEditorNoKey
+                    : l10n.hostEditorKeyLoaded,
+              ),
+            ),
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      void check() {
+                        if (!mounted) throw StateError('closed');
+                        if (saving) throw StateError('saving');
+                        widget.repository.checkAuthority(authority);
+                      }
+
+                      try {
+                        check();
+                        final files = await PlatformFiles.pickFiles();
+                        check();
+                        if (files.isEmpty) return;
+                        final bytes = await readBounded(
+                          files.first.readAsByteStream(),
+                          maxBytes: 1024 * 1024,
+                          authorize: check,
+                        );
+                        setState(() => privateKey.text = utf8.decode(bytes));
+                      } catch (_) {
+                        if (mounted) {
+                          setState(
+                            () => error = l10n.hostEditorKeyReadFailed,
+                          );
+                        }
+                      }
+                    },
+              child: Text(l10n.hostEditorChooseKey),
+            ),
+            if (privateKey.text.isNotEmpty)
+              IconButton(
+                tooltip: l10n.hostEditorRemoveKey,
+                onPressed: saving
+                    ? null
+                    : () => setState(() => privateKey.clear()),
+                icon: const Icon(Icons.clear),
+              ),
+          ],
+        ),
+        field(passphrase, l10n.hostEditorPassphrase, secret: true),
+      ] else if (protocol == Protocol.vnc || protocol == Protocol.rdp) ...[
+        field(password, l10n.hostEditorPassword, secret: true),
+        Text(
+          l10n.hostEditorProtocolPasswordOnly(
+            protocol.name.toUpperCase(),
+          ),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ] else ...[
+        Text(
+          l10n.hostEditorTelnetNote,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+      if (jumps.isNotEmpty ||
+          widget.repository.hosts.any((h) => h.id != hostId && canJump(h))) ...[
+        section(l10n.hostEditorSectionJumps),
+        Text(
+          l10n.hostEditorJumpHint,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        for (var i = 0; i < jumps.length; i++)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Text('${i + 1}'),
+            title: Text(
+              jumpHost(jumps[i])?.label ?? l10n.hostEditorJumpMissingRow,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: jumpHost(jumps[i]) != null && !canJump(jumpHost(jumps[i]))
+                ? Text(l10n.hostEditorChooseJump)
+                : null,
+            trailing: IconButton(
+              tooltip: l10n.hostEditorRemoveJump(i + 1),
+              onPressed: saving
+                  ? null
+                  : () => setState(() => jumps.removeAt(i)),
+              icon: const Icon(Icons.close),
+            ),
+          ),
+        DropdownButton<String>(
+          isExpanded: true,
+          hint: Text(l10n.hostEditorAddJump),
+          value: null,
+          items: widget.repository.hosts
+              .where((h) => h.id != hostId && canJump(h) && !jumps.contains(h.id))
+              .map(
+                (h) => DropdownMenuItem(value: h.id, child: Text(h.label)),
+              )
+              .toList(),
+          onChanged: saving || jumps.length >= 8
+              ? null
+              : (id) {
+                  if (id != null && jumps.length < 8) {
+                    setState(() => jumps.add(id));
+                  }
+                },
+        ),
+      ],
+      if (error != null)
+        Text(
+          error!,
+          key: errorKey,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+    ],
+  );
+  }
+
+  Widget _dialog(BuildContext context) {
+    final l10n = context.l10n;
+    return PopScope(
     canPop: false,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) requestClose();
     },
     child: FormSurface(
-      embedded: widget.embedded,
-      backLabel: '返回主机',
+      embedded: false,
+      backLabel: l10n.workspaceBackToHosts,
       onBack: requestClose,
       insetPadding: EdgeInsets.symmetric(
         horizontal: MediaQuery.sizeOf(context).width < 600
@@ -572,245 +963,170 @@ class _HostEditorState extends State<HostEditor> {
             : SalpTokens.space10,
         vertical: SalpTokens.space6,
       ),
-      title: Text(
-        widget.duplicate
-            ? '复制主机'
-            : widget.host == null
-            ? '新建主机'
-            : '编辑主机',
-      ),
+      title: Text(_title),
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.duplicate)
-                Text(
-                  '复用“${widget.host!.label}”的连接与认证信息，保存为可单独修改的副本。',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              section('连接'),
-              field(name, '名称'),
-              DropdownButtonFormField<Protocol>(
-                initialValue: protocol,
-                decoration: const InputDecoration(labelText: '协议'),
-                items: Protocol.values
-                    .map(
-                      (p) => DropdownMenuItem(
-                        value: p,
-                        child: Text(p.name.toUpperCase()),
-                      ),
-                    )
-                    .toList(),
-                onChanged: saving
-                    ? null
-                    : (p) {
-                        if (p != null) {
-                          setState(() {
-                            if (int.tryParse(port.text.trim()) ==
-                                defaultPort(protocol)) {
-                              port.text = '${defaultPort(p)}';
-                              fieldErrors.remove(port);
-                            }
-                            protocol = p;
-                            fieldErrors.remove(username);
-                          });
-                        }
-                      },
-              ),
-              const SizedBox(height: 12),
-              pair(field(address, '地址'), field(port, '端口'), firstFlex: 3),
-              pair(field(username, '用户名'), field(group, '分组')),
-              if (protocol == Protocol.ssh || protocol == Protocol.mosh) ...[
-                SwitchListTile(
-                  key: const Key('host-probe-enabled'),
-                  title: const Text('定时探测服务器状态'),
-                  subtitle: const Text('默认关闭；采集失败后暂停，等待手动重试'),
-                  value: probeEnabled,
-                  onChanged: saving
-                      ? null
-                      : (v) => setState(() => probeEnabled = v),
-                ),
-                if (probeEnabled) ...[
-                  DropdownButtonFormField<int>(
-                    initialValue: probeInterval,
-                    decoration: const InputDecoration(labelText: '探测间隔'),
-                    items: HostProbeSettings.intervals
-                        .map(
-                          (v) => DropdownMenuItem(
-                            value: v,
-                            child: Text(v < 60 ? '$v 秒' : '${v ~/ 60} 分钟'),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: saving
-                        ? null
-                        : (v) => setState(() => probeInterval = v!),
-                  ),
-                  Text(
-                    probeInterval < 60
-                        ? '保持独立 SSH 连接；意外断开后需手动重试。'
-                        : '每次采集后释放临时 SSH 连接，下个周期重新连接。',
-                  ),
-                ],
-              ],
-              section('认证'),
-              if (protocol == Protocol.ssh || protocol == Protocol.mosh) ...[
-                if (!Platform.isAndroid)
-                  SwitchListTile(
-                    title: const Text('使用本机 ssh-agent'),
-                    subtitle: const Text('使用已加载密钥进行本机签名'),
-                    value: useAgent,
-                    onChanged: saving
-                        ? null
-                        : (value) => setState(() => useAgent = value),
-                  ),
-                field(password, '密码', secret: true),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        privateKey.text.isEmpty ? '未选择私钥' : '已加载私钥（加密保存）',
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: saving
-                          ? null
-                          : () async {
-                              void check() {
-                                if (!mounted) throw StateError('窗口已关闭');
-                                if (saving) throw StateError('正在保存');
-                                widget.repository.checkAuthority(authority);
-                              }
-
-                              try {
-                                check();
-                                final files = await PlatformFiles.pickFiles();
-                                check();
-                                if (files.isEmpty) return;
-                                final bytes = await readBounded(
-                                  files.first.readAsByteStream(),
-                                  maxBytes: 1024 * 1024,
-                                  authorize: check,
-                                );
-                                setState(
-                                  () => privateKey.text = utf8.decode(bytes),
-                                );
-                              } catch (_) {
-                                if (mounted) {
-                                  setState(
-                                    () => error = '私钥读取失败、超过 1 MiB 或授权已失效',
-                                  );
-                                }
-                              }
-                            },
-                      child: const Text('选择私钥'),
-                    ),
-                    if (privateKey.text.isNotEmpty)
-                      IconButton(
-                        tooltip: '移除私钥',
-                        onPressed: saving
-                            ? null
-                            : () => setState(() => privateKey.clear()),
-                        icon: const Icon(Icons.clear),
-                      ),
-                  ],
-                ),
-                field(passphrase, '私钥口令', secret: true),
-              ] else if (protocol == Protocol.vnc ||
-                  protocol == Protocol.rdp) ...[
-                field(password, '密码', secret: true),
-                Text(
-                  '${protocol.name.toUpperCase()} 仅使用密码认证；不会使用 SSH 私钥或本机 ssh-agent。',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ] else ...[
-                Text(
-                  'Telnet 不内置认证；连接后在终端输入登录凭据。',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-              if (jumps.isNotEmpty ||
-                  widget.repository.hosts.any(
-                    (h) => h.id != hostId && canJump(h),
-                  )) ...[
-                section('跳板'),
-                Text(
-                  '按添加顺序建立 SSH 路径，最多 8 台。',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                for (var i = 0; i < jumps.length; i++)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: Text('${i + 1}'),
-                    title: Text(
-                      jumpHost(jumps[i])?.label ?? '跳板主机已不存在',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle:
-                        jumpHost(jumps[i]) != null &&
-                            !canJump(jumpHost(jumps[i]))
-                        ? const Text('请选择 SSH 或 Mosh 主机')
-                        : null,
-                    trailing: IconButton(
-                      tooltip: '移除跳板 ${i + 1}',
-                      onPressed: saving
-                          ? null
-                          : () => setState(() => jumps.removeAt(i)),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ),
-                DropdownButton<String>(
-                  isExpanded: true,
-                  hint: const Text('添加跳板主机'),
-                  value: null,
-                  items: widget.repository.hosts
-                      .where(
-                        (h) =>
-                            h.id != hostId &&
-                            canJump(h) &&
-                            !jumps.contains(h.id),
-                      )
-                      .map(
-                        (h) =>
-                            DropdownMenuItem(value: h.id, child: Text(h.label)),
-                      )
-                      .toList(),
-                  onChanged: saving || jumps.length >= 8
-                      ? null
-                      : (id) {
-                          if (id != null && jumps.length < 8) {
-                            setState(() => jumps.add(id));
-                          }
-                        },
-                ),
-              ],
-              if (error != null)
-                Text(
-                  error!,
-                  key: errorKey,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-            ],
-          ),
+          child: _formContent(context, 520),
         ),
       ),
       actions: [
         TextButton(
           onPressed: saving ? null : requestClose,
-          child: const Text('取消'),
+          child: Text(l10n.hostEditorCancel),
         ),
         FilledButton(
-          onPressed: saving ? null : save,
-          child: Text(saving ? '正在保存…' : '保存主机'),
+          onPressed: saving ? null : () => save(),
+          child: Text(
+            saving ? l10n.hostEditorSaving : l10n.hostEditorSaveHost,
+          ),
         ),
       ],
     ),
   );
+  }
+
+  Widget _embedded(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final horizontal = MediaQuery.sizeOf(context).width < 600
+        ? SalpTokens.space4
+        : SalpTokens.space4;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _cancel();
+      },
+      child: Material(
+        key: const Key('host-editor'),
+        color: theme.colorScheme.surface,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 56,
+              child: Row(
+                children: [
+                  IconButton(
+                    key: const Key('host-editor-back'),
+                    tooltip: l10n.workspaceBackToHosts,
+                    onPressed: saving ? null : _cancel,
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                  Expanded(
+                    child: Text(
+                      _title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  if (dirty)
+                    Padding(
+                      padding: const EdgeInsets.only(right: SalpTokens.space3),
+                      child: Container(
+                        key: const Key('host-editor-unsaved'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: SalpTokens.space2,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.secondaryContainer,
+                          borderRadius: BorderRadius.circular(
+                            SalpTokens.radiusFull,
+                          ),
+                        ),
+                        child: Text(
+                          l10n.hostEditorUnsaved,
+                          style: theme.textTheme.labelSmall,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: theme.colorScheme.outlineVariant),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = (constraints.maxWidth - horizontal * 2).clamp(
+                    0.0,
+                    720.0,
+                  );
+                  return SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      horizontal,
+                      SalpTokens.space3,
+                      horizontal,
+                      SalpTokens.space3,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: _formContent(context, width),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            Divider(height: 1, color: theme.colorScheme.outlineVariant),
+            Padding(
+              padding: const EdgeInsets.all(SalpTokens.space3),
+              child: OverflowBar(
+                alignment: MainAxisAlignment.end,
+                spacing: SalpTokens.space2,
+                overflowSpacing: SalpTokens.space2,
+                children: [
+                  TextButton(
+                    key: const Key('host-editor-cancel'),
+                    onPressed: saving ? null : _cancel,
+                    child: Text(l10n.hostEditorCancel),
+                  ),
+                  if (_canSaveAndConnect)
+                    OutlinedButton(
+                      key: const Key('host-editor-save'),
+                      onPressed: saving
+                          ? null
+                          : () => _save(connect: false, close: false),
+                      child: Text(
+                        saving ? l10n.hostEditorSaving : l10n.hostEditorSave,
+                      ),
+                    )
+                  else
+                    FilledButton(
+                      key: const Key('host-editor-save'),
+                      onPressed: saving
+                          ? null
+                          : () => _save(connect: false, close: false),
+                      child: Text(
+                        saving
+                            ? l10n.hostEditorSaving
+                            : l10n.hostEditorSaveHost,
+                      ),
+                    ),
+                  if (_canSaveAndConnect)
+                    FilledButton(
+                      key: const Key('host-editor-save-connect'),
+                      onPressed: saving
+                          ? null
+                          : () => _save(connect: true, close: false),
+                      child: Text(
+                        saving
+                            ? l10n.hostEditorSaving
+                            : l10n.hostEditorSaveAndConnect,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.embedded ? _embedded(context) : _dialog(context);
 }

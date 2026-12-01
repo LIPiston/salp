@@ -7,6 +7,8 @@ import 'package:salp/core/repository.dart';
 import 'package:salp/core/connection.dart';
 import 'package:salp/ui/snippets_dialog.dart';
 
+import 'support/localized_app.dart';
+
 void main() {
   testWidgets(
     'snippet groups filter saved entries and selection previews exact content',
@@ -19,7 +21,7 @@ void main() {
       });
       final session = TerminalSession('fixture');
       await tester.pumpWidget(
-        MaterialApp(
+        localizedTestApp(
           home: Scaffold(
             body: SnippetsDialog(repository: repo, session: session),
           ),

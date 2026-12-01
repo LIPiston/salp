@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../l10n/localization.dart';
 import 'bounded_read.dart';
 
 import 'host.dart';
@@ -56,7 +57,11 @@ List<String> _words(String line) {
       current.write(c);
     }
   }
-  if (quote != null || escape) throw const FormatException('配置引号或转义未结束');
+  if (quote != null || escape) {
+    throw LocalizedFormatException(
+      (l10n) => l10n.storageImportUnterminatedQuote,
+    );
+  }
   if (current.isNotEmpty) result.add(current.toString());
   return result;
 }
@@ -95,9 +100,15 @@ Future<ImportPreview> parseOpenSshFile(
     authorize();
     final real = await file.resolveSymbolicLinks();
     authorize();
-    if (!p.isWithin(root, real)) throw const FormatException('Include超出所选目录');
+    if (!p.isWithin(root, real)) {
+      throw LocalizedFormatException(
+        (l10n) => l10n.storageImportIncludeOutsideRoot,
+      );
+    }
     if (stack.contains(real) || stack.length >= 16 || ++files > 128) {
-      throw const FormatException('Include循环、深度或文件数量超过限制');
+      throw LocalizedFormatException(
+        (l10n) => l10n.storageImportIncludeLimits,
+      );
     }
     final bytes = await readBounded(
       File(real).openRead(),
@@ -118,27 +129,37 @@ Future<ImportPreview> parseOpenSshFile(
         continue;
       }
       if (conditional) {
-        throw const FormatException(
-          '暂不展开Host/Match条件块内的Include，请整理为文件顶部Include后重试',
+        throw LocalizedFormatException(
+          (l10n) => l10n.storageImportConditionalInclude,
         );
       }
-      if (words.length < 2) throw const FormatException('Include缺少路径');
+      if (words.length < 2) {
+        throw LocalizedFormatException(
+          (l10n) => l10n.storageImportIncludeMissingPath,
+        );
+      }
       for (var pattern in words.skip(1)) {
         if (pattern.contains('%') ||
             pattern.contains(r'$') ||
             pattern.contains('[') ||
             pattern.contains(']')) {
-          throw const FormatException('Include暂不支持变量或字符集合匹配');
+          throw LocalizedFormatException(
+            (l10n) => l10n.storageImportIncludeVariables,
+          );
         }
         if (pattern.startsWith('~/')) pattern = pattern.substring(2);
         if (pattern.startsWith('~')) {
-          throw const FormatException('Include用户目录不在所选范围');
+          throw LocalizedFormatException(
+            (l10n) => l10n.storageImportIncludeHome,
+          );
         }
         final absolute = p.normalize(
           p.isAbsolute(pattern) ? pattern : p.join(root, pattern),
         );
         if (!p.isWithin(root, absolute)) {
-          throw const FormatException('Include超出所选目录');
+          throw LocalizedFormatException(
+            (l10n) => l10n.storageImportIncludeOutsideRoot,
+          );
         }
         var candidates = <String>[root];
         for (final segment in p.split(p.relative(absolute, from: root))) {
@@ -153,7 +174,9 @@ Future<ImportPreview> parseOpenSshFile(
               ).list(followLinks: false)) {
                 authorize();
                 if (++seen > 10000) {
-                  throw const FormatException('Include目录条目过多');
+                  throw LocalizedFormatException(
+                    (l10n) => l10n.storageImportIncludeTooManyEntries,
+                  );
                 }
                 if (_glob(segment, p.basename(entry.path))) {
                   next.add(entry.path);
@@ -172,20 +195,28 @@ Future<ImportPreview> parseOpenSshFile(
             final resolved = await File(candidate).resolveSymbolicLinks();
             authorize();
             if (!p.isWithin(root, resolved)) {
-              throw const FormatException('Include符号链接超出所选目录');
+              throw LocalizedFormatException(
+                (l10n) => l10n.storageImportIncludeSymlink,
+              );
             }
             candidates.add(resolved);
           }
           if (candidates.length > 128) {
-            throw const FormatException('Include匹配文件过多');
+            throw LocalizedFormatException(
+              (l10n) => l10n.storageImportIncludeTooManyMatches,
+            );
           }
         }
         candidates.sort();
-        if (candidates.isEmpty) warnings.add('Include $pattern 未匹配文件');
+        if (candidates.isEmpty) {
+          warnings.add(appStrings.storageImportIncludeNoMatch(pattern));
+        }
         for (final candidate in candidates) {
           if (await FileSystemEntity.type(candidate) !=
               FileSystemEntityType.file) {
-            throw const FormatException('Include目标不是普通文件');
+            throw LocalizedFormatException(
+              (l10n) => l10n.storageImportIncludeNotFile,
+            );
           }
           result.writeln(await expand(File(candidate), {...stack, real}));
         }
@@ -198,7 +229,7 @@ Future<ImportPreview> parseOpenSshFile(
   authorize();
   final preview = parseOpenSsh(expanded);
   preview.warnings.insertAll(0, warnings);
-  preview.warnings.add('Include已在所选目录内展开；相对路径及~/以该目录为根。行号为展开后的行号。未执行任何配置命令。');
+  preview.warnings.add(appStrings.storageImportIncludeExpanded);
   return preview;
 }
 
@@ -218,7 +249,7 @@ ImportPreview parseOpenSsh(String source) {
     try {
       words = _words(line);
     } on FormatException {
-      preview.warnings.add('第 $lineNo 行语法无效，未导入');
+      preview.warnings.add(appStrings.storageImportSyntaxInvalid(lineNo));
       continue;
     }
     if (words.isEmpty) continue;
@@ -233,7 +264,7 @@ ImportPreview parseOpenSsh(String source) {
       );
     } else if (key == 'match') {
       ignore = true;
-      preview.warnings.add('第 $lineNo 行 Match 条件未导入；其后的条件配置跳过');
+      preview.warnings.add(appStrings.storageImportMatchSkipped(lineNo));
     } else if (!ignore) {
       if (supported.contains(key) && words.length == 2) {
         current.values.putIfAbsent(key, () => words[1]);
@@ -242,7 +273,9 @@ ImportPreview parseOpenSsh(String source) {
           current.values.putIfAbsent(key, () => words.skip(1).join(' '));
         }
         preview.warnings.add(
-          '第 $lineNo 行 $keyword 未导入${key == 'identityfile' ? '：请通过主机编辑器手动选择私钥' : ''}',
+          key == 'identityfile'
+              ? appStrings.storageImportDirectiveIdentityFile(lineNo, keyword)
+              : appStrings.storageImportDirectiveUnsupported(lineNo, keyword),
         );
       }
     }
@@ -259,7 +292,7 @@ ImportPreview parseOpenSsh(String source) {
     if (options.containsKey('include') ||
         (options.containsKey('proxycommand') &&
             options['proxycommand']!.toLowerCase() != 'none')) {
-      preview.warnings.add('$alias：包含未解析的路由或 Include，整项跳过；请手动配置');
+      preview.warnings.add(appStrings.storageImportUnresolvedRoute(alias));
       continue;
     }
     final host = Host(
@@ -272,14 +305,16 @@ ImportPreview parseOpenSsh(String source) {
     try {
       host.validate();
     } on FormatException {
-      preview.warnings.add('$alias：主机或端口无效，未导入');
+      preview.warnings.add(appStrings.storageImportInvalidHost(alias));
       continue;
     }
     if (!options.containsKey('user')) {
-      preview.warnings.add('$alias：未指定 User，暂使用 root，请在预览后确认');
+      preview.warnings.add(appStrings.storageImportNoUser(alias));
     }
     if (host.address.contains('%') || host.username.contains('%')) {
-      preview.warnings.add('$alias：配置变量展开未实现，未导入');
+      preview.warnings.add(
+        appStrings.storageImportVariablesUnsupported(alias),
+      );
       continue;
     }
     candidates[alias] = host;
@@ -289,17 +324,25 @@ ImportPreview parseOpenSsh(String source) {
         : jump.split(',');
   }
   List<String> route(String alias, Set<String> seen) {
-    if (!seen.add(alias)) throw FormatException('$alias：跳板形成循环');
+    if (!seen.add(alias)) {
+      throw LocalizedFormatException(
+        (l10n) => l10n.storageImportJumpCycle(alias),
+      );
+    }
     final result = <String>[];
     for (final jump in jumps[alias] ?? <String>[]) {
       if (!candidates.containsKey(jump)) {
-        throw FormatException('$alias：跳板 $jump 未定义，请手动配置后再导入');
+        throw LocalizedFormatException(
+          (l10n) => l10n.storageImportJumpUndefined(alias, jump),
+        );
       }
       result.addAll(route(jump, {...seen}));
       result.add(candidates[jump]!.id);
     }
     if (result.length > 8 || result.toSet().length != result.length) {
-      throw FormatException('$alias：跳板路径重复或过长');
+      throw LocalizedFormatException(
+        (l10n) => l10n.storageImportJumpInvalid(alias),
+      );
     }
     return result;
   }
@@ -338,7 +381,9 @@ ImportPreview parseOpenSsh(String source) {
 /// executed or read from referenced files by this parser.
 ImportPreview parseHostJson(String source, String format) {
   if (format != 'WindTerm' && format != 'NyaTerm') {
-    throw const FormatException('未支持的导入格式');
+    throw LocalizedFormatException(
+      (l10n) => l10n.storageImportUnsupportedFormat,
+    );
   }
   final preview = ImportPreview();
   final data = jsonDecode(source);
@@ -347,8 +392,8 @@ ImportPreview parseHostJson(String source, String format) {
       data is Map &&
       data.containsKey('version') &&
       data['version'] != 1) {
-    throw const FormatException(
-      '仅支持 NyaTerm JSON version 1；加密 .nya 备份请在来源应用解锁并转换',
+    throw LocalizedFormatException(
+      (l10n) => l10n.storageImportNyaVersion,
     );
   }
   final records = data is List
@@ -357,7 +402,9 @@ ImportPreview parseHostJson(String source, String format) {
       ? data['sessions'] ?? data['hosts']
       : null;
   if (records is! List) {
-    throw const FormatException('未识别的配置结构；需要 sessions/hosts 数组');
+    throw LocalizedFormatException(
+      (l10n) => l10n.storageImportUnrecognizedStructure,
+    );
   }
   if (!wind &&
       data is Map &&
@@ -365,13 +412,13 @@ ImportPreview parseHostJson(String source, String format) {
         'passwords',
         'ssh_keys',
       ].any((key) => data[key] is List && (data[key] as List).isNotEmpty)) {
-    preview.warnings.add('来源中的凭据库和引用未导入；密码、私钥和口令请手动配置。不会读取引用的本地文件。');
+    preview.warnings.add(appStrings.storageImportCredentialsNotImported);
   }
   if (data is Map) {
     if (!wind && data['groups'] != null) {
       final groups = data['groups'];
       if (groups is! List || groups.isNotEmpty) {
-        preview.warnings.add('根级 groups 独立分组未导入（包括空分组）；仅保留会话中声明的分组路径。');
+        preview.warnings.add(appStrings.storageImportRootGroupsSkipped);
       }
     }
     final knownRoot = {
@@ -381,13 +428,15 @@ ImportPreview parseHostJson(String source, String format) {
     };
     final omitted = data.keys.where((key) => !knownRoot.contains(key)).toList();
     if (omitted.isNotEmpty) {
-      preview.warnings.add('根级未导入字段 ${omitted.join(', ')}；不读取字段内容或引用文件。');
+      preview.warnings.add(
+        appStrings.storageImportRootFieldsSkipped(omitted.join(', ')),
+      );
     }
   }
   for (final (index, item) in records.indexed) {
-    final context = '第 ${index + 1} 项';
+    final context = appStrings.storageImportEntryContext(index + 1);
     if (item is! Map) {
-      preview.warnings.add('$context 格式无效');
+      preview.warnings.add(appStrings.storageImportEntryInvalid(context));
       continue;
     }
     final j = Map<String, dynamic>.from(item);
@@ -402,7 +451,7 @@ ImportPreview parseHostJson(String source, String format) {
         j.containsKey('type') &&
         j.containsKey('protocol') &&
         string('protocol')?.trim().toLowerCase() != protocolName) {
-      preview.warnings.add('$context 协议标记冲突，整项跳过');
+      preview.warnings.add(appStrings.storageImportProtocolConflict(context));
       continue;
     }
     final protocol = switch (protocolName) {
@@ -411,24 +460,28 @@ ImportPreview parseHostJson(String source, String format) {
       _ => null,
     };
     if (protocol == null) {
-      final label =
-          {
-            'serial',
-            'local_terminal',
-            'shell',
-            'vnc',
-            'rdp',
-            'mosh',
-          }.contains(protocolName)
-          ? ' $protocolName'
-          : '';
-      preview.warnings.add('$context 协议$label 未支持或无效，整项跳过；请手动配置');
+      final named = {
+        'serial',
+        'local_terminal',
+        'shell',
+        'vnc',
+        'rdp',
+        'mosh',
+      }.contains(protocolName);
+      preview.warnings.add(
+        named
+            ? appStrings.storageImportProtocolUnsupportedNamed(
+                context,
+                protocolName!,
+              )
+            : appStrings.storageImportProtocolUnsupported(context),
+      );
       continue;
     }
     // Inspect nested maps/lists as well as dotted keys. NyaTerm's `network`
     // holds proxy refs and host-key identity; dropping it changes semantics.
     if (_hasUnsupportedJsonRoute(j)) {
-      preview.warnings.add('$context：存在未支持的路由或网络配置，整项跳过；请手动配置');
+      preview.warnings.add(appStrings.storageImportRouteUnsupported(context));
       continue;
     }
     var address = wind ? string('session.target') : string('host');
@@ -453,24 +506,32 @@ ImportPreview parseHostJson(String source, String format) {
         }
         if (autoLogin is Map) {
           if (_hasUnsupportedJsonRoute(autoLogin)) {
-            preview.warnings.add('$context：登录数据含未支持的路由，整项跳过');
+            preview.warnings.add(
+              appStrings.storageImportLoginRouteUnsupported(context),
+            );
             continue;
           }
           if (autoLogin['session.user'] is String) {
             username = autoLogin['session.user'] as String;
           }
-          preview.warnings.add('$context：仅读取明文登录用户名；凭据未导入，请手动配置');
+          preview.warnings.add(
+            appStrings.storageImportLoginUsernameOnly(context),
+          );
         } else {
-          preview.warnings.add('$context：加密或无法读取的登录凭据未导入；请在来源应用解锁，认证信息需手动配置');
+          preview.warnings.add(
+            appStrings.storageImportLoginEncrypted(context),
+          );
         }
       }
       if (j.containsKey('session.oneKey')) {
-        preview.warnings.add('$context：来源凭据引用未导入，请手动配置；不会读取其它本地文件');
+        preview.warnings.add(
+          appStrings.storageImportCredentialRefSkipped(context),
+        );
       }
     } else if (!wind && j['auth'] != null) {
       final auth = j['auth'];
       if (auth is! Map || auth['mode'] != 'none' || auth.length != 1) {
-        preview.warnings.add('$context：来源凭据和认证引用未导入，请手动配置');
+        preview.warnings.add(appStrings.storageImportAuthSkipped(context));
       }
     }
     var group = wind ? string('session.group') ?? '' : string('group') ?? '';
@@ -484,7 +545,7 @@ ImportPreview parseHostJson(String source, String format) {
       final path = j['group_path'];
       if (path is! List ||
           path.any((part) => part is! String || part.trim().isEmpty)) {
-        preview.warnings.add('$context 分组路径无效，整项跳过');
+        preview.warnings.add(appStrings.storageImportGroupPathInvalid(context));
         continue;
       }
       group = path.cast<String>().map((part) => part.trim()).join('/');
@@ -532,16 +593,20 @@ ImportPreview parseHostJson(String source, String format) {
           };
     final unknown = j.keys.where((k) => !known.contains(k)).toList();
     if (unknown.isNotEmpty) {
-      preview.warnings.add('$context：未导入字段 ${unknown.join(', ')}；凭据和命令需手动配置');
+      preview.warnings.add(
+        appStrings.storageImportUnknownFields(context, unknown.join(', ')),
+      );
     }
     try {
       h.validate();
       preview.hosts.add(h);
       if (protocol == Protocol.ssh && username == null) {
-        preview.warnings.add('$context：未指定可读取的用户名，暂使用 root，请在预览后确认');
+        preview.warnings.add(appStrings.storageImportEntryNoUser(context));
       }
     } on FormatException {
-      preview.warnings.add('$context 地址、用户名或端口无效');
+      preview.warnings.add(
+        appStrings.storageImportEntryAddressInvalid(context),
+      );
     }
   }
   return preview;

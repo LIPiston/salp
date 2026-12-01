@@ -7,6 +7,7 @@ import 'package:collection/collection.dart';
 import 'package:pointycastle/digests/sha256.dart';
 import 'package:xml/xml.dart';
 
+import '../l10n/localization.dart';
 import 'master_password.dart';
 import 'vault_cipher.dart';
 
@@ -17,12 +18,27 @@ class SyncException implements Exception {
   String toString() => message;
 }
 
-class SyncRemoteChanged extends SyncException {
-  const SyncRemoteChanged() : super('远端已被其他设备修改；请重新拉取并处理冲突');
+/// Localized sync failure. It stays a [SyncException] for existing handlers,
+/// and [message] resolves against the active language whenever it is read.
+class LocalizedSyncException extends SyncException
+    implements LocalizedException {
+  LocalizedSyncException(this._message) : super('');
+
+  final String Function(AppLocalizations) _message;
+
+  @override
+  String get message => _message(appStrings);
+
+  @override
+  String toString() => message;
 }
 
-class SyncQuotaExceeded extends SyncException {
-  const SyncQuotaExceeded() : super('同步历史已达到容量限制；完整版本均保留。请迁移到同一服务器的新文件地址以继续同步');
+class SyncRemoteChanged extends LocalizedSyncException {
+  SyncRemoteChanged() : super((l10n) => l10n.storageSyncRemoteChanged);
+}
+
+class SyncQuotaExceeded extends LocalizedSyncException {
+  SyncQuotaExceeded() : super((l10n) => l10n.storageSyncQuotaExceeded);
 }
 
 enum SyncChoice { local, remote }
@@ -62,7 +78,11 @@ class SyncMerge {
     final result = {...merged};
     for (final conflict in conflicts) {
       final choice = choices[conflict.key];
-      if (choice == null) throw StateError('请为每个冲突选择保留版本');
+      if (choice == null) {
+        throw LocalizedStateError(
+          (l10n) => l10n.storageSyncConflictChoiceRequired,
+        );
+      }
       final value = choice == SyncChoice.local
           ? conflict.local
           : conflict.remote;
@@ -102,7 +122,11 @@ class SyncVault {
   ).seal(entries, password);
 
   Future<SyncVault> seal(Map<String, dynamic> entries, String password) async {
-    if (password.length < 8) throw const FormatException('主密码至少需要 8 个字符');
+    if (password.length < 8) {
+      throw LocalizedFormatException(
+        (l10n) => l10n.storageMasterPasswordTooShort,
+      );
+    }
     final salt = VaultCipher.randomBytes(16);
     final key = await MasterPassword.deriveKey(password, salt);
     try {
@@ -124,7 +148,9 @@ class SyncVault {
         ),
       );
       if (bytes.length > WebDavClient.maxBytes) {
-        throw const SyncException('同步保险库超过 16 MiB 上限');
+        throw LocalizedSyncException(
+          (l10n) => l10n.storageSyncVaultTooLarge,
+        );
       }
       return SyncVault._(entries, dataKey, bytes);
     } finally {
@@ -136,13 +162,15 @@ class SyncVault {
   /// payload with the already opened descendant key, without its old password.
   SyncVault openRelated(Uint8List bytes) {
     if (bytes.length > WebDavClient.maxBytes) {
-      throw const SyncException('同步保险库过大');
+      throw LocalizedSyncException((l10n) => l10n.storageSyncVaultTooLarge);
     }
     try {
       final envelope = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
       if (envelope['format'] != 'salp-sync-1' ||
           envelope['kdf'] != 'argon2id-v1') {
-        throw const FormatException('不支持的同步保险库版本');
+        throw LocalizedFormatException(
+          (l10n) => l10n.storageSyncVaultVersionUnsupported,
+        );
       }
       final data = jsonDecode(
         utf8.decode(
@@ -154,22 +182,28 @@ class SyncVault {
       );
       return SyncVault._(Map<String, dynamic>.from(data as Map), dataKey, bytes);
     } catch (_) {
-      throw const SyncException('主密码不正确或远端保险库损坏；本地数据未修改');
+      throw LocalizedSyncException((l10n) => l10n.storageSyncOpenFailed);
     }
   }
 
   static Future<SyncVault> open(Uint8List bytes, String password) async {
     if (bytes.length > WebDavClient.maxBytes) {
-      throw const SyncException('同步保险库过大');
+      throw LocalizedSyncException((l10n) => l10n.storageSyncVaultTooLarge);
     }
     try {
       final envelope = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
       if (envelope['format'] != 'salp-sync-1' ||
           envelope['kdf'] != 'argon2id-v1') {
-        throw const FormatException('不支持的同步保险库版本');
+        throw LocalizedFormatException(
+          (l10n) => l10n.storageSyncVaultVersionUnsupported,
+        );
       }
       final salt = base64.decode(envelope['salt'] as String);
-      if (salt.length != 16) throw const FormatException('盐长度错误');
+      if (salt.length != 16) {
+        throw LocalizedFormatException(
+          (l10n) => l10n.storageSyncSaltInvalid,
+        );
+      }
       final key = await MasterPassword.deriveKey(password, salt);
       try {
         final cipher = VaultCipher();
@@ -191,7 +225,7 @@ class SyncVault {
         key.fillRange(0, key.length, 0);
       }
     } catch (_) {
-      throw const SyncException('主密码不正确或远端保险库损坏；本地数据未修改');
+      throw LocalizedSyncException((l10n) => l10n.storageSyncOpenFailed);
     }
   }
 }
@@ -225,7 +259,7 @@ class WebDavClient {
         uri.userInfo.isNotEmpty ||
         uri.hasFragment ||
         username.contains(':')) {
-      throw const FormatException('请使用不含账号信息的 HTTPS 文件地址（本机测试可用 HTTP）');
+      throw LocalizedFormatException((l10n) => l10n.storageSyncUrlInvalid);
     }
     _client.connectionTimeout = const Duration(seconds: 15);
     _client.autoUncompress = false;
@@ -249,7 +283,7 @@ class WebDavClient {
   String _etag(HttpClientResponse response) {
     final tag = response.headers.value(HttpHeaders.etagHeader);
     if (tag == null || !RegExp(r'^"[^"\x00-\x20\x7f]*"$').hasMatch(tag)) {
-      throw const SyncException('服务器未提供强 ETag，已停止同步以防覆盖冲突');
+      throw LocalizedSyncException((l10n) => l10n.storageSyncEtagMissing);
     }
     return tag;
   }
@@ -292,7 +326,9 @@ class WebDavClient {
           await put(HttpHeaders.ifNoneMatchHeader, '*') != 412 ||
           await put(HttpHeaders.ifMatchHeader, '"salp-impossible-$suffix"') !=
               412) {
-        throw const SyncException('服务器未遵守条件写入，已停止同步；不会覆盖保险库');
+        throw LocalizedSyncException(
+          (l10n) => l10n.storageSyncConditionalUnsupported,
+        );
       }
     } finally {
       if (created) {
@@ -302,7 +338,9 @@ class WebDavClient {
         final status = response.statusCode;
         await _cancelResponse(response);
         if (![200, 204, 404].contains(status)) {
-          throw const SyncException('同步检查文件清理失败；已停止同步，请检查 WebDAV 写入和删除权限');
+          throw LocalizedSyncException(
+            (l10n) => l10n.storageSyncProbeCleanupFailed,
+          );
         }
       }
     }
@@ -318,13 +356,18 @@ class WebDavClient {
       }
       if (response.statusCode != 200) {
         await _cancelResponse(response);
-        throw SyncException('拉取失败（HTTP ${response.statusCode}），本地数据未修改');
+        throw LocalizedSyncException(
+          (l10n) =>
+              l10n.storageSyncFetchHttpFailure(response.statusCode),
+        );
       }
       String etag;
       try {
         etag = _etag(response);
         if (response.contentLength > limit) {
-          throw const SyncException('远端保险库超过 16 MiB 上限');
+          throw LocalizedSyncException(
+            (l10n) => l10n.storageSyncRemoteTooLarge,
+          );
         }
       } catch (_) {
         await _cancelResponse(response);
@@ -333,7 +376,9 @@ class WebDavClient {
       final builder = BytesBuilder(copy: false);
       await for (final chunk in response.timeout(_timeout)) {
         if (builder.length + chunk.length > limit) {
-          throw const SyncException('远端保险库超过 16 MiB 上限');
+          throw LocalizedSyncException(
+            (l10n) => l10n.storageSyncRemoteTooLarge,
+          );
         }
         builder.add(chunk);
       }
@@ -383,14 +428,14 @@ class WebDavClient {
     }
     if (response.statusCode != 207) {
       await _cancelResponse(response);
-      throw SyncException(
-        '服务器不支持安全同步所需 PROPFIND（HTTP ${response.statusCode}）；本地与远端版本保留',
+      throw LocalizedSyncException(
+        (l10n) => l10n.storageSyncPropfindUnsupported(response.statusCode),
       );
     }
     final body = BytesBuilder();
     await for (final chunk in response.timeout(_timeout)) {
       if (body.length + chunk.length > 1024 * 1024) {
-        throw const SyncQuotaExceeded();
+        throw SyncQuotaExceeded();
       }
       body.add(chunk);
     }
@@ -402,16 +447,22 @@ class WebDavClient {
       (n) => n.name.local == 'response' && n.name.namespaceUri == 'DAV:',
     )) {
       if (++entries > maxRevisions * 2 + 1) {
-        throw const SyncQuotaExceeded();
+        throw SyncQuotaExceeded();
       }
       final href = node.descendants
           .whereType<XmlElement>()
           .where((n) => n.name.local == 'href' && n.name.namespaceUri == 'DAV:')
           .firstOrNull;
-      if (href == null) throw const SyncException('WebDAV 目录响应损坏');
+      if (href == null) {
+        throw LocalizedSyncException(
+          (l10n) => l10n.storageSyncDirectoryCorrupt,
+        );
+      }
       final target = _journal.resolve(href.innerText);
       if (target.origin != _journal.origin) {
-        throw const SyncException('WebDAV 返回了不安全的版本地址');
+        throw LocalizedSyncException(
+          (l10n) => l10n.storageSyncUnsafeVersionUrl,
+        );
       }
       if (target.path == _journal.path || '${target.path}/' == _journal.path) {
         continue;
@@ -419,7 +470,9 @@ class WebDavClient {
       final tail = target.path.substring(target.path.lastIndexOf('/') + 1);
       if (!target.path.startsWith(_journal.path) ||
           target.path.substring(_journal.path.length).contains('/')) {
-        throw const SyncException('WebDAV 返回了不安全的版本路径');
+        throw LocalizedSyncException(
+          (l10n) => l10n.storageSyncUnsafeVersionPath,
+        );
       }
       if (RegExp(r'^c-[0-9a-f]{64}$').hasMatch(tail)) {
         committed.add(tail.substring(2));
@@ -427,12 +480,16 @@ class WebDavClient {
       }
       if (!target.path.startsWith(_journal.path) ||
           !RegExp(r'^r-[0-9a-f]{64}$').hasMatch(tail)) {
-        throw const SyncException('同步目录中存在未知对象；已停止以保留数据');
+        throw LocalizedSyncException(
+          (l10n) => l10n.storageSyncUnknownObject,
+        );
       }
       ids.add(tail.substring(2));
     }
     if (!ids.containsAll(committed)) {
-      throw const SyncException('已提交的同步版本缺失；已停止以防退回旧数据');
+      throw LocalizedSyncException(
+        (l10n) => l10n.storageSyncCommittedMissing,
+      );
     }
     return (ids: ids.toList()..sort(), committed: committed);
   }
@@ -444,9 +501,9 @@ class WebDavClient {
     var total = 0;
     for (final id in ids) {
       final object = await _get(_revision(id), limit: _recordLimit);
-      if (object == null) throw const SyncRemoteChanged();
+      if (object == null) throw SyncRemoteChanged();
       total += object.bytes.length;
-      if (total > maxRemoteBytes) throw const SyncQuotaExceeded();
+      if (total > maxRemoteBytes) throw SyncQuotaExceeded();
       // A complete staging object is invisible until its one-byte commit is
       // complete. Interrupted commit creates remain uncommitted; no version is
       // replaced, and a late commit adds a separate head.
@@ -460,7 +517,9 @@ class WebDavClient {
         continue;
       }
       if (_digest(object.bytes) != id) {
-        throw const SyncException('已提交的同步版本损坏；已停止以防退回旧数据');
+        throw LocalizedSyncException(
+          (l10n) => l10n.storageSyncCommittedCorrupt,
+        );
       }
       nodes[id] = _JournalNode.decode(id, object.bytes);
     }
@@ -481,7 +540,7 @@ class WebDavClient {
     final heads = nodes.values.where((n) => !parents.contains(n.id)).toList()
       ..sort((a, b) => a.id.compareTo(b.id));
     if (nodes.isNotEmpty && heads.isEmpty) {
-      throw const SyncException('同步版本链损坏；所有版本保留');
+      throw LocalizedSyncException((l10n) => l10n.storageSyncChainCorrupt);
     }
     final token = heads.isEmpty
         ? null
@@ -543,11 +602,13 @@ class WebDavClient {
         ? rawToken
         : '<$rawToken>';
     await _cancelResponse(response);
-    if (status == 423 || status == 412) throw const SyncRemoteChanged();
+    if (status == 423 || status == 412) throw SyncRemoteChanged();
     if (status != 200 ||
         token == null ||
         !RegExp(r'^<[^<>\s]+>$').hasMatch(token)) {
-      throw SyncException('服务器不支持独占 WebDAV LOCK（HTTP $status）；已停止安全同步');
+      throw LocalizedSyncException(
+        (l10n) => l10n.storageSyncLockUnsupported(status),
+      );
     }
     return token;
   }
@@ -587,9 +648,11 @@ class WebDavClient {
           return;
         }
       }
-      if (status == 412 || status == 423) throw const SyncRemoteChanged();
+      if (status == 412 || status == 423) throw SyncRemoteChanged();
       if (![200, 201, 204].contains(status)) {
-        throw SyncException('上传未确认（HTTP $status）；旧完整版本保留，请重新拉取核对');
+        throw LocalizedSyncException(
+          (l10n) => l10n.storageSyncUploadUnconfirmed(status),
+        );
       }
     } catch (_) {
       request.abort();
@@ -598,21 +661,25 @@ class WebDavClient {
   }
 
   Future<String> put(Uint8List bytes, {required String? etag}) async {
-    if (bytes.length > maxBytes) throw const SyncException('同步保险库过大');
+    if (bytes.length > maxBytes) {
+      throw LocalizedSyncException((l10n) => l10n.storageSyncVaultTooLarge);
+    }
     if (etag != null && !RegExp(r'^"[^"\x00-\x20\x7f]*"$').hasMatch(etag)) {
-      throw const SyncException('缺少有效的强 ETag，拒绝覆盖');
+      throw LocalizedSyncException((l10n) => l10n.storageSyncEtagInvalid);
     }
     await verifyConditionalWrites();
     final mk = await _status('MKCOL', _journal);
     if (![201, 405].contains(mk)) {
-      throw SyncException('服务器不支持版本目录 MKCOL（HTTP $mk）；远端数据保留');
+      throw LocalizedSyncException(
+        (l10n) => l10n.storageSyncMkcolUnsupported(mk),
+      );
     }
     final lock = await _lock();
     try {
       final snapshot = await _snapshot();
-      if (snapshot.token != etag) throw const SyncRemoteChanged();
+      if (snapshot.token != etag) throw SyncRemoteChanged();
       if (snapshot.count + (snapshot.legacy == null ? 1 : 2) > maxRevisions) {
-        throw const SyncQuotaExceeded();
+        throw SyncQuotaExceeded();
       }
       // The original URL remains untouched: an old client's already running
       // PUT cannot be fenced by a newly acquired lock. Every complete new legacy
@@ -644,7 +711,7 @@ class WebDavClient {
       );
       if (snapshot.total + raw.length + (legacyRaw?.length ?? 0) >
           maxRemoteBytes) {
-        throw const SyncQuotaExceeded();
+        throw SyncQuotaExceeded();
       }
       Future<String> publish(Uint8List raw) async {
         final id = _digest(raw);
@@ -652,7 +719,9 @@ class WebDavClient {
         final verified = await _get(_revision(id), limit: _recordLimit);
         if (verified == null ||
             !const ListEquality<int>().equals(verified.bytes, raw)) {
-          throw const SyncException('上传完整性核对失败；旧版本保留');
+          throw LocalizedSyncException(
+            (l10n) => l10n.storageSyncUploadVerificationFailed,
+          );
         }
         await _upload(
           _journal.replace(path: '${_journal.path}c-$id'),
@@ -667,8 +736,8 @@ class WebDavClient {
       if (legacyRaw != null) await publish(legacyRaw);
       final id = await publish(raw);
       final after = await _snapshot();
-      if (!after.heads.any((n) => n.id == id)) throw const SyncRemoteChanged();
-      if (after.heads.length != 1) throw const SyncRemoteChanged();
+      if (!after.heads.any((n) => n.id == id)) throw SyncRemoteChanged();
+      if (after.heads.length != 1) throw SyncRemoteChanged();
       return after.token!;
     } finally {
       // An expired lease is expected after a suspended/slow request. Unlock
@@ -701,7 +770,7 @@ class _JournalNode {
         return _JournalNode(id, bytes, parents, raw);
       }
     } catch (_) {
-      throw const SyncException('同步版本内容损坏；本地与远端版本保留');
+      throw LocalizedSyncException((l10n) => l10n.storageSyncVersionCorrupt);
     }
     return _JournalNode(id, raw, const [], raw);
   }

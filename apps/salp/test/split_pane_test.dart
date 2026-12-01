@@ -2,11 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:salp/ui/split_pane.dart';
 
+import 'support/localized_app.dart';
+
 void main() {
   testWidgets('split divider resizes both axes and preserves child state', (
     tester,
   ) async {
-    Widget app(Axis axis) => MaterialApp(
+    Widget app(Axis axis) => localizedTestApp(
       home: Scaffold(
         body: SplitPane(
           axis: axis,

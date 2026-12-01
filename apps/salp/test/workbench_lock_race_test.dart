@@ -1,3 +1,4 @@
+import 'support/localized_app.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -37,7 +38,7 @@ Future<dynamic> showLockScreen(
   tester.view.physicalSize = const Size(1280, 844);
   tester.view.devicePixelRatio = 1;
   await tester.pumpWidget(
-    MaterialApp(
+    localizedTestApp(
       home: Workbench(repository: repo, verifyPassword: verifyPassword),
     ),
   );
@@ -319,7 +320,7 @@ void main() {
       tester.view.physicalSize = const Size(1280, 844);
       tester.view.devicePixelRatio = 1;
       final repo = Repository(Directory.systemTemp, Uint8List(32));
-      await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+      await tester.pumpWidget(localizedTestApp(home: Workbench(repository: repo)));
       final before = repo.epoch;
       await osEvent(tester, 'lock');
       expect(repo.locked, true);
@@ -340,7 +341,7 @@ void main() {
       tester.view.physicalSize = const Size(1280, 844);
       tester.view.devicePixelRatio = 1;
       final repo = Repository(Directory.systemTemp, Uint8List(32));
-      await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+      await tester.pumpWidget(localizedTestApp(home: Workbench(repository: repo)));
       final dynamic state = tester.state(find.byType(Workbench));
       final epoch = repo.epoch;
       state.lock();

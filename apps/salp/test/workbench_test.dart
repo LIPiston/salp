@@ -1,3 +1,4 @@
+import 'support/localized_app.dart';
 import 'workspace_navigation.dart';
 
 import 'dart:io';
@@ -31,7 +32,7 @@ void main() {
     final repo = Repository(Directory.systemTemp, Uint8List(32));
     await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
     expect(tester.takeException(), isNull);
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-section-general')));
     await tester.pumpAndSettle();
@@ -58,7 +59,7 @@ void main() {
       await osNotification(tester, 'unlock');
       expect(repo.locked, false);
       expect(repo.epoch, greaterThan(lockedEpoch));
-      expect(find.byKey(const Key('home-page')), findsOneWidget);
+      expect(find.byKey(const Key('host-overview')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -103,7 +104,12 @@ void main() {
       expect(repo.epoch, before);
       expect(find.byKey(const Key('session-tab-0')), findsOneWidget);
       expect(find.byKey(const Key('system-auth-required')), findsNothing);
+      // The lock control lives in the library rail, which is offstage while
+      // the session view is visible.
+      await navigate(tester, '主机');
       expect(find.byTooltip('未设置主密码，无法锁定'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('session-tab-0')));
+      await tester.pumpAndSettle();
       await osNotification(tester, 'lock');
       expect(repo.locked, true);
       expect(find.text('等待系统解锁'), findsOneWidget);
@@ -179,7 +185,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(repo.locked, false);
-      expect(find.byKey(const Key('home-page')), findsOneWidget);
+      expect(find.byKey(const Key('host-overview')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -198,19 +204,24 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
       await navigate(tester, '主机');
       await tester.tap(find.byKey(const Key('host-card-probe')));
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Local probe'), findsWidgets);
-      // Let the unreachable probe connection time out so no fake timers leak.
-      await tester.pump(const Duration(seconds: 16));
       await navigate(tester, '主机');
-      await tester.tap(find.byTooltip('主机操作'));
+      final hostActions = find.descendant(
+        of: find.byKey(const Key('host-detail')),
+        matching: find.byTooltip('主机操作'),
+      );
+      expect(hostActions, findsOneWidget);
+      await tester.tap(hostActions);
       await tester.pumpAndSettle();
+      expect(find.text('打开文件传输'), findsOneWidget);
       await tester.tap(find.text('打开文件传输'));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('Local probe · SFTP'), findsOneWidget);
       await tester.pump(const Duration(seconds: 16));
-      await tester.ensureVisible(find.byTooltip('本地终端'));
-      await tester.tap(find.byTooltip('本地终端'));
+      await tester.tap(find.byKey(const Key('home-tab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('home-local-terminal')));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('本地终端 1'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
@@ -279,7 +290,7 @@ void main() {
     },
   );
 
-  testWidgets('medium desktop has one expandable navigation rail', (
+  testWidgets('medium desktop collapses and expands the library navigation', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1024, 768);
@@ -287,7 +298,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
-      MaterialApp(
+      localizedTestApp(
         home: Workbench(
           repository: Repository(Directory.systemTemp, Uint8List(32)),
         ),
@@ -295,13 +306,14 @@ void main() {
     );
     await navigate(tester, '主机');
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
-    expect(find.byKey(const Key('host-tree')), findsNothing);
-    await tester.tap(find.byTooltip('展开导航'));
+    expect(find.byKey(const Key('library-nav')), findsOneWidget);
+    expect(tester.getSize(find.byKey(const Key('library-nav'))).width, 80);
+    await tester.tap(find.byKey(const Key('library-nav-toggle')));
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byKey(const Key('workbench-rail'))).width, 208);
-    await tester.tap(find.byTooltip('收起导航'));
+    expect(tester.getSize(find.byKey(const Key('library-nav'))).width, 184);
+    await tester.tap(find.byKey(const Key('library-nav-toggle')));
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byKey(const Key('workbench-rail'))).width, 80);
+    expect(tester.getSize(find.byKey(const Key('library-nav'))).width, 80);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -320,10 +332,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Drawer), findsOneWidget);
     expect(find.byIcon(Icons.shield_outlined), findsNothing);
-    await navigate(tester, '密钥');
+    await tester.tap(find.byKey(const Key('library-nav-keys')));
+    await tester.pumpAndSettle();
     expect(find.text('密钥管理'), findsOneWidget);
     expect(find.byKey(const Key('home-page')), findsNothing);
-    await navigate(tester, '脚本');
+    await tester.tap(find.byKey(const Key('library-nav-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('library-nav-scripts')));
+    await tester.pumpAndSettle();
     expect(find.text('脚本管理'), findsOneWidget);
     expect(find.text('ops/health'), findsWidgets);
     expect(tester.takeException(), isNull);
@@ -374,7 +390,7 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
         final repo = Repository(Directory.systemTemp, Uint8List(32));
         await tester.pumpWidget(
-          MaterialApp(
+          localizedTestApp(
             home: Scaffold(body: SyncDialog(repository: repo)),
           ),
         );

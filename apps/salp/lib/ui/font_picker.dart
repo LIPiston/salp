@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/system_fonts.dart';
+import '../l10n/localization.dart';
 
 class FontPicker extends StatefulWidget {
   const FontPicker({super.key, required this.terminal, this.current});
@@ -13,7 +14,7 @@ class FontPicker extends StatefulWidget {
 class _FontPickerState extends State<FontPicker> {
   List<FontChoice>? choices;
   String query = '';
-  String? error;
+  Object? error;
   bool all = false, loadingFont = false;
   @override
   void initState() {

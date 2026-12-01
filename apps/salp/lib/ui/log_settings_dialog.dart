@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/log_policy.dart';
 import '../core/repository.dart';
 import '../core/session_log.dart';
+import '../l10n/localization.dart';
 
 class LogSettingsDialog extends StatefulWidget {
   const LogSettingsDialog({super.key, required this.repository});
@@ -22,7 +23,7 @@ class _LogSettingsDialogState extends State<LogSettingsDialog> {
     text: widget.repository.logPolicy.secrets.join('\n'),
   );
   bool busy = false;
-  String? error;
+  Object? error;
 
   @override
   void dispose() {
@@ -47,7 +48,7 @@ class _LogSettingsDialogState extends State<LogSettingsDialog> {
             .toList(),
       );
       if (redact && policy.secrets.isEmpty) {
-        throw const FormatException('开启脱敏时请至少填写一个敏感词');
+        throw LocalizedFormatException((l10n) => l10n.auxLogsNeedSecret);
       }
       await widget.repository.update(
         (draft) => draft.logPolicy = policy,
@@ -62,7 +63,9 @@ class _LogSettingsDialogState extends State<LogSettingsDialog> {
     } catch (e) {
       if (mounted) {
         setState(
-          () => error = e is FormatException ? e.message : '保存或清理失败；请检查日志设置',
+          () => error = e is FormatException
+              ? e
+              : LocalizedException((l10n) => l10n.auxLogsSaveFailed),
         );
       }
     } finally {
@@ -130,13 +133,16 @@ class _LogSettingsDialogState extends State<LogSettingsDialog> {
           ],
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: busy ? null : () => Navigator.pop(context),
-        child: const Text('取消'),
-      ),
-      FilledButton(onPressed: busy ? null : save, child: const Text('保存设置')),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.pop(context),
+          child: Text(l10n.auxCommonCancel),
+        ),
+        FilledButton(
+          onPressed: busy ? null : save,
+          child: Text(l10n.auxLogsSave),
+        ),
+      ],
+    );
+  }
 }

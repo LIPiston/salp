@@ -7,8 +7,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/mcp.dart';
 import '../core/repository.dart';
+import '../l10n/localization.dart';
 import 'dialogs.dart';
 import 'logs_dialog.dart';
+
+String _modeLabel(AppLocalizations l10n, Object? mode) => switch (mode) {
+  McpMode.approve || 'approve' => l10n.mcpModeApprove,
+  McpMode.smart || 'smart' => l10n.mcpModeSmart,
+  McpMode.yolo || 'yolo' => l10n.mcpModeYolo,
+  _ => '$mode',
+};
 
 Future<bool> mcpApprovalDialog(
   BuildContext context,
@@ -17,49 +25,50 @@ Future<bool> mcpApprovalDialog(
     await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: Text('${approval.agent.name} 请求操作'),
-        content: SizedBox(
-          width: 600,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '${approval.host.label} · ${approval.host.username}@${approval.host.endpoint}',
-                ),
-                const SizedBox(height: 12),
-                Text(approval.operation),
-                if (approval.sessionId != null)
-                  Text('专用会话 ${approval.sessionId}'),
-                const SizedBox(height: 12),
-                SelectableText(
-                  approval.exactDisplay,
-                  style: const TextStyle(fontFamily: 'monospace'),
-                ),
-                if (approval.bytes != null)
+      builder: (context) {
+        final l10n = context.l10n;
+        return AlertDialog(
+          title: Text(l10n.mcpApprovalTitle(approval.agent.name)),
+          content: SizedBox(
+            width: 600,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    '${approval.bytes!.length} 字节；不可见字节与反斜线以 \\xHH 显示。批准只适用于本次精确输入。',
+                    '${approval.host.label} · ${approval.host.username}@${approval.host.endpoint}',
                   ),
-                const SizedBox(height: 12),
-                const Text('远端命令可能修改数据或使用远端网络与凭据。锁定、人工输入或会话变化后此审批失效。'),
-              ],
+                  const SizedBox(height: 12),
+                  Text(approval.operation),
+                  if (approval.sessionId != null)
+                    Text(l10n.mcpApprovalSession(approval.sessionId!)),
+                  const SizedBox(height: 12),
+                  SelectableText(
+                    approval.exactDisplay,
+                    style: const TextStyle(fontFamily: 'monospace'),
+                  ),
+                  if (approval.bytes != null)
+                    Text(l10n.mcpApprovalBytes(approval.bytes!.length)),
+                  const SizedBox(height: 12),
+                  Text(l10n.mcpApprovalWarning),
+                ],
+              ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            autofocus: true,
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('拒绝'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('仅批准这一次'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.mcpDeny),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l10n.mcpApproveOnce),
+            ),
+          ],
+        );
+      },
     ) ??
     false;
 
@@ -88,7 +97,8 @@ class _McpDialogState extends State<McpDialog> {
   McpMode mode = McpMode.approve;
   late final authority = widget.repository.epoch;
   bool busy = false;
-  String? message, createdToken;
+  String? createdToken;
+  String Function(AppLocalizations)? message;
   @override
   void dispose() {
     name.dispose();
@@ -108,8 +118,8 @@ class _McpDialogState extends State<McpDialog> {
     if (mode == McpMode.yolo &&
         !await confirmDialog(
           context,
-          '允许这些主机免逐次审批？',
-          'YOLO 仅作用于所选主机。agent 可发送任意远端命令，可能删除数据或访问远端网络；主机密钥和应用锁定仍生效。',
+          context.l10n.mcpYoloTitle,
+          context.l10n.mcpYoloBody,
         )) {
       return;
     }
@@ -149,18 +159,24 @@ class _McpDialogState extends State<McpDialog> {
       } else {
         final value = int.tryParse(port.text);
         if (value == null || value < 0 || value > 65535) {
-          throw const FormatException('端口无效');
+          throw LocalizedFormatException((l10n) => l10n.mcpInvalidPort);
         }
         final ip = InternetAddress.tryParse(address.text.trim());
-        if (ip == null) throw const FormatException('请输入有效监听IP');
+        if (ip == null) {
+          throw LocalizedFormatException((l10n) => l10n.mcpInvalidListenIp);
+        }
         final hostList = _entries(allowedHosts.text);
         final originList = _entries(allowedOrigins.text);
         var confirmed = false;
         if (!ip.isLoopback) {
           confirmed = await confirmDialog(
             context,
-            '允许非回环明文监听？',
-            '监听 ${ip.address}:$value 会让其他设备有机会连接。HTTP会明文传输agent密钥、命令和输出，旁路监听者可能取得远端操作权限。这不适合直接暴露到公网。仅允许以下主机头：${hostList.isEmpty ? ip.address : hostList.join(', ')}。',
+            context.l10n.mcpNonLoopbackTitle,
+            context.l10n.mcpNonLoopbackBody(
+              ip.address,
+              value,
+              hostList.isEmpty ? ip.address : hostList.join(', '),
+            ),
           );
           if (!confirmed || !mounted) return;
         }
@@ -184,8 +200,8 @@ class _McpDialogState extends State<McpDialog> {
       if (mounted) {
         setState(
           () => message = e is FormatException
-              ? e.message
-              : '服务操作失败，请检查地址、端口与授权状态',
+              ? (AppLocalizations _) => e.message
+              : (AppLocalizations l10n) => l10n.mcpServiceOpFailed,
         );
       }
     } finally {
@@ -197,83 +213,60 @@ class _McpDialogState extends State<McpDialog> {
       text.split(RegExp(r'[,\s]+')).where((s) => s.isNotEmpty).toList();
 
   @override
-  Widget build(BuildContext context) => FormSurface(
-    embedded: widget.embedded,
-    onBack: widget.onClose,
-    title: const Text('MCP 服务与客户端'),
-    content: SizedBox(
-      width: 700,
-      height: widget.embedded ? null : MediaQuery.sizeOf(context).height * .7,
-      child: ListView(
-        children: [
-          const Text(
-            '默认监听本机回环地址，需要请求头密钥。非回环监听需另行确认。agent 使用专用终端及独立SSH/SFTP通道，无法操作本地 shell、串口或任意本地文件。服务默认关闭。审计只记录元数据，在本机加密保留7天，总量约20MiB。',
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: address,
-            enabled: !busy && !widget.server.running,
-            decoration: const InputDecoration(labelText: '监听 IP'),
-          ),
-          TextField(
-            controller: port,
-            enabled: !busy && !widget.server.running,
-            decoration: const InputDecoration(labelText: '端口（0 表示系统分配）'),
-          ),
-          TextField(
-            controller: allowedHosts,
-            enabled: !busy && !widget.server.running,
-            decoration: const InputDecoration(
-              labelText: '允许访问的主机名或 IP',
-              helperText: '逗号分隔，不含端口。通常留空；监听0.0.0.0或::时必须填写实际访问地址。',
-              helperMaxLines: 3,
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return FormSurface(
+      embedded: widget.embedded,
+      onBack: widget.onClose,
+      title: Text(l10n.mcpTitle),
+      content: SizedBox(
+        width: 700,
+        height: widget.embedded ? null : MediaQuery.sizeOf(context).height * .7,
+        child: ListView(
+          children: [
+            Text(l10n.mcpIntro),
+            const SizedBox(height: 12),
+            TextField(
+              controller: address,
+              enabled: !busy && !widget.server.running,
+              decoration: InputDecoration(labelText: l10n.mcpListenIpLabel),
             ),
-          ),
-          TextField(
-            controller: allowedOrigins,
-            enabled: !busy && !widget.server.running,
-            decoration: const InputDecoration(
-              labelText: '额外允许的浏览器 Origin',
-              helperText: '通常留空；填写完整http(s)来源，逗号分隔，不含路径。',
-              helperMaxLines: 2,
+            TextField(
+              controller: port,
+              enabled: !busy && !widget.server.running,
+              decoration: InputDecoration(labelText: l10n.mcpPortLabel),
             ),
-          ),
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: busy ? null : toggle,
-            child: Text(widget.server.running ? '停止 MCP 并关闭代理会话' : '启动 MCP'),
-          ),
-          if (widget.server.running) SelectableText(widget.server.url),
-          TextButton(
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) =>
-                  LogsDialog(repository: widget.repository, audit: true),
-            ),
-            child: const Text('查看本地审计'),
-          ),
-          const Divider(),
-          for (final record in widget.repository.mcpAgents)
-            ListTile(
-              title: Text(record['name'] as String),
-              subtitle: Text(
-                '${record['mode']} · ${(record['hosts'] as List).length} 台主机',
+            TextField(
+              controller: allowedHosts,
+              enabled: !busy && !widget.server.running,
+              decoration: InputDecoration(
+                labelText: l10n.mcpAllowedHostsLabel,
+                helperText: l10n.mcpAllowedHostsHelper,
+                helperMaxLines: 3,
               ),
-              trailing: IconButton(
-                tooltip: '撤销 agent',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: busy
-                    ? null
-                    : () async {
-                        try {
-                          widget.repository.checkAuthority(authority);
-                          await widget.server.revoke(record['id'] as String);
-                          if (mounted) setState(() {});
-                        } catch (_) {
-                          if (mounted) setState(() => message = '撤销未完成，请重试');
-                        }
-                      },
+            ),
+            TextField(
+              controller: allowedOrigins,
+              enabled: !busy && !widget.server.running,
+              decoration: InputDecoration(
+                labelText: l10n.mcpAllowedOriginsLabel,
+                helperText: l10n.mcpAllowedOriginsHelper,
+                helperMaxLines: 2,
               ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: busy ? null : toggle,
+              child: Text(widget.server.running ? l10n.mcpStop : l10n.mcpStart),
+            ),
+            if (widget.server.running) SelectableText(widget.server.url),
+            TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) =>
+                    LogsDialog(repository: widget.repository, audit: true),
+              ),
+              child: Text(l10n.mcpViewAudit),
             ),
           TextField(
             controller: name,
@@ -290,57 +283,78 @@ class _McpDialogState extends State<McpDialog> {
                 value: McpMode.smart,
                 child: Text('智能：读取免审批，输入仍审批'),
               ),
-              DropdownMenuItem(
-                value: McpMode.yolo,
-                child: Text('YOLO：所选主机免逐次审批'),
+            TextField(
+              controller: name,
+              enabled: !busy,
+              decoration: InputDecoration(labelText: l10n.mcpNewAgentLabel),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<McpMode>(
+              initialValue: mode,
+              decoration: InputDecoration(
+                labelText: l10n.mcpApprovalModeLabel,
+              ),
+              items: [
+                DropdownMenuItem(
+                  value: McpMode.approve,
+                  child: Text(l10n.mcpModeApprove),
+                ),
+                DropdownMenuItem(
+                  value: McpMode.smart,
+                  child: Text(l10n.mcpModeSmart),
+                ),
+                DropdownMenuItem(
+                  value: McpMode.yolo,
+                  child: Text(l10n.mcpModeYolo),
+                ),
+              ],
+              onChanged: busy ? null : (v) => setState(() => mode = v!),
+            ),
+            Text(l10n.mcpHostScopeLabel),
+            for (final host in widget.repository.hosts.where(
+              (h) => h.protocol.name == 'ssh' || h.protocol.name == 'mosh',
+            ))
+              CheckboxListTile(
+                title: Text(host.label),
+                subtitle: Text('${host.username}@${host.endpoint}'),
+                value: hosts.contains(host.id),
+                onChanged: busy
+                    ? null
+                    : (v) => setState(() {
+                        if (v == true) {
+                          hosts.add(host.id);
+                        } else {
+                          hosts.remove(host.id);
+                        }
+                      }),
+              ),
+            OutlinedButton(
+              onPressed: busy ? null : create,
+              child: Text(l10n.mcpCreateAgent),
+            ),
+            if (createdToken != null) ...[
+              Text(l10n.mcpTokenWarning),
+              SelectableText('Authorization: Bearer $createdToken'),
+              TextButton(
+                onPressed: () =>
+                    Clipboard.setData(ClipboardData(text: createdToken!)),
+                child: Text(l10n.mcpCopyKey),
               ),
             ],
-            onChanged: busy ? null : (v) => setState(() => mode = v!),
-          ),
-          const Text('允许访问的主机（创建后扩大范围需要新建授权）'),
-          for (final host in widget.repository.hosts.where(
-            (h) => h.protocol.name == 'ssh' || h.protocol.name == 'mosh',
-          ))
-            CheckboxListTile(
-              title: Text(host.label),
-              subtitle: Text('${host.username}@${host.endpoint}'),
-              value: hosts.contains(host.id),
-              onChanged: busy
-                  ? null
-                  : (v) => setState(() {
-                      if (v == true) {
-                        hosts.add(host.id);
-                      } else {
-                        hosts.remove(host.id);
-                      }
-                    }),
-            ),
-          OutlinedButton(
-            onPressed: busy ? null : create,
-            child: const Text('创建 agent 与随机密钥'),
-          ),
-          if (createdToken != null) ...[
-            const Text('请保存此密钥，以 Authorization 请求头使用。此处只显示本次创建的密钥。'),
-            SelectableText('Authorization: Bearer $createdToken'),
-            TextButton(
-              onPressed: () =>
-                  Clipboard.setData(ClipboardData(text: createdToken!)),
-              child: const Text('复制密钥'),
-            ),
+            if (message != null) Text(message!(l10n)),
           ],
-          if (message != null) Text(message!),
-        ],
+        ),
       ),
-    ),
-    actions: widget.embedded
-        ? const []
-        : [
-            TextButton(
-              onPressed: busy
-                  ? null
-                  : widget.onClose ?? () => Navigator.pop(context),
-              child: const Text('关闭'),
-            ),
-          ],
-  );
+      actions: widget.embedded
+          ? const []
+          : [
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : widget.onClose ?? () => Navigator.pop(context),
+                child: Text(l10n.mcpClose),
+              ),
+            ],
+    );
+  }
 }

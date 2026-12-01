@@ -1,27 +1,34 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/host.dart';
 import '../core/host_search.dart';
+import '../l10n/localization.dart';
+import 'app_theme.dart';
 
 /// Saved hosts are independent of open sessions; filtering never reconnects one.
 class HostOverview extends StatefulWidget {
   const HostOverview({
     super.key,
     required this.hosts,
+    required this.selectedId,
+    required this.onSelect,
+    required this.onOpen,
     required this.onCreate,
-    required this.onConnect,
+    required this.onImport,
     required this.menuBuilder,
-    this.onImport,
     this.probeBuilder,
   });
 
   final List<Host> hosts;
+  final String? selectedId;
+  final ValueChanged<Host> onSelect;
+  final ValueChanged<Host> onOpen;
   final VoidCallback onCreate;
-  final ValueChanged<Host> onConnect;
+  final VoidCallback onImport;
   final Widget Function(Host) menuBuilder;
-  final VoidCallback? onImport;
   final Widget Function(Host)? probeBuilder;
 
   @override
@@ -41,6 +48,7 @@ class _HostOverviewState extends State<HostOverview> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final hosts = widget.hosts
@@ -70,15 +78,14 @@ class _HostOverviewState extends State<HostOverview> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Wrap(
-                      spacing: 24,
-                      runSpacing: 12,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: SalpTokens.space2,
+                      runSpacing: SalpTokens.space2,
                       children: [
-                        Text('全部主机', style: theme.textTheme.headlineSmall),
-                        FilledButton.icon(
-                          onPressed: widget.onCreate,
-                          icon: const Icon(Icons.add, size: 20),
-                          label: const Text('新建主机'),
+                        ChoiceChip(
+                          key: const Key('host-group-all'),
+                          label: Text(l10n.workspaceAllGroups),
+                          selected: group == null,
+                          onSelected: (_) => setState(() => group = null),
                         ),
                         if (widget.onImport != null)
                           OutlinedButton.icon(
@@ -91,83 +98,12 @@ class _HostOverviewState extends State<HostOverview> {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      query.isEmpty && group == null
-                          ? '已保存 ${widget.hosts.length} 台主机'
-                          : '显示 ${hosts.length} / ${widget.hosts.length} 台主机',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 480),
-                      child: TextField(
-                        key: const Key('host-overview-search'),
-                        controller: _search,
-                        onChanged: (value) =>
-                            setState(() => query = value.trim().toLowerCase()),
-                        decoration: InputDecoration(
-                          hintText: '搜索主机、地址或分组',
-                          prefixIcon: const Icon(Icons.search, size: 20),
-                          suffixIcon: _search.text.isEmpty
-                              ? null
-                              : IconButton(
-                                  tooltip: '清空主机搜索',
-                                  onPressed: () => setState(() {
-                                    _search.clear();
-                                    query = '';
-                                  }),
-                                  icon: const Icon(Icons.close, size: 18),
-                                ),
-                        ),
-                      ),
-                    ),
-                    if (groups.length > 1 || group != null) ...[
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          ChoiceChip(
-                            key: const Key('host-group-all'),
-                            label: const Text('全部分组'),
-                            selected: group == null,
-                            onSelected: (_) => setState(() => group = null),
-                          ),
-                          for (final value in groups)
-                            ChoiceChip(
-                              key: ValueKey('host-group-$value'),
-                              label: Text(value.isEmpty ? '未分组' : value),
-                              selected: group == value,
-                              onSelected: (selected) => setState(
-                                () => group = selected ? value : null,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
             ),
-            if (hosts.isEmpty)
-              SliverPadding(
-                padding: EdgeInsets.all(padding),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    widget.hosts.isEmpty
-                        ? '暂无主机。新建主机或导入配置。'
-                        : '没有匹配的主机，请尝试其他名称、地址或分组。',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              )
-            else
-              SliverPadding(
+            Expanded(
+              child: ListView(
                 padding: EdgeInsets.fromLTRB(padding, 0, padding, padding),
                 sliver: SliverGrid.builder(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -250,7 +186,6 @@ class _HostOverviewState extends State<HostOverview> {
                                       Icons.arrow_forward,
                                       size: 18,
                                     ),
-                                    label: const Text('连接'),
                                   ),
                                 ],
                               ),
@@ -258,13 +193,93 @@ class _HostOverviewState extends State<HostOverview> {
                           ),
                         ),
                       ),
-                    );
-                  },
+                    ],
+                  ),
                 ),
+                menuBuilder(host),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: colors.outlineVariant),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                SalpTokens.space3,
+                SalpTokens.space3,
+                SalpTokens.space3,
+                SalpTokens.space4,
               ),
           ],
         );
       },
+    );
+  }
+}
+
+class _DetailSection extends StatelessWidget {
+  const _DetailSection({required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: SalpTokens.space4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: SalpTokens.space1),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({
+    required this.label,
+    required this.value,
+    this.mono = false,
+  });
+  final String label, value;
+  final bool mono;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 72,
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: mono
+                  ? theme.textTheme.bodySmall?.copyWith(
+                      fontFamily: SalpTokens.monoFontFamily,
+                    )
+                  : theme.textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:pointycastle/export.dart';
 
+import '../l10n/localization.dart';
 import 'connection.dart';
 import 'host.dart';
 
@@ -34,7 +35,12 @@ class McpOperations {
       if (tool == 'exec_close') {
         commands.remove(id);
         command.close();
-        return {'closed': true, 'remoteOutcome': '关闭通道不保证远端进程已停止'};
+        return {
+          'closed': true,
+          'remoteOutcome':
+              'Closing the channel does not guarantee the remote process '
+              'stopped',
+        };
       }
       return command.snapshot(
         args['stdoutOffset'] as int? ?? args['offset'] as int? ?? 0,
@@ -79,7 +85,7 @@ class McpOperations {
         commands[id] = _Command(session, record);
         return {
           'commandId': id,
-          'status': '已提交，使用exec_read读取结果',
+          'status': 'Submitted; use exec_read to read the result',
           'untrusted': true,
         };
       } catch (_) {
@@ -135,7 +141,9 @@ class McpOperations {
             return {
               'completedCount': completed,
               'failedIndex': index,
-              'outcome': '该项失败或结果未知，后续未发送；不自动重试',
+              'outcome':
+                  'This item failed or has an unknown outcome; later items '
+                  'were not sent and nothing is retried automatically',
               'untrusted': true,
             };
           }

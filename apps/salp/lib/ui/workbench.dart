@@ -14,25 +14,27 @@ import 'package:xterm/xterm.dart' show BufferRangeLine, CellOffset;
 
 import '../core/host.dart';
 import '../core/host_search.dart';
+import '../core/host_target.dart';
 import '../core/repository.dart';
 import '../core/master_password.dart';
 import '../core/sensitive_authentication.dart';
 import '../core/connection.dart';
 import '../core/workspace.dart';
 import '../core/sftp_session.dart';
+import '../l10n/localization.dart';
+import 'app_theme.dart';
 import 'dialogs.dart';
 import 'settings_page.dart';
-import 'host_overview.dart';
+import 'host_library.dart';
 import 'home_page.dart';
 import 'sftp_view.dart';
 import 'tunnel_dialog.dart';
 import 'import_dialog.dart';
 import 'snippets_dialog.dart';
-import 'key_inventory.dart';
-import 'scripts_panel.dart';
+import 'scripts_panel.dart' show ScriptTarget;
 import 'logs_dialog.dart';
-import 'serial_dialog.dart';
 import 'mcp_dialog.dart';
+import 'serial_dialog.dart';
 import 'split_pane.dart';
 import '../core/mcp.dart';
 import '../core/platform_lock.dart';
@@ -69,7 +71,9 @@ class _Tab {
   String get status => terminal?.status ?? files?.status ?? desktop!.status;
   bool get connected =>
       terminal?.connected ??
-      (files != null ? files!.status == '已连接' : desktop!.connected);
+      (files != null
+          ? files!.phase == SftpPhase.connected
+          : desktop!.connected);
   Future<void> close() =>
       terminal?.close() ?? files?.close() ?? desktop!.close();
 }
@@ -135,20 +139,19 @@ class Workbench extends StatefulWidget {
   State<Workbench> createState() => _WorkbenchState();
 }
 
-enum _Section { home, hosts, keys, scripts }
+enum _View { library, home, session }
 
 class _WorkbenchState extends State<Workbench>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   bool locked = false, osLocked = false, manualLock = false;
   bool _osLockObserved = false;
   bool _osLockCycleObserved = false;
-  _Section section = _Section.home;
-  // Only this navigation expands; host contents live in the main workspace.
-  bool treeOpen = false;
-  bool showHostOverview = true;
+  _View view = _View.library;
+  LibrarySection section = LibrarySection.hosts;
+  final _libraryKey = GlobalKey<HostLibraryState>();
+  final _newConnectionFocus = FocusNode();
   late final AnimationController _sessionEntry;
   late final Animation<Offset> _sessionOffset;
-  String? scriptSelection;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   late final McpServer mcp;
   Future<void>? _shutdownFuture;
@@ -216,6 +219,7 @@ class _WorkbenchState extends State<Workbench>
       builder: (context, _) {
         final theme = Theme.of(context);
         final colors = theme.colorScheme;
+        final l10n = context.l10n;
         final metrics = probe.metrics;
         final style = theme.textTheme.bodySmall?.copyWith(
           color: colors.onSurfaceVariant,
@@ -230,14 +234,14 @@ class _WorkbenchState extends State<Workbench>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      metrics?.summary ?? 'CPU — · 内存 —',
+                      metrics?.summary ?? l10n.workspaceProbeCpuUnknown,
                       key: Key('host-metrics-${host.id}'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: style,
                     ),
                     Text(
-                      '运行 ${metrics?.uptime ?? '—'}',
+                      l10n.workspaceProbeUptime(metrics?.uptime ?? '—'),
                       key: Key('host-uptime-${host.id}'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -250,7 +254,9 @@ class _WorkbenchState extends State<Workbench>
                 width: 36,
                 height: 36,
                 child: IconButton(
-                  tooltip: probe.running ? '正在采样' : '重试探测',
+                  tooltip: probe.running
+                      ? l10n.workspaceProbeSampling
+                      : l10n.workspaceRetryProbe,
                   onPressed: probe.running ? null : () => restartProbe(host),
                   padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
@@ -336,7 +342,9 @@ class _WorkbenchState extends State<Workbench>
       openSession: (host, label, authorize) async {
         authorize();
         final session = TerminalSession('Agent · $label', host: host);
-        if (!mounted || repo.locked) throw StateError('需要解锁 salp');
+        if (!mounted || repo.locked) {
+          throw StateError(appStrings.workspaceLockNeedsUnlock);
+        }
         session.configureHighlight(repo);
         openTab(_Tab.terminal(session, agent: true));
         if (host.protocol == Protocol.mosh) {
@@ -395,18 +403,20 @@ class _WorkbenchState extends State<Workbench>
       final uncertain = status['uncertain'] ?? 0;
       final pending = status['pending'] ?? 0;
       if (recovered + uncertain + pending == 0) return;
+      final l10n = context.l10n;
+      final message = [
+        l10n.workspaceRecoveryCleaned(recovered),
+        if (uncertain > 0) l10n.workspaceRecoveryUncertain(uncertain),
+        if (pending > 0) l10n.workspaceRecoveryPending(pending),
+      ].join(' ');
       ScaffoldMessenger.of(context).showMaterialBanner(
         MaterialBanner(
-          content: Text(
-            '上次下载已中断，已清理 $recovered 个临时文件。'
-            '${uncertain > 0 ? ' $uncertain 个文件的完成状态未知，请在目标目录核对。' : ''}'
-            '${pending > 0 ? ' $pending 个临时文件暂时无法清理，请恢复目标目录访问后重新打开应用。' : ''}',
-          ),
+          content: Text(message),
           actions: [
             TextButton(
               onPressed: () =>
                   ScaffoldMessenger.of(context).hideCurrentMaterialBanner(),
-              child: const Text('知道了'),
+              child: Text(l10n.workspaceDismiss),
             ),
           ],
         ),
@@ -443,7 +453,7 @@ class _WorkbenchState extends State<Workbench>
       for (final entry in _probes.entries) {
         if (entry.value.running) {
           _resumeProbes.add(entry.key);
-          entry.value.pause('应用隐藏，采样已暂停');
+          entry.value.pause(appStrings.workspaceProbePausedHidden);
         }
       }
     } else if (state == AppLifecycleState.resumed && !repo.locked) {
@@ -470,7 +480,7 @@ class _WorkbenchState extends State<Workbench>
     repo.epoch++;
     _resumeProbes.clear();
     for (final probe in _probes.values) {
-      probe.pause('应用锁定，等待手动重试');
+      probe.pause(appStrings.workspaceProbePausedLocked);
     }
     _settingsKey.currentState?.invalidate();
     _removeSettings();
@@ -516,7 +526,9 @@ class _WorkbenchState extends State<Workbench>
     )) {
       throw _AuthAttemptStale();
     }
-    if (!verified) throw StateError("主密码不正确");
+    if (!verified) {
+      throw StateError(appStrings.workspaceMasterPasswordIncorrect);
+    }
     resumeUnlocked();
   }
 
@@ -542,27 +554,11 @@ class _WorkbenchState extends State<Workbench>
     unawaited(reportRecovery());
   }
 
-  final _hostNavigator = GlobalKey<NavigatorState>();
   Future<void> importHosts() async {
-    await _hostNavigator.currentState!.push<bool>(
-      MaterialPageRoute(
-        builder: (_) => ImportDialog(repository: repo, embedded: true),
-      ),
-    );
-    if (mounted) setState(() {});
-  }
-
-  Future<void> mcpSettings() async {
-    final check = await authorizeSensitiveDialog(
-      context,
-      repo,
-      SensitiveAction.mcpConfigure,
-    );
-    if (check == null || !mounted) return;
-    check();
-    await showDialog<void>(
+    final authority = repo.epoch;
+    final imported = await showDialog<bool>(
       context: context,
-      builder: (_) => McpDialog(repository: repo, server: mcp),
+      builder: (_) => ImportDialog(repository: repo),
     );
   }
 
@@ -570,19 +566,11 @@ class _WorkbenchState extends State<Workbench>
   bool settingsOpen = false, settingsSelected = false;
   bool _closingSettings = false;
   SettingsSection lastSettingsSection = SettingsSection.appearance;
-  _Section _settingsReturnSection = _Section.home;
-  bool _settingsReturnOverview = true;
-  _Tab? _settingsReturnTab;
 
   void settings() {
     if (repo.locked) return;
     _pendingSplit = null;
     FocusManager.instance.primaryFocus?.unfocus();
-    if (!settingsSelected) {
-      _settingsReturnSection = section;
-      _settingsReturnOverview = showHostOverview;
-      _settingsReturnTab = currentTab;
-    }
     setState(() {
       settingsOpen = true;
       settingsSelected = true;
@@ -592,17 +580,6 @@ class _WorkbenchState extends State<Workbench>
   }
 
   void _removeSettings() {
-    if (settingsSelected) {
-      section = _settingsReturnSection;
-      final returnTab = _settingsReturnTab;
-      final index = returnTab == null ? -1 : tabs.indexOf(returnTab);
-      showHostOverview = _settingsReturnOverview || index < 0;
-      if (index >= 0) {
-        _workspace = workspaceFor(returnTab!);
-        _focusedPane = returnTab;
-        _workspace?.focus(returnTab);
-      }
-    }
     settingsOpen = false;
     settingsSelected = false;
   }
@@ -636,9 +613,12 @@ class _WorkbenchState extends State<Workbench>
   final tabs = <_Tab>[];
   final workspaces = <SessionWorkspace<_Tab>>[];
   SessionWorkspace<_Tab>? _workspace;
-  final _pageTabs = <_Section>{};
   final _closingTabs = <_Tab>{};
   final _reconnectingTabs = <_Tab>{};
+
+  /// Workspaces whose server inspector is open. Closed by default so a plain
+  /// terminal keeps the full width, matching the Termius terminal surface.
+  final _serverInspectors = <String>{};
   bool _quickSwitchOpen = false;
   int get active => _workspace == null ? 0 : tabs.indexOf(_workspace!.first);
   int? get split {
@@ -653,7 +633,6 @@ class _WorkbenchState extends State<Workbench>
     _workspace?.axis = value;
   }
 
-  String query = '';
   Repository get repo => widget.repository;
 
   SessionWorkspace<_Tab>? workspaceFor(_Tab tab) =>
@@ -668,12 +647,18 @@ class _WorkbenchState extends State<Workbench>
     return tabs[active.clamp(0, tabs.length - 1)];
   }
 
+  bool get _libraryVisible =>
+      !locked && !repo.locked && !settingsSelected && view == _View.library;
+
+  bool get _homeVisible =>
+      !locked && !repo.locked && !settingsSelected && view == _View.home;
+
   bool get _sessionsVisible =>
       !locked &&
       !repo.locked &&
       !settingsSelected &&
-      !showHostOverview &&
-      section == _Section.hosts;
+      view == _View.session &&
+      _workspace != null;
 
   void focusPane(_Tab tab) {
     if (!_sessionsVisible || ModalRoute.of(context)?.isCurrent != true) return;
@@ -685,6 +670,20 @@ class _WorkbenchState extends State<Workbench>
         _workspace?.focus(tab);
       });
     }
+  }
+
+  void toggleServerInspector(_Tab tab) {
+    final group = workspaceFor(tab);
+    if (group == null || group.divided) return;
+    setState(() {
+      if (!_serverInspectors.remove(group.id)) {
+        _serverInspectors.add(group.id);
+      }
+    });
+    // Unmounting the panel gives the pane its width back; either way keyboard
+    // input belongs to the terminal that owns the toolbar.
+    focusPane(tab);
+    requestPaneFocus(tab);
   }
 
   void requestPaneFocus(_Tab tab) {
@@ -730,6 +729,7 @@ class _WorkbenchState extends State<Workbench>
     setState(() {
       group.attach(other);
       workspaces.remove(source);
+      _serverInspectors.remove(source.id);
       _focusedPane = group.focused;
     });
     requestPaneFocus(group.focused);
@@ -757,6 +757,7 @@ class _WorkbenchState extends State<Workbench>
       separateWorkspace(group);
       return;
     }
+    final l10n = context.l10n;
     final authority = repo.epoch;
     final candidates = workspaces
         .where((g) => g != group && !g.divided)
@@ -764,7 +765,7 @@ class _WorkbenchState extends State<Workbench>
     final selection = await showDialog<_Tab>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('选择分屏会话'),
+        title: Text(l10n.workspaceSplitChoose),
         children: [
           for (final candidate in candidates)
             SimpleDialogOption(
@@ -780,10 +781,10 @@ class _WorkbenchState extends State<Workbench>
                   !workspaces.contains(group)) {
                 return;
               }
-              choose(_Section.hosts);
+              openLibrary(LibrarySection.hosts);
               _pendingSplit = group;
             },
-            child: const Text('从主机新建另一会话'),
+            child: Text(l10n.workspaceSplitFromHosts),
           ),
         ],
       ),
@@ -808,42 +809,27 @@ class _WorkbenchState extends State<Workbench>
       _workspace?.focus(tab);
       _focusedPane = tab;
       settingsSelected = false;
-      showHostOverview = false;
-      section = _Section.hosts;
+      view = _View.session;
     });
     requestPaneFocus(tab);
   }
 
   void cycleTabs(int delta) {
-    final pages = _pageTabs.toList();
-    final count = 1 + pages.length + workspaces.length + (settingsOpen ? 1 : 0);
-    final current = settingsSelected
-        ? count - 1
-        : section == _Section.hosts && !showHostOverview && tabs.isNotEmpty
-        ? 1 + pages.length + workspaces.indexOf(_workspace!)
-        : section == _Section.home
-        ? 0
-        : 1 + pages.indexOf(section);
-    final next = (current + delta) % count;
+    final count = _tabCount;
+    if (count <= 0) return;
+    final next = ((_currentTabIndex + delta) % count + count) % count;
     if (next == 0) {
-      showOverview();
-    } else if (next <= pages.length) {
-      choose(pages[next - 1]);
-    } else if (next <= pages.length + workspaces.length) {
-      selectTab(workspaces[next - 1 - pages.length].focused);
+      openLibrary(section);
+    } else if (next == 1) {
+      showHome();
+    } else if (next < 2 + workspaces.length) {
+      selectTab(workspaces[next - 2].focused);
     } else {
       settings();
     }
   }
 
   Future<void> navigateBack() async {
-    if (section == _Section.hosts &&
-        showHostOverview &&
-        !settingsSelected &&
-        _hostNavigator.currentState?.canPop() == true) {
-      await _hostNavigator.currentState!.maybePop();
-      return;
-    }
     if (_scaffoldKey.currentState?.isDrawerOpen == true) {
       Navigator.pop(context);
       return;
@@ -852,9 +838,13 @@ class _WorkbenchState extends State<Workbench>
       if (_settingsKey.currentState?.backCategory() != true) {
         await closeSettings();
       }
-    } else if (section != _Section.home) {
-      showOverview();
+      return;
     }
+    if (view == _View.library) {
+      await _libraryKey.currentState?.back();
+      return;
+    }
+    openLibrary(section);
   }
 
   KeyEventResult workspaceKey(KeyEvent event) {
@@ -892,6 +882,7 @@ class _WorkbenchState extends State<Workbench>
 
   Future<void> quickSwitch() async {
     if (_quickSwitchOpen || repo.locked) return;
+    final l10n = context.l10n;
     final authority = repo.epoch;
     _quickSwitchOpen = true;
     closeDrawerIfNarrow();
@@ -903,7 +894,7 @@ class _WorkbenchState extends State<Workbench>
             for (final tab in tabs)
               QuickSwitchItem(
                 title: tab.title,
-                subtitle: '切换会话 · ${tab.status}',
+                subtitle: l10n.workspaceQuickSwitchSession(tab.status),
                 keywords: tab.terminal?.host == null
                     ? ''
                     : hostSearchText(tab.terminal!.host!),
@@ -918,7 +909,7 @@ class _WorkbenchState extends State<Workbench>
               QuickSwitchItem(
                 title: host.label,
                 subtitle:
-                    '新建连接 · ${host.username}@${host.address}:${host.port}',
+                    '${l10n.workspaceNewConnection} · ${host.username}@${host.address}:${host.port}',
                 keywords: hostSearchText(host),
                 icon: Icons.dns_outlined,
                 onActivate: () {
@@ -926,21 +917,21 @@ class _WorkbenchState extends State<Workbench>
                 },
               ),
             QuickSwitchItem(
-              title: '全部主机',
-              subtitle: '打开主机总览',
+              title: l10n.workspaceAllHosts,
+              subtitle: l10n.workspaceOpenHostOverview,
               icon: Icons.grid_view_outlined,
-              onActivate: () => choose(_Section.hosts),
+              onActivate: () => openLibrary(LibrarySection.hosts),
             ),
             if (!Platform.isAndroid)
               QuickSwitchItem(
-                title: '本地终端',
-                subtitle: '新建本地会话',
+                title: l10n.workspaceLocalTerminal,
+                subtitle: l10n.workspaceNewLocalSession,
                 icon: Icons.add,
                 onActivate: local,
               ),
             QuickSwitchItem(
-              title: '设置',
-              subtitle: '外观、终端、安全与同步',
+              title: l10n.workspaceSettings,
+              subtitle: l10n.workspaceSettingsSubtitle,
               icon: Icons.settings_outlined,
               onActivate: settings,
             ),
@@ -955,8 +946,9 @@ class _WorkbenchState extends State<Workbench>
     }
   }
 
-  String get lockTooltip =>
-      repo.masterPassword == null ? '未设置主密码，无法锁定' : '锁定应用';
+  String get lockTooltip => repo.masterPassword == null
+      ? context.l10n.workspaceLockUnavailable
+      : context.l10n.workspaceLockApp;
 
   void observeSuccess(_Tab tab) {
     final host = tab.terminal?.host ?? tab.files?.host ?? tab.desktop?.host;
@@ -1003,13 +995,15 @@ class _WorkbenchState extends State<Workbench>
       if (mounted) setState(() {});
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('历史记录未修改')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.workspaceHistoryUnchanged)),
+        );
       }
     }
   }
 
   List<HomeEntry> homeEntries() {
+    final l10n = context.l10n;
     final represented = <String>{};
     final entries = <HomeEntry>[];
     final recentGroups = workspaces.toList()
@@ -1052,9 +1046,8 @@ class _WorkbenchState extends State<Workbench>
   void openTab(_Tab tab) {
     observeSuccess(tab);
     setState(() {
-      section = _Section.hosts;
       settingsSelected = false;
-      showHostOverview = false;
+      view = _View.session;
       tabs.add(tab);
       final pending = _pendingSplit;
       _pendingSplit = null;
@@ -1077,51 +1070,52 @@ class _WorkbenchState extends State<Workbench>
     }
   }
 
-  void showOverview() {
-    _sessionEntry.value = 1;
+  void openLibrary(LibrarySection value) {
     setState(() {
-      section = _Section.home;
-      showHostOverview = true;
+      if (value != LibrarySection.hosts) _pendingSplit = null;
+      view = _View.library;
+      section = value;
       settingsSelected = false;
-      _pendingSplit = null;
     });
+    closeDrawerIfNarrow();
+  }
+
+  void showHome({bool focusNewConnection = false}) {
+    _sessionEntry.value = 1;
+    _pendingSplit = null;
+    setState(() {
+      view = _View.home;
+      settingsSelected = false;
+    });
+    closeDrawerIfNarrow();
+    if (focusNewConnection) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _homeVisible) _newConnectionFocus.requestFocus();
+      });
+    }
+  }
+
+  /// Explicit target input from home: opens one unsaved draft and never writes
+  /// or connects by itself.
+  Future<void> openTarget(HostTarget target) async {
+    if (repo.locked) return;
+    openLibrary(LibrarySection.hosts);
+    await _libraryKey.currentState?.edit(
+      null,
+      false,
+      HostDraft(
+        name: target.address,
+        address: target.address,
+        username: target.username,
+        port: target.port,
+      ),
+    );
   }
 
   Future<void> edit([Host? host, bool duplicate = false]) async {
-    final authority = repo.epoch;
-    if (host != null) {
-      final check = await authorizeSensitiveDialog(
-        context,
-        repo,
-        SensitiveAction.credentialEdit,
-      );
-      if (check == null || !mounted) return;
-      check();
-    }
-    if (!mounted || repo.locked || authority != repo.epoch) return;
-    choose(_Section.hosts);
-    final previousIds = repo.hosts.map((h) => h.id).toSet();
-    final saved = await _hostNavigator.currentState!.push<bool>(
-      MaterialPageRoute(
-        builder: (_) => HostEditor(
-          repository: repo,
-          host: host,
-          duplicate: duplicate,
-          embedded: true,
-        ),
-      ),
-    );
-    if (saved == true && mounted && !repo.locked) {
-      reconcileProbes();
-      for (final changed in repo.hosts.where(
-        (h) =>
-            h.id == (duplicate ? null : host?.id) ||
-            !previousIds.contains(h.id),
-      )) {
-        restartProbe(changed);
-      }
-    }
-    if (mounted) setState(() {});
+    if (repo.locked) return;
+    openLibrary(LibrarySection.hosts);
+    await _libraryKey.currentState?.edit(host, duplicate);
   }
 
   Future<void> highlightHost(Host host) async {
@@ -1143,8 +1137,8 @@ class _WorkbenchState extends State<Workbench>
           host.jumpIds.isEmpty &&
           !await confirmDialog(
             context,
-            '连接未加密的 VNC？',
-            '直连 VNC 的画面与键盘输入未加密，传统密码认证较弱。只在可信网络使用，或配置 SSH 跳板。',
+            context.l10n.workspaceVncConfirmTitle,
+            context.l10n.workspaceVncConfirmBody,
           )) {
         return;
       }
@@ -1154,8 +1148,8 @@ class _WorkbenchState extends State<Workbench>
               host,
               verifyCertificate: (details) => confirmDialog(
                 context,
-                '核对 RDP 证书',
-                '系统无法自动信任此证书。请通过可信渠道核对以下信息；确认仅适用于本次连接。\n\n$details',
+                context.l10n.workspaceRdpCertTitle,
+                context.l10n.workspaceRdpCertBody(details),
               ),
             )
           : VncSession(host);
@@ -1202,7 +1196,7 @@ class _WorkbenchState extends State<Workbench>
         previous == null ||
         previous.host == null ||
         previous.connected ||
-        previous.status == '连接中' ||
+        previous.phase == TerminalConnectionPhase.connecting ||
         _closingTabs.contains(tab) ||
         !_reconnectingTabs.add(tab)) {
       return;
@@ -1224,8 +1218,9 @@ class _WorkbenchState extends State<Workbench>
       // A changed protocol may need desktop confirmation; it cannot silently
       // reuse a terminal slot or bypass that protocol's connection dialog.
       if (host.protocol != previous.host!.protocol) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('主机协议已更改，请从主机总览重新打开')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.workspaceProtocolChangedReopen)),
+        );
         return;
       }
       final session = TerminalSession(host.label, host: host);
@@ -1242,7 +1237,9 @@ class _WorkbenchState extends State<Workbench>
       session.terminal.write(
         history.replaceFirst(RegExp(r'\n+$'), '').replaceAll('\n', '\r\n'),
       );
-      session.terminal.write('\r\n\x1b[0m── 重新连接 ──\r\n');
+      session.terminal.write(
+        '\r\n\x1b[0m── ${context.l10n.workspaceReconnect} ──\r\n',
+      );
       session.configureHighlight(repo);
       final replacement = _Tab.terminal(session);
       observeSuccess(replacement);
@@ -1251,9 +1248,6 @@ class _WorkbenchState extends State<Workbench>
         tabs[tabs.indexOf(tab)] = replacement;
         workspaceFor(tab)?.replace(tab, replacement);
         if (wasFocused) _focusedPane = replacement;
-        if (identical(_settingsReturnTab, tab)) {
-          _settingsReturnTab = replacement;
-        }
       });
       tab.paneFocus.dispose();
       if (wasFocused) requestPaneFocus(replacement);
@@ -1266,8 +1260,9 @@ class _WorkbenchState extends State<Workbench>
 
   void files(Host host) {
     if (host.protocol != Protocol.ssh && host.protocol != Protocol.mosh) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('文件传输需要 SSH 主机')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.workspaceFilesNeedSsh)),
+      );
       return;
     }
     final session = SftpSession(host);
@@ -1298,7 +1293,9 @@ class _WorkbenchState extends State<Workbench>
   }
 
   void local() {
-    final label = Platform.isWindows ? 'PowerShell' : '本地终端';
+    final label = Platform.isWindows
+        ? 'PowerShell'
+        : context.l10n.workspaceLocalTerminal;
     final session = TerminalSession('$label ${++_localSequence}');
     session.configureHighlight(repo);
     openTab(_Tab.terminal(session));
@@ -1338,8 +1335,9 @@ class _WorkbenchState extends State<Workbench>
       await tab.close();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('关闭未完成，请重试')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.workspaceCloseFailed)),
+        );
       }
       _closingTabs.remove(tab);
       return;
@@ -1355,6 +1353,7 @@ class _WorkbenchState extends State<Workbench>
           group.remove(tab);
         } else {
           workspaces.remove(group);
+          _serverInspectors.remove(group.id);
           if (identical(_workspace, group)) {
             _workspace = workspaces.isEmpty
                 ? null
@@ -1363,10 +1362,7 @@ class _WorkbenchState extends State<Workbench>
         }
       }
       _focusedPane = _workspace?.focused;
-      if (tabs.isEmpty) {
-        showHostOverview = true;
-        section = _Section.home;
-      }
+      if (tabs.isEmpty) view = _View.library;
       _closingTabs.remove(tab);
     });
     if (focused == tab && currentTab != null) requestPaneFocus(currentTab!);
@@ -1376,12 +1372,15 @@ class _WorkbenchState extends State<Workbench>
   Future<void> closeWorkspace(SessionWorkspace<_Tab> group) async {
     final authority = repo.epoch;
     final members = group.panes;
+    final l10n = context.l10n;
     if (members.length > 1 &&
         members.any((tab) => tab.connected) &&
         !await confirmDialog(
           context,
-          '关闭两个会话？',
-          '将关闭 ${members.map((tab) => tab.title).join(' 和 ')}。',
+          l10n.workspaceCloseSplitTitle,
+          l10n.workspaceCloseSplitBody(
+            members.map((tab) => tab.title).join(' · '),
+          ),
         )) {
       return;
     }
@@ -1391,19 +1390,6 @@ class _WorkbenchState extends State<Workbench>
       await close(tabs.indexOf(tab));
     }
   }
-
-  Widget sidebar() => LayoutBuilder(
-    builder: (context, constraints) {
-      // Keep the host list usable when the keyboard or a short window leaves less
-      // room than the fixed navigation actions need.
-      final minimum =
-          720.0 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
-      if (constraints.maxHeight >= minimum) return sidebarContent();
-      return SingleChildScrollView(
-        child: SizedBox(height: minimum, child: sidebarContent()),
-      );
-    },
-  );
 
   void closeDrawerIfNarrow() {
     if (MediaQuery.sizeOf(context).width < 760) {
@@ -1727,8 +1713,6 @@ class _WorkbenchState extends State<Workbench>
           }, authority: authority);
         } catch (_) {
           if (mounted) {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(const SnackBar(content: Text('删除未完成，现有配置已保留')));
           }
         }
         if (mounted) setState(() {});
@@ -1753,275 +1737,35 @@ class _WorkbenchState extends State<Workbench>
     ],
   );
 
-  Widget navigationRail() {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final rail = NavigationRail(
-      minWidth: 80,
-      minExtendedWidth: 208,
-      extended: treeOpen,
-      selectedIndex: _Section.values.indexOf(section),
-      onDestinationSelected: (index) => choose(_Section.values[index]),
-      labelType: NavigationRailLabelType.none,
-      backgroundColor: colors.surface,
-      indicatorColor: colors.secondaryContainer,
-      indicatorShape: const StadiumBorder(),
-      groupAlignment: -1,
-      scrollable: true,
-      leading: Builder(
-        builder: (context) {
-          final expansion = NavigationRail.extendedAnimation(context);
-          return AnimatedBuilder(
-            animation: expansion,
-            builder: (_, _) => SizedBox(
-              width: 80 + 128 * expansion.value,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 0, 20),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: IconButton.filledTonal(
-                    tooltip: treeOpen ? '收起导航' : '展开导航',
-                    onPressed: () => setState(() => treeOpen = !treeOpen),
-                    style: IconButton.styleFrom(
-                      fixedSize: const Size.square(48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                    ),
-                    icon: const Text('s_', style: TextStyle(fontSize: 22)),
-                  ),
-                ),
-              ),
-            ),
+  Widget workspaceActions(_Tab tab) {
+    final l10n = context.l10n;
+    return PopupMenuButton<String>(
+      tooltip: l10n.workspaceSplitLayout,
+      icon: const Icon(Icons.vertical_split_outlined),
+      onSelected: (value) async {
+        selectTab(tab);
+        if (value == 'split') await chooseSplit();
+        if (value == 'axis') {
+          setState(
+            () => splitAxis = splitAxis == Axis.horizontal
+                ? Axis.vertical
+                : Axis.horizontal,
           );
-        },
-      ),
-      destinations: [
-        NavigationRailDestination(
-          icon: const Icon(Icons.home_outlined),
-          selectedIcon: const Icon(Icons.home),
-          label: railLabel('主页'),
-        ),
-        NavigationRailDestination(
-          icon: const Icon(Icons.dns_outlined),
-          selectedIcon: const Icon(Icons.dns),
-          label: railLabel('主机'),
-        ),
-        NavigationRailDestination(
-          icon: const Icon(Icons.vpn_key_outlined),
-          selectedIcon: const Icon(Icons.vpn_key),
-          label: railLabel('密钥', tooltip: '密钥管理'),
-        ),
-        NavigationRailDestination(
-          icon: const Icon(Icons.code),
-          selectedIcon: const Icon(Icons.code),
-          label: railLabel('脚本', tooltip: '脚本管理'),
-        ),
-      ],
-      trailingAtBottom: true,
-      trailing: Builder(
-        builder: (context) {
-          final expansion = NavigationRail.extendedAnimation(context);
-          return AnimatedBuilder(
-            animation: expansion,
-            builder: (_, _) => Container(
-              key: const Key('rail-footer'),
-              width: 80 + 128 * expansion.value,
-              color: colors.surface,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 18),
-                    child: SizedBox(
-                      width: 32,
-                      child: Divider(height: 17, color: colors.outlineVariant),
-                    ),
-                  ),
-                  railAction(Icons.search, '快速切换（Ctrl+Shift+K）', quickSwitch),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 18),
-                    child: SizedBox(
-                      width: 32,
-                      child: Divider(height: 17, color: colors.outlineVariant),
-                    ),
-                  ),
-                  railAction(
-                    Icons.settings_outlined,
-                    '设置',
-                    settings,
-                    iconKey: const Key('rail-action-settings-icon'),
-                  ),
-                  const SizedBox(height: 4),
-                  railAction(
-                    Icons.lock_outline,
-                    lockTooltip,
-                    repo.masterPassword == null ? null : () => lock(),
-                    iconKey: const Key('rail-action-lock-icon'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-    return DecoratedBox(
-      key: const Key('workbench-rail'),
-      decoration: BoxDecoration(
-        border: Border(right: BorderSide(color: colors.outlineVariant)),
-      ),
-      child: rail,
-    );
-  }
-
-  Widget railLabel(String text, {String? tooltip}) {
-    final label = Text(text);
-    if (tooltip == null) return label;
-    return Tooltip(message: tooltip, child: label);
-  }
-
-  Widget railAction(
-    IconData icon,
-    String tooltip,
-    VoidCallback? onTap, {
-    Key? iconKey,
-  }) => Builder(
-    builder: (context) {
-      final expansion = NavigationRail.extendedAnimation(context);
-      return AnimatedBuilder(
-        animation: expansion,
-        builder: (_, _) {
-          final value = expansion.value;
-          final labelOpacity = ((value - 0.35) / 0.65).clamp(0.0, 1.0);
-          return SizedBox(
-            height: 44,
-            child: Row(
-              children: [
-                const SizedBox(width: 18),
-                SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: IconButton(
-                    key: iconKey,
-                    tooltip: tooltip,
-                    onPressed: onTap,
-                    padding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size.square(44),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    icon: Icon(icon, size: 20),
-                  ),
-                ),
-                Expanded(
-                  child: value == 0
-                      ? const SizedBox.shrink()
-                      : ClipRect(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Opacity(
-                              opacity: labelOpacity,
-                              child: Text(
-                                tooltip.split('（').first,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                        ),
-                ),
-              ],
-            ),
-          );
-        },
-      );
-    },
-  );
-
-  Widget navigationDrawer() => ListView(
-    padding: const EdgeInsets.symmetric(vertical: 16),
-    children: [
-      const Padding(
-        padding: EdgeInsets.all(20),
-        child: Text('s_', style: TextStyle(fontSize: 24)),
-      ),
-      sidebarAction(Icons.home_outlined, '主页', showOverview),
-      sidebarAction(Icons.dns_outlined, '主机', () => choose(_Section.hosts)),
-      sidebarAction(Icons.vpn_key_outlined, '密钥', () => choose(_Section.keys)),
-      sidebarAction(Icons.code, '脚本', () => choose(_Section.scripts)),
-      const Divider(),
-      sidebarAction(Icons.search, '快速切换', quickSwitch),
-      if (!Platform.isAndroid) ...[
-        sidebarAction(Icons.terminal_outlined, '本地终端', local),
-        sidebarAction(Icons.usb, '串口终端', serial),
-      ],
-      sidebarAction(Icons.settings_outlined, '设置', settings),
-      sidebarAction(
-        Icons.lock_outline,
-        lockTooltip,
-        repo.masterPassword == null ? null : () => lock(),
-      ),
-    ],
-  );
-
-  Widget bottomNavigation() {
-    final colors = Theme.of(context).colorScheme;
-    return NavigationBar(
-      key: const Key('workbench-bottom-nav'),
-      height: 80,
-      backgroundColor: colors.surfaceContainer,
-      indicatorColor: colors.secondaryContainer,
-      selectedIndex: _Section.values.indexOf(section),
-      onDestinationSelected: (index) => choose(_Section.values[index]),
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.dns_outlined),
-          selectedIcon: Icon(Icons.dns),
-          label: '主机',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.vpn_key_outlined),
-          selectedIcon: Icon(Icons.vpn_key),
-          label: '密钥',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.code),
-          selectedIcon: Icon(Icons.code),
-          label: '脚本',
+        }
+        if (value == 'close') await close(tabs.indexOf(tab));
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'split',
+          child: Text(
+            workspaceFor(tab)?.divided == true
+                ? l10n.workspaceSplitApart
+                : l10n.workspaceSplitChoose,
+          ),
         ),
       ],
     );
   }
-
-  Widget workspaceActions(_Tab tab) => PopupMenuButton<String>(
-    tooltip: '分屏与布局',
-    icon: const Icon(Icons.vertical_split_outlined),
-    onSelected: (value) async {
-      selectTab(tab);
-      if (value == 'split') await chooseSplit();
-      if (value == 'axis') {
-        setState(
-          () => splitAxis = splitAxis == Axis.horizontal
-              ? Axis.vertical
-              : Axis.horizontal,
-        );
-      }
-      if (value == 'close') await close(tabs.indexOf(tab));
-    },
-    itemBuilder: (_) => [
-      PopupMenuItem(
-        value: 'split',
-        child: Text(workspaceFor(tab)?.divided == true ? '拆开分屏' : '选择分屏会话'),
-      ),
-      if (workspaceFor(tab)?.divided == true)
-        const PopupMenuItem(value: 'axis', child: Text('切换分屏方向')),
-      const PopupMenuItem(value: 'close', child: Text('关闭此窗格')),
-    ],
-  );
 
   Widget tabView(_Tab tab) {
     if (tab.desktop != null) {
@@ -2041,11 +1785,23 @@ class _WorkbenchState extends State<Workbench>
     }
     final session = tab.terminal!;
     final group = workspaceFor(tab);
+    final canShowServerPanel =
+        group != null &&
+        !group.divided &&
+        MediaQuery.sizeOf(context).width >= 760;
     final showServerPanel =
-        group?.divided != true && MediaQuery.sizeOf(context).width >= 760;
+        canShowServerPanel && _serverInspectors.contains(group.id);
     return ListenableBuilder(
       listenable: session,
-      builder: (context, _) => Column(
+      builder: (context, _) {
+        final l10n = context.l10n;
+        final copyShortcut =
+            tab.terminalPane.currentState?.copyShortcut ?? 'Ctrl+Shift+C';
+        final pasteShortcut =
+            tab.terminalPane.currentState?.pasteShortcut ?? 'Ctrl+Shift+V';
+        final selectShortcut =
+            tab.terminalPane.currentState?.selectShortcut ?? 'Ctrl+Shift+A';
+        return Column(
         children: [
           Container(
             key: const Key('session-toolbar'),
@@ -2381,13 +2137,15 @@ class _WorkbenchState extends State<Workbench>
               ),
             ),
         ],
-      ),
+        );
+      },
     );
   }
 
   Widget workspace() {
-    final width = MediaQuery.sizeOf(context).width;
     final colors = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    final palette = SalpPalette.forPreset(repo.appearance.value.preset);
     Widget page(bool visible, Widget child) => Offstage(
       offstage: !visible,
       child: ExcludeFocus(
@@ -2395,55 +2153,47 @@ class _WorkbenchState extends State<Workbench>
         child: TickerMode(enabled: visible, child: child),
       ),
     );
+    final scriptTargets = [
+      for (final tab in tabs)
+        if (tab.terminal != null)
+          ScriptTarget(label: tab.title, session: tab.terminal!),
+    ];
     return Column(
       children: [
-        SizedBox(
+        Container(
           key: const Key('session-tab-strip'),
-          height: 44,
+          height: 48,
+          color: palette.tabStrip,
           child: Row(
             children: [
-              if (width < 760)
-                IconButton(
-                  tooltip: '导航菜单',
-                  onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                  padding: EdgeInsets.zero,
-                  visualDensity: VisualDensity.compact,
-                  style: IconButton.styleFrom(
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  constraints: const BoxConstraints.tightFor(
-                    width: 40,
-                    height: 40,
-                  ),
-                  icon: const Icon(Icons.menu),
-                ),
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
+                    horizontal: SalpTokens.space2,
+                    vertical: SalpTokens.space1,
                   ),
                   scrollDirection: Axis.horizontal,
                   children: [
-                    Container(
-                      key: const Key('home-tab'),
-                      margin: const EdgeInsets.only(right: 4),
-                      decoration: tabDecoration(
-                        !settingsSelected && section == _Section.home,
-                      ),
-                      child: TextButton.icon(
-                        onPressed: showOverview,
-                        style: tabButtonStyle,
-                        icon: const Icon(Icons.home_outlined, size: 18),
-                        label: const Text('主页'),
-                      ),
-                    ),
-                    for (final value in _pageTabs) pageTab(value),
+                    libraryTab(),
+                    homeTab(),
                     for (final group in workspaces) workspaceTab(group),
                     if (settingsOpen) settingsTab(),
                   ],
                 ),
               ),
+              IconButton(
+                key: const Key('new-connection-button'),
+                tooltip: l10n.workspaceNewConnection,
+                onPressed: () => showHome(focusNewConnection: true),
+                icon: const Icon(Icons.add),
+              ),
+              IconButton(
+                key: const Key('settings-open-button'),
+                tooltip: l10n.workspaceSettings,
+                onPressed: settings,
+                icon: const Icon(Icons.settings_outlined),
+              ),
+              const SizedBox(width: SalpTokens.space1),
             ],
           ),
         ),
@@ -2453,61 +2203,45 @@ class _WorkbenchState extends State<Workbench>
             fit: StackFit.expand,
             children: [
               page(
-                !settingsSelected && section == _Section.home,
-                HomePage(
-                  onHosts: () => choose(_Section.hosts),
-                  entries: homeEntries(),
-                  onClear: () => removeRecent(null),
+                _libraryVisible,
+                HostLibrary(
+                  key: _libraryKey,
+                  repository: repo,
+                  section: section,
+                  onSectionChanged: openLibrary,
+                  onSettings: settings,
+                  onLock: repo.masterPassword == null ? null : () => lock(),
+                  onConnect: terminal,
+                  menuBuilder: hostMenu,
+                  onSaved: (host) {
+                    reconcileProbes();
+                    restartProbe(host);
+                  },
+                  onImport: () => unawaited(importHosts()),
+                  onOpenNavigation: () =>
+                      _scaffoldKey.currentState?.openDrawer(),
+                  sessions: [
+                    for (final tab in tabs)
+                      if (tab.terminal != null) tab.terminal!,
+                  ],
+                  scriptTargets: scriptTargets,
+                  probeBuilder: probeControl,
                 ),
               ),
               page(
-                !settingsSelected &&
-                    section == _Section.hosts &&
-                    showHostOverview,
-                Navigator(
-                  key: _hostNavigator,
-                  onGenerateRoute: (_) => MaterialPageRoute<void>(
-                    builder: (_) => ValueListenableBuilder<int>(
-                      valueListenable: repo.revision,
-                      builder: (context, revision, child) => HostOverview(
-                        key: const Key('host-overview'),
-                        hosts: repo.hosts,
-                        onCreate: () async {
-                          await edit();
-                        },
-                        onImport: () async {
-                          await importHosts();
-                        },
-                        onConnect: terminal,
-                        menuBuilder: hostMenu,
-                        probeBuilder: probeControl,
-                      ),
-                    ),
-                  ),
+                _homeVisible,
+                HomePage(
+                  hosts: repo.hosts,
+                  onConnectHost: terminal,
+                  onTarget: (target) => unawaited(openTarget(target)),
+                  onLocal: local,
+                  onSerial: () => unawaited(serial()),
+                  onQuickSwitch: () => unawaited(quickSwitch()),
+                  entries: homeEntries(),
+                  onClear: () => removeRecent(null),
+                  newConnectionFocus: _newConnectionFocus,
                 ),
               ),
-              if (_pageTabs.contains(_Section.keys))
-                page(
-                  !settingsSelected && section == _Section.keys,
-                  KeyInventory(repository: repo, onEdit: edit),
-                ),
-              if (_pageTabs.contains(_Section.scripts))
-                page(
-                  !settingsSelected && section == _Section.scripts,
-                  ScriptsPanel(
-                    repository: repo,
-                    targets: [
-                      for (final tab in tabs)
-                        if (tab.terminal != null)
-                          ScriptTarget(
-                            label: tab.title,
-                            session: tab.terminal!,
-                          ),
-                    ],
-                    initialSelection: scriptSelection,
-                    onSelectionChanged: (name) => scriptSelection = name,
-                  ),
-                ),
               for (final group in workspaces)
                 KeyedSubtree(
                   key: ObjectKey(group),
@@ -2553,18 +2287,6 @@ class _WorkbenchState extends State<Workbench>
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
   );
 
-  Widget tabCloseButton(String tooltip, VoidCallback onPressed) => IconButton(
-    tooltip: tooltip,
-    onPressed: onPressed,
-    padding: EdgeInsets.zero,
-    visualDensity: VisualDensity.compact,
-    style: IconButton.styleFrom(
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    ),
-    constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-    icon: const Icon(Icons.close, size: 16),
-  );
-
   BoxDecoration tabDecoration(bool selected) {
     final colors = Theme.of(context).colorScheme;
     return BoxDecoration(
@@ -2578,48 +2300,29 @@ class _WorkbenchState extends State<Workbench>
     );
   }
 
-  Widget pageTab(_Section value) {
-    final label = switch (value) {
-      _Section.home => '主页',
-      _Section.hosts => '主机',
-      _Section.keys => '密钥',
-      _Section.scripts => '脚本',
-    };
-    return Container(
-      key: ValueKey('page-tab-${value.name}'),
-      margin: const EdgeInsets.only(right: 4),
-      decoration: tabDecoration(
-        !settingsSelected &&
-            section == value &&
-            (value != _Section.hosts || showHostOverview),
-      ),
-      child: Row(
-        children: [
-          TextButton(
-            onPressed: () => choose(value),
-            style: tabButtonStyle,
-            child: Text(label),
-          ),
-          tabCloseButton('关闭$label', () {
-            setState(() {
-              _pageTabs.remove(value);
-              if (section == value &&
-                  !settingsSelected &&
-                  (value != _Section.hosts || showHostOverview)) {
-                section = _Section.home;
-                showHostOverview = true;
-              }
-              if (_settingsReturnSection == value &&
-                  (value != _Section.hosts || _settingsReturnOverview)) {
-                _settingsReturnSection = _Section.home;
-                _settingsReturnOverview = true;
-              }
-            });
-          }),
-        ],
-      ),
-    );
-  }
+  Widget libraryTab() => Container(
+    key: const Key('library-tab'),
+    margin: const EdgeInsets.only(right: 4),
+    decoration: tabDecoration(_libraryVisible),
+    child: TextButton.icon(
+      onPressed: () => openLibrary(section),
+      style: tabButtonStyle,
+      icon: const Icon(Icons.dns_outlined, size: 18),
+      label: Text(context.l10n.workspaceLibraryTab),
+    ),
+  );
+
+  Widget homeTab() => Container(
+    key: const Key('home-tab'),
+    margin: const EdgeInsets.only(right: 4),
+    decoration: tabDecoration(_homeVisible),
+    child: TextButton.icon(
+      onPressed: showHome,
+      style: tabButtonStyle,
+      icon: const Icon(Icons.home_outlined, size: 18),
+      label: Text(context.l10n.workspaceHomeTab),
+    ),
+  );
 
   Widget workspaceTab(SessionWorkspace<_Tab> group) => ListenableBuilder(
     key: ValueKey('workspace-session-${group.id}'),
@@ -2691,7 +2394,9 @@ class _WorkbenchState extends State<Workbench>
               ),
             ],
             IconButton(
-              tooltip: group.divided ? '关闭分屏会话' : '关闭会话',
+              tooltip: group.divided
+                  ? context.l10n.workspaceCloseSplitSession
+                  : context.l10n.workspaceCloseSession,
               onPressed: () => closeWorkspace(group),
               padding: EdgeInsets.zero,
               visualDensity: VisualDensity.compact,
@@ -2708,6 +2413,7 @@ class _WorkbenchState extends State<Workbench>
   );
 
   Widget settingsTab() {
+    final l10n = context.l10n;
     return Container(
       key: const Key('settings-tab'),
       margin: const EdgeInsets.only(right: 4),
@@ -2719,9 +2425,20 @@ class _WorkbenchState extends State<Workbench>
             onPressed: settings,
             style: tabButtonStyle,
             icon: const Icon(Icons.settings_outlined, size: 18),
-            label: const Text('设置'),
+            label: Text(l10n.workspaceSettings),
           ),
-          tabCloseButton('关闭设置', closeSettings),
+          IconButton(
+            key: const Key('settings-tab-close'),
+            tooltip: l10n.workspaceCloseSettings,
+            onPressed: closeSettings,
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+            icon: const Icon(Icons.close, size: 16),
+          ),
         ],
       ),
     );
@@ -2754,7 +2471,14 @@ class _WorkbenchState extends State<Workbench>
         onPointerDown: (_) => focusPane(tab),
         child: Semantics(
           selected: selected,
-          label: divided ? '${tab.title}，${selected ? '当前窗格' : '分屏窗格'}' : null,
+          label: divided
+              ? context.l10n.workspacePaneSemantic(
+                  tab.title,
+                  selected
+                      ? context.l10n.workspacePaneCurrent
+                      : context.l10n.workspacePaneSplit,
+                )
+              : null,
           child: Container(
             foregroundDecoration: divided
                 ? BoxDecoration(
@@ -2772,9 +2496,7 @@ class _WorkbenchState extends State<Workbench>
   }
 
   Widget statusBar() {
-    final tab = tabs.isEmpty || showHostOverview || settingsSelected
-        ? null
-        : currentTab;
+    final tab = !_sessionsVisible ? null : currentTab;
     return tab == null
         ? _statusBar()
         : ListenableBuilder(
@@ -2783,48 +2505,10 @@ class _WorkbenchState extends State<Workbench>
           );
   }
 
-  Widget _statusEntry(
-    String id,
-    IconData icon,
-    String label,
-    VoidCallback onPressed, {
-    required bool showLabel,
-  }) {
-    final theme = Theme.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          key: Key('status-bar-$id'),
-          tooltip: label,
-          onPressed: onPressed,
-          padding: EdgeInsets.zero,
-          visualDensity: VisualDensity.compact,
-          style: IconButton.styleFrom(
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-          icon: Icon(icon, size: 16),
-        ),
-        if (showLabel)
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: Text(
-              label,
-              key: Key('status-bar-$id-label'),
-              maxLines: 1,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
   Widget _statusBar() {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final l10n = context.l10n;
     final tab = _sessionsVisible ? currentTab : null;
     final host = tab?.terminal?.host ?? tab?.files?.host ?? tab?.desktop?.host;
     final probe = host == null ? null : _probes[host.id];
@@ -2836,7 +2520,7 @@ class _WorkbenchState extends State<Workbench>
             (host.protocol != Protocol.ssh && host.protocol != Protocol.mosh)
         ? null
         : probe == null
-        ? '资源探测未启用'
+        ? l10n.workspaceProbeDisabled
         : !probe.running
         ? probe.status
         : probe.metrics == null
@@ -2846,20 +2530,25 @@ class _WorkbenchState extends State<Workbench>
         ? 'SFTP'
         : tab?.desktop != null
         ? tab!.desktop!.host.protocol.name.toUpperCase()
-        : '终端';
+        : l10n.workspaceKindTerminal;
     // Keep the default footer to a short status line. Probe metrics, retry and
     // counts are opt-in through AppearanceSettings.showStatusBarHints.
     final text = settingsSelected
-        ? '设置 · 本机偏好与同步'
-        : tab == null
-        ? '就绪'
-        : narrow
-        ? '$kind · ${tab.status}'
-        : '$kind · ${tab.title} · ${tab.status}';
-    final counts =
-        '${repo.hosts.length} 主机 · ${repo.snippets.length} 脚本';
-    final showEntries = !Platform.isAndroid;
-    final showLabels = hints;
+        ? l10n.workspaceStatusSettings
+        : tab != null
+        ? narrow
+              ? l10n.workspaceStatusSessionCompact(kind, tab.status)
+              : l10n.workspaceStatusSession(kind, tab.title, tab.status)
+        : view == _View.library
+        ? l10n.workspaceStatusLibrary(repo.hosts.length)
+        : view == _View.home
+        ? l10n.workspaceStatusHome
+        : l10n.workspaceReady;
+    final counts = l10n.workspaceStatusCounts(
+      repo.hosts.length,
+      repo.snippets.length,
+    );
+    final connected = tab?.connected ?? true;
     return Container(
       key: const Key('status-bar'),
       height: 32,
@@ -2873,11 +2562,7 @@ class _WorkbenchState extends State<Workbench>
           Icon(
             Icons.circle,
             size: 8,
-            color: tab == null
-                ? colors.primary
-                : tab.status.contains('已连接') || tab.status.contains('就绪')
-                ? colors.primary
-                : colors.onSurfaceVariant,
+            color: connected ? colors.primary : colors.onSurfaceVariant,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -2902,7 +2587,7 @@ class _WorkbenchState extends State<Workbench>
             ),
           if (hints && probe != null && !probe.running)
             IconButton(
-              tooltip: '重试探测',
+              tooltip: l10n.workspaceRetryProbe,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 32),
               icon: const Icon(Icons.refresh, size: 16),
@@ -2915,23 +2600,6 @@ class _WorkbenchState extends State<Workbench>
                 color: colors.onSurfaceVariant,
               ),
             ),
-          if (showEntries) ...[
-            const SizedBox(width: 4),
-            _statusEntry(
-              'local',
-              Icons.terminal_outlined,
-              '本地终端',
-              local,
-              showLabel: showLabels,
-            ),
-            _statusEntry(
-              'serial',
-              Icons.usb,
-              '串口终端',
-              () => unawaited(serial()),
-              showLabel: showLabels,
-            ),
-          ],
         ],
       ),
     );
@@ -2939,20 +2607,20 @@ class _WorkbenchState extends State<Workbench>
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final narrow = width < 760;
+    final narrow = MediaQuery.sizeOf(context).width < 760;
     if (locked) {
       if (osLocked) {
-        return const Scaffold(
+        final l10n = context.l10n;
+        return Scaffold(
           body: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.lock_outline, size: 36),
-                SizedBox(height: 16),
-                Text('等待系统解锁'),
-                SizedBox(height: 12),
-                Text('连接保留；等待系统会话恢复（依赖系统锁屏安全策略）。'),
+                const Icon(Icons.lock_outline, size: 36),
+                const SizedBox(height: 16),
+                Text(l10n.workspaceSystemLockTitle),
+                const SizedBox(height: 12),
+                Text(l10n.workspaceSystemLockBody),
               ],
             ),
           ),
@@ -2980,25 +2648,33 @@ class _WorkbenchState extends State<Workbench>
           },
           child: Scaffold(
             key: _scaffoldKey,
-            drawer: narrow
+            drawer: narrow && _libraryVisible
                 ? Drawer(
                     key: const Key('workbench-drawer'),
                     width: 320,
-                    child: SafeArea(child: navigationDrawer()),
+                    child: SafeArea(
+                      child: LibraryNavigation(
+                        section: section,
+                        onSection: (value) {
+                          _scaffoldKey.currentState?.closeDrawer();
+                          openLibrary(value);
+                        },
+                        onSettings: () {
+                          _scaffoldKey.currentState?.closeDrawer();
+                          settings();
+                        },
+                        onLock: repo.masterPassword == null
+                            ? null
+                            : () {
+                                _scaffoldKey.currentState?.closeDrawer();
+                                lock();
+                              },
+                      ),
+                    ),
                   )
                 : null,
             body: SafeArea(
-              child: Row(
-                children: [
-                  if (!narrow) navigationRail(),
-                  Expanded(
-                    child: BackgroundSurface(
-                      repository: repo,
-                      child: workspace(),
-                    ),
-                  ),
-                ],
-              ),
+              child: BackgroundSurface(repository: repo, child: workspace()),
             ),
           ),
         ),
@@ -3014,6 +2690,7 @@ class _SystemAuthRequiredScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final l10n = context.l10n;
     final body = theme.textTheme.bodyMedium?.copyWith(
       color: colors.onSurfaceVariant,
     );
@@ -3038,37 +2715,37 @@ class _SystemAuthRequiredScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 Text(
-                  'salp 已锁定',
+                  l10n.workspaceLockedTitle,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '当前没有应用主密码。salp 只观察系统会话锁定/解锁事件，并等待系统会话恢复。',
+                  l10n.workspaceSystemAuthNoPassword,
                   textAlign: TextAlign.center,
                   style: body,
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '这些事件不能验证是否经过凭据挑战；无应用主密码时，此路径依赖系统锁屏安全策略。',
+                  l10n.workspaceSystemAuthEventsCannotVerify,
                   textAlign: TextAlign.center,
                   style: body,
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '建议先配置并启用系统锁屏凭据（密码、PIN 或生物识别等），再锁定系统会话（Win+L、Ctrl+Alt+L 或电源键）并解锁。',
+                  l10n.workspaceSystemAuthRecommend,
                   textAlign: TextAlign.center,
                   style: body,
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '如需应用级验证，请设置主密码；设置应发生在锁定之前。',
+                  l10n.workspaceSystemAuthAppVerification,
                   textAlign: TextAlign.center,
                   style: body,
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '连接保留；等待系统会话恢复。OS 锁定/解锁事件只表示会话状态变化，不代表凭据验证已完成。',
+                  l10n.workspaceSystemAuthConnectionsPreserved,
                   textAlign: TextAlign.center,
                   style: caption,
                 ),
@@ -3082,7 +2759,7 @@ class _SystemAuthRequiredScreen extends StatelessWidget {
 }
 
 class _AuthAttemptStale extends StateError {
-  _AuthAttemptStale() : super('解锁已失效，应用保持锁定');
+  _AuthAttemptStale() : super(appStrings.workspaceUnlockStale);
 }
 
 class _LockScreen extends StatefulWidget {
@@ -3112,7 +2789,9 @@ class _LockScreenState extends State<_LockScreen> {
       // The lock context changed (relock, OS lock, verifier change or dispose).
       // Never surface this old attempt as a password error.
     } catch (_) {
-      if (mounted) setState(() => error = '主密码不正确或验证失败');
+      if (mounted) {
+        setState(() => error = context.l10n.workspaceUnlockFailed);
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -3121,6 +2800,7 @@ class _LockScreenState extends State<_LockScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     return Scaffold(
       body: Center(
         child: SizedBox(
@@ -3136,10 +2816,13 @@ class _LockScreenState extends State<_LockScreen> {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(height: 20),
-                Text('salp 已锁定', style: theme.textTheme.headlineSmall),
+                Text(
+                  l10n.workspaceLockedTitle,
+                  style: theme.textTheme.headlineSmall,
+                ),
                 const SizedBox(height: 12),
                 Text(
-                  '连接保留，解锁后继续工作。',
+                  l10n.workspaceLockKeepWorking,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -3151,14 +2834,16 @@ class _LockScreenState extends State<_LockScreen> {
                   autofocus: true,
                   onSubmitted: (_) => submit(),
                   decoration: InputDecoration(
-                    labelText: '主密码',
+                    labelText: l10n.workspaceMasterPassword,
                     errorText: error,
                   ),
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: busy ? null : submit,
-                  child: Text(busy ? '正在验证…' : '解锁'),
+                  child: Text(
+                    busy ? l10n.workspaceVerifying : l10n.workspaceUnlock,
+                  ),
                 ),
               ],
             ),

@@ -34,8 +34,11 @@ void main() {
     await tester.enterText(field('名称'), 'Windows fixture');
     await tester.enterText(field('地址'), 'fixture.invalid');
     await tester.enterText(field('密码'), 'windows-fixture-only-secret');
-    await tester.tap(find.text('保存主机'));
-    await until(() => find.text('保存主机').evaluate().isEmpty);
+    await tester.ensureVisible(find.byKey(const Key('host-editor-save')));
+    await tester.tap(find.byKey(const Key('host-editor-save')));
+    await until(
+      () => find.byKey(const Key('host-editor-save')).evaluate().isEmpty,
+    );
     final reopened = await Repository.open();
     expect(reopened.hosts.single.name, 'Windows fixture');
     expect(

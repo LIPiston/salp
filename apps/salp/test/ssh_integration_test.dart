@@ -583,7 +583,7 @@ void main() {
             );
             final job = session.jobs.last;
             await waitTransfer(session, job);
-            expect(job.state, TransferState.complete, reason: job.error);
+            expect(job.state, TransferState.complete, reason: job.error?.toString());
             expect(
               await File('${destination.path}/original.bin').readAsString(),
               'keep-original',
@@ -614,7 +614,7 @@ void main() {
             expect(
               cancelled.state,
               TransferState.complete,
-              reason: cancelled.error,
+              reason: cancelled.error?.toString(),
             );
             expect(
               await File('${destination.path}/cancel.bin').readAsBytes(),

@@ -10,6 +10,7 @@ import 'package:xterm/xterm.dart';
 import 'package:salp/core/connection.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/rdp.dart';
+import 'package:salp/core/vnc.dart';
 import 'package:salp/main.dart' as app;
 import 'package:salp/ui/vnc_view.dart';
 import 'package:salp/ui/workbench.dart';
@@ -319,7 +320,7 @@ void main() {
       const name = 'SALP native RDP fixture';
       await tester.tap(find.widgetWithText(FilledButton, '新建主机'));
       await until(
-        () => find.text('保存主机').evaluate().isNotEmpty,
+        () => find.byKey(const Key('host-editor-save')).evaluate().isNotEmpty,
         reason: 'host editor did not open',
       );
       await tester.enterText(field('名称'), name);
@@ -334,11 +335,12 @@ void main() {
       await tester.enterText(field('端口'), '$port');
       await tester.enterText(field('用户名'), user);
       await tester.enterText(field('密码'), fixturePassword);
-      await tester.tap(find.text('保存主机'));
+      await tester.ensureVisible(find.byKey(const Key('host-editor-save')));
+      await tester.tap(find.byKey(const Key('host-editor-save')));
       await until(
         () =>
             repo.hosts.length == 1 &&
-            find.byType(AlertDialog).evaluate().isEmpty,
+            find.byKey(const Key('host-editor-save')).evaluate().isEmpty,
         reason: 'host editor did not close after saving',
       );
       expect(repo.hosts, hasLength(1));
@@ -637,8 +639,12 @@ void main() {
       );
 
       // (7) A local PTY must survive closing only the RDP tab.
-      await tester.ensureVisible(find.byTooltip('本地终端'));
-      await tester.tap(find.byTooltip('本地终端'));
+      await tester.tap(find.byKey(const Key('home-tab')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('home-local-terminal')),
+      );
+      await tester.tap(find.byKey(const Key('home-local-terminal')));
       await until(
         () => find.byType(TerminalView).evaluate().isNotEmpty,
         reason: 'local terminal did not open',

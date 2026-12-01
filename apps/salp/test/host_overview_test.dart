@@ -1,13 +1,16 @@
+import 'support/localized_app.dart';
 import 'workspace_navigation.dart';
 
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/core/server_metrics.dart';
+import 'package:salp/l10n/localization.dart';
+import 'package:salp/ui/host_overview.dart';
 import 'package:salp/ui/workbench.dart';
 import 'package:xterm/xterm.dart';
 
@@ -28,7 +31,7 @@ Future<Repository> showWorkbench(
     ...hosts,
   ]);
   await tester.pumpWidget(
-    MaterialApp(
+    localizedTestApp(
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
         child: child!,
@@ -107,7 +110,9 @@ void main() {
       'terminal enters linearly and home retains session, reduced=$reduced',
       (tester) async {
         await showWorkbench(tester, reduceMotion: reduced);
-        await tester.tap(find.byTooltip('本地终端'));
+        await tester.tap(find.byKey(const Key('home-tab')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('home-local-terminal')));
         await tester.pump();
         final transition = find.byKey(const Key('session-entry'));
         Offset offset() =>
@@ -165,19 +170,16 @@ void main() {
     await tester.pump();
 
     final card = find.byKey(const Key('host-card-health'));
+    final summary = appStrings.transportMetricsSummary('40', '2.0', '8.0');
     expect(
-      find.descendant(of: card, matching: find.textContaining('CPU 40%')),
+      find.descendant(of: card, matching: find.textContaining(summary)),
       findsOneWidget,
     );
     expect(
       find.descendant(
         of: card,
-        matching: find.textContaining('内存 2.0/8.0 GiB'),
+        matching: find.textContaining(appStrings.transportUptimeDays(1, 1)),
       ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: card, matching: find.text('运行 1天 1小时')),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);

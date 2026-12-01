@@ -1,3 +1,4 @@
+import 'support/localized_app.dart';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,7 +20,7 @@ void main() {
       desktopSurface(tester);
       final values = <String?>[];
       await tester.pumpWidget(
-        MaterialApp(
+        localizedTestApp(
           home: Scaffold(
             body: Builder(
               builder: (context) => FilledButton(
@@ -89,7 +90,7 @@ void main() {
         SSHUserInfoPrompt('密码', false),
       ]);
       await tester.pumpWidget(
-        MaterialApp(
+        localizedTestApp(
           home: Scaffold(
             body: Builder(
               builder: (context) => FilledButton(

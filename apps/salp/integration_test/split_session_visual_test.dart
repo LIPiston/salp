@@ -34,7 +34,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     for (var i = 0; i < 2; i++) {
-      await tester.tap(find.byTooltip('本地终端'));
+      await tester.tap(find.byKey(const Key('home-tab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('home-local-terminal')));
       await tester.pumpAndSettle();
     }
     final dynamic state = tester.state(find.byType(Workbench));

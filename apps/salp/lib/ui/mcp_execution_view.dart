@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/connection.dart';
+import '../l10n/localization.dart';
 
 class McpExecutionView extends StatefulWidget {
   const McpExecutionView({
@@ -40,6 +41,7 @@ class _McpExecutionViewState extends State<McpExecutionView> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.session.executions,
     builder: (context, _) {
+      final l10n = context.l10n;
       final log = widget.session.executions;
       if (log.records.isEmpty || widget.session.input.locked) {
         return widget.child;
@@ -58,14 +60,18 @@ class _McpExecutionViewState extends State<McpExecutionView> {
                       onPressed: () => setState(() => expanded = !expanded),
                       child: Text(
                         alternate && active != null
-                            ? 'AI · ${active.client.display} · 交互结果未知'
-                            : 'MCP 执行记录 · ${log.records.length}',
+                            ? l10n.mcpExecutionInteractiveTitle(
+                                active.client.display,
+                              )
+                            : l10n.mcpExecutionRecords(log.records.length),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ),
                   IconButton(
-                    tooltip: expanded ? '收起执行记录' : '展开执行记录',
+                    tooltip: expanded
+                        ? l10n.mcpCollapseRecords
+                        : l10n.mcpExpandRecords,
                     onPressed: () => setState(() => expanded = !expanded),
                     icon: Icon(
                       expanded ? Icons.expand_less : Icons.expand_more,
@@ -107,9 +113,11 @@ class _McpExecutionViewState extends State<McpExecutionView> {
                             spacing: 8,
                             children: [
                               for (final entry in {
-                                '复制命令': record.command,
-                                '复制输出': record.output,
-                                '复制含标注记录': record.framed(columns: columns),
+                                l10n.mcpCopyCommand: record.command,
+                                l10n.mcpCopyOutput: record.output,
+                                l10n.mcpCopyAnnotated: record.framed(
+                                  columns: columns,
+                                ),
                               }.entries)
                                 TextButton(
                                   onPressed: () {

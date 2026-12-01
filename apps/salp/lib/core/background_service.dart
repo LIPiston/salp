@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import '../l10n/localization.dart';
 import 'background.dart';
 import 'bounded_read.dart';
 import 'host.dart';
@@ -23,7 +24,11 @@ class BackgroundService {
 
   void _check(int generation) {
     repository.checkAuthority(authority);
-    if (generation != _generation) throw StateError('背景请求已取消');
+    if (generation != _generation) {
+      throw LocalizedStateError(
+        (l10n) => l10n.storageBackgroundRequestCancelled,
+      );
+    }
   }
 
   File file(String name) =>
@@ -37,7 +42,9 @@ class BackgroundService {
         !['http', 'https'].contains(url.scheme) ||
         url.host.isEmpty ||
         url.userInfo.isNotEmpty) {
-      throw const FormatException('请输入 HTTP 或 HTTPS 图片地址');
+      throw LocalizedFormatException(
+        (l10n) => l10n.storageBackgroundUrlScheme,
+      );
     }
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15);
@@ -54,20 +61,28 @@ class BackgroundService {
           if ([301, 302, 303, 307, 308].contains(response.statusCode)) {
             final location = response.headers.value(HttpHeaders.locationHeader);
             if (location == null || redirects == 3) {
-              throw const FormatException('图片地址重定向过多');
+              throw LocalizedFormatException(
+                (l10n) => l10n.storageBackgroundTooManyRedirects,
+              );
             }
             target = target.resolve(location);
             if (!['http', 'https'].contains(target.scheme) ||
                 target.userInfo.isNotEmpty) {
-              throw const FormatException('重定向地址无效');
+              throw LocalizedFormatException(
+                (l10n) => l10n.storageBackgroundRedirectInvalid,
+              );
             }
             continue;
           }
           if (response.statusCode != 200) {
-            throw const FormatException('图片服务器未返回成功响应');
+            throw LocalizedFormatException(
+              (l10n) => l10n.storageBackgroundHttpFailure,
+            );
           }
           if (response.contentLength > maxBytes) {
-            throw const FormatException('图片超过 10 MiB');
+            throw LocalizedFormatException(
+              (l10n) => l10n.storageBackgroundTooLarge,
+            );
           }
           return readBounded(
             response,
@@ -75,7 +90,9 @@ class BackgroundService {
             authorize: () => _check(generation),
           );
         }
-        throw const FormatException('无法获取图片');
+        throw LocalizedFormatException(
+          (l10n) => l10n.storageBackgroundFetchFailed,
+        );
       })().timeout(const Duration(seconds: 15));
       await _commit(bytes, generation, url: url.toString());
     } finally {
@@ -110,18 +127,26 @@ class BackgroundService {
     if (!prefix([137, 80, 78, 71, 13, 10, 26, 10]) &&
         !prefix([255, 216, 255]) &&
         !webp) {
-      throw const FormatException('只支持 PNG、JPEG 和静态 WebP 图片');
+      throw LocalizedFormatException(
+        (l10n) => l10n.storageBackgroundUnsupportedImage,
+      );
     }
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
     try {
       final descriptor = await ui.ImageDescriptor.encoded(buffer);
       try {
         if (descriptor.width * descriptor.height > 25000000) {
-          throw const FormatException('图片超过 25 MP');
+          throw LocalizedFormatException(
+            (l10n) => l10n.storageBackgroundTooManyPixels,
+          );
         }
         final codec = await descriptor.instantiateCodec();
         try {
-          if (codec.frameCount != 1) throw const FormatException('请选择静态图片');
+          if (codec.frameCount != 1) {
+            throw LocalizedFormatException(
+              (l10n) => l10n.storageBackgroundAnimated,
+            );
+          }
           final frame = await codec.getNextFrame();
           frame.image.dispose();
         } finally {

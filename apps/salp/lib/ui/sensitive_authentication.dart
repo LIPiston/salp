@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/repository.dart';
 import '../core/sensitive_authentication.dart';
+import '../l10n/localization.dart';
 
 Future<String?> _passwordDialog(BuildContext context, String title) =>
     showDialog<String>(
@@ -35,17 +36,19 @@ class _SensitivePasswordDialogState extends State<_SensitivePasswordDialog> {
       autofocus: true,
       obscureText: true,
       autocorrect: false,
-      decoration: const InputDecoration(labelText: '当前主密码'),
+      decoration: InputDecoration(
+        labelText: context.l10n.auxSensitivePasswordLabel,
+      ),
       onSubmitted: (value) => Navigator.pop(context, value),
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('取消'),
+        child: Text(context.l10n.auxCommonCancel),
       ),
       FilledButton(
         onPressed: () => Navigator.pop(context, password.text),
-        child: const Text('确定'),
+        child: Text(context.l10n.auxCommonConfirm),
       ),
     ],
   );
@@ -69,7 +72,7 @@ Future<void Function()?> authorizeSensitiveDialog(
     repository.checkAuthority(authority);
     if (verifier != jsonEncode(repository.masterPassword) ||
         policy != jsonEncode(repository.sensitiveAuthentication.toJson())) {
-      throw StateError('保护设置已变化');
+      throw LocalizedStateError((l10n) => l10n.auxSensitivePolicyChanged);
     }
     final check = await repository.authorizeSensitive(
       action,
@@ -81,8 +84,9 @@ Future<void Function()?> authorizeSensitiveDialog(
     return check;
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('主密码不正确或授权已失效，请重试')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.auxSensitiveAuthFailed)),
+      );
     }
     return null;
   }
@@ -101,7 +105,7 @@ class _SensitiveAuthenticationDialogState
     extends State<SensitiveAuthenticationDialog> {
   late final int authority;
   bool busy = false;
-  String? error;
+  Object? error;
 
   @override
   void initState() {
@@ -112,7 +116,10 @@ class _SensitiveAuthenticationDialogState
   Future<void> change(SensitiveAction action, bool enabled) async {
     try {
       widget.repository.checkAuthority(authority);
-      final password = await _passwordDialog(context, '验证当前主密码以更改再认证');
+      final password = await _passwordDialog(
+        context,
+        context.l10n.auxSensitiveVerifyChange,
+      );
       if (password == null || !mounted) return;
       setState(() {
         busy = true;
@@ -127,7 +134,11 @@ class _SensitiveAuthenticationDialogState
       if (mounted) setState(() {});
     } catch (_) {
       if (mounted) {
-        setState(() => error = '未更改保护，请检查当前主密码或重新打开设置');
+        setState(
+          () => error = LocalizedException(
+            (l10n) => l10n.auxSensitiveChangeFailed,
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -135,37 +146,41 @@ class _SensitiveAuthenticationDialogState
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('敏感操作再认证'),
-    scrollable: true,
-    content: SizedBox(
-      width: 520,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            '各类默认开启；设置主密码后生效。更改开关需验证当前主密码。关闭仅跳过该类再次验证，保险库和日志仍加密，应用锁定与同步验证继续生效。普通连接不增加主密码验证。',
-          ),
-          if (widget.repository.masterPassword == null)
-            const Text('请先返回设置创建主密码；纯本地使用仍可不设置。'),
-          for (final action in SensitiveAction.values)
-            SwitchListTile(
-              title: Text(action.label),
-              value: widget.repository.sensitiveAuthentication.requires(action),
-              onChanged: busy || widget.repository.masterPassword == null
-                  ? null
-                  : (enabled) => change(action, enabled),
-            ),
-          if (error != null) Text(error!),
-          if (busy) const LinearProgressIndicator(),
-        ],
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.auxSensitiveTitle),
+      scrollable: true,
+      content: SizedBox(
+        width: 520,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l10n.auxSensitiveIntro),
+            if (widget.repository.masterPassword == null)
+              Text(l10n.auxSensitiveNeedMaster),
+            for (final action in SensitiveAction.values)
+              SwitchListTile(
+                key: Key('sensitive-action-${action.name}'),
+                title: Text(action.label),
+                value: widget.repository.sensitiveAuthentication.requires(
+                  action,
+                ),
+                onChanged: busy || widget.repository.masterPassword == null
+                    ? null
+                    : (enabled) => change(action, enabled),
+              ),
+            if (error != null) Text('$error'),
+            if (busy) const LinearProgressIndicator(),
+          ],
+        ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: busy ? null : () => Navigator.pop(context),
-        child: const Text('关闭'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.pop(context),
+          child: Text(l10n.auxCommonClose),
+        ),
+      ],
+    );
+  }
 }

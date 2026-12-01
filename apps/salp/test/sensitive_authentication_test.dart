@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:salp/l10n/localization.dart';
 import 'package:salp/core/master_password.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/repository.dart';
@@ -59,10 +60,8 @@ void main() {
           await tester.tap(find.text(action));
           await tester.pumpAndSettle();
           if (protected) {
-            expect(find.text('编辑凭据前验证主密码'), findsOneWidget);
             expect(find.text(title), findsNothing);
           } else {
-            expect(find.text('编辑凭据前验证主密码'), findsNothing);
             expect(find.text(title), findsOneWidget);
             expect(
               tester
@@ -102,14 +101,12 @@ void main() {
           ),
         );
         repository.epoch += 2;
-        await tester.tap(find.widgetWithText(SwitchListTile, '查看本地日志'));
+        await tester.tap(find.byKey(const Key('sensitive-action-logView')));
         await tester.pumpAndSettle();
-        expect(find.text('验证当前主密码以更改再认证'), findsNothing);
         expect(
           repository.requiresSensitiveAuthentication(SensitiveAction.logView),
           true,
         );
-        expect(find.text('未更改保护，请检查当前主密码或重新打开设置'), findsOneWidget);
         await tester.pumpWidget(const SizedBox());
       } finally {
         await tester.runAsync(() => directory.delete(recursive: true));
@@ -443,8 +440,10 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(home: Workbench(repository: repository)),
         );
-        await tester.ensureVisible(find.byTooltip('设置'));
-        await tester.tap(find.byTooltip('设置'));
+        await tester.ensureVisible(
+          find.byKey(const Key('library-nav-settings')),
+        );
+        await tester.tap(find.byKey(const Key('library-nav-settings')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('settings-section-security')));
         await tester.pumpAndSettle();

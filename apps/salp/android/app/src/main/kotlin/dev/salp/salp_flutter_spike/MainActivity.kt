@@ -106,13 +106,13 @@ class MainActivity : FlutterActivity() {
         worker.execute { recover() }
         MethodChannel(engine.dartExecutor.binaryMessenger, "dev.salp/documents").setMethodCallHandler { call, result ->
             if (call.method == "chooseDirectory") {
-                if (picker != null) { result.error("busy", "文件选择器已打开", null); return@setMethodCallHandler }
+                if (picker != null) { result.error("busy", null, null); return@setMethodCallHandler }
                 picker = result
                 try {
                     startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                     }, 8201)
-                } catch (_: Exception) { picker = null; result.error("unavailable", "无法打开目录选择器", null) }
+                } catch (_: Exception) { picker = null; result.error("unavailable", null, null) }
                 return@setMethodCallHandler
             }
             if (call.method == "recovery") {
@@ -140,7 +140,7 @@ class MainActivity : FlutterActivity() {
                             val names = names(tree)
                             val name = if (requested in names) {
                                 if (call.argument<Boolean>("keepBoth") != true) {
-                                    runOnUiThread { result.error("conflict", "目标已存在", null) }; return@execute
+                                    runOnUiThread { result.error("conflict", null, null) }; return@execute
                                 }
                                 "$requested.copy-${UUID.randomUUID()}"
                             } else requested
@@ -168,7 +168,7 @@ class MainActivity : FlutterActivity() {
                             val output = writes[id] ?: throw IllegalStateException("closed")
                             output.stream.flush(); output.stream.close()
                             if (output.name in names(output.tree)) {
-                                runOnUiThread { result.error("conflict", "目标已存在，未覆盖", null) }; return@execute
+                                runOnUiThread { result.error("conflict", null, null) }; return@execute
                             }
                             record(id, output.tree, output.temporaryName, output.name, committing = true)
                             // From this point a provider failure may mean rename
@@ -191,7 +191,7 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     runOnUiThread { result.success(value) }
-                } catch (_: Exception) { runOnUiThread { result.error("document_io", "文件操作失败，请检查授权或可用空间", null) } }
+                } catch (_: Exception) { runOnUiThread { result.error("document_io", null, null) } }
             }
         }
     }
@@ -206,12 +206,12 @@ class MainActivity : FlutterActivity() {
             val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             contentResolver.takePersistableUriPermission(uri, flags)
             result.success(uri.toString())
-        } catch (_: Exception) { result.error("permission", "无法保留目录授权", null) }
+        } catch (_: Exception) { result.error("permission", null, null) }
     }
     override fun onDestroy() {
         if (lockReceiverRegistered) { unregisterReceiver(screenReceiver); lockReceiverRegistered = false }
         lockChannel = null
-        picker?.error("closed", "窗口已关闭", null); picker = null
+        picker?.error("closed", null, null); picker = null
         worker.execute {
             writes.forEach { (id, output) ->
                 try {

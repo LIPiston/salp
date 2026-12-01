@@ -4,9 +4,23 @@ import 'dart:io';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 
+import '../l10n/localization.dart';
+
+enum TunnelKind { local, remote, dynamic }
+
 class Tunnel extends ChangeNotifier {
-  Tunnel(this.description, this._stop);
-  final String description;
+  Tunnel({
+    required this.kind,
+    this.listenPort = 0,
+    this.target = '',
+    this.targetPort = 0,
+    required Future<void> Function() stop,
+  }) : _stop = stop;
+
+  final TunnelKind kind;
+  final int listenPort;
+  final String target;
+  final int targetPort;
   final Future<void> Function() _stop;
   bool active = true;
   Future<void> close() async {
@@ -45,18 +59,25 @@ class Tunnel extends ChangeNotifier {
         socket.destroy();
       }
     });
-    return Tunnel('127.0.0.1:${server.port} → $target:$port', () async {
-      await sub.cancel();
-      await server.close();
-      for (final s in sockets) {
-        s.destroy();
-      }
-      for (final c in channels) {
-        // The local listener and sockets are already destroyed. A channel close
-        // handshake may wait for a dead peer; destroy is the bounded shutdown.
-        c.destroy();
-      }
-    });
+    return Tunnel(
+      kind: TunnelKind.local,
+      listenPort: server.port,
+      target: target,
+      targetPort: port,
+      stop: () async {
+        await sub.cancel();
+        await server.close();
+        for (final s in sockets) {
+          s.destroy();
+        }
+        for (final c in channels) {
+          // The local listener and sockets are already destroyed. A channel
+          // close handshake may wait for a dead peer; destroy is the bounded
+          // shutdown.
+          c.destroy();
+        }
+      },
+    );
   }
 
   static Future<Tunnel> remote(
@@ -69,7 +90,9 @@ class Tunnel extends ChangeNotifier {
       host: '127.0.0.1',
       port: listenPort,
     );
-    if (forward == null) throw StateError('服务器拒绝远端转发');
+    if (forward == null) {
+      throw LocalizedStateError((l10n) => l10n.transportErrorRemoteForwardRejected);
+    }
     final sockets = <Socket>[];
     final sub = forward.connections.listen((channel) async {
       try {
@@ -92,13 +115,19 @@ class Tunnel extends ChangeNotifier {
         await channel.close();
       }
     });
-    return Tunnel('远端 127.0.0.1:${forward.port} → $target:$port', () async {
-      await ssh.cancelForwardRemote(forward);
-      await sub.cancel();
-      for (final s in sockets) {
-        s.destroy();
-      }
-    });
+    return Tunnel(
+      kind: TunnelKind.remote,
+      listenPort: forward.port,
+      target: target,
+      targetPort: port,
+      stop: () async {
+        await ssh.cancelForwardRemote(forward);
+        await sub.cancel();
+        for (final s in sockets) {
+          s.destroy();
+        }
+      },
+    );
   }
 
   static Future<Tunnel> dynamic(SSHClient ssh, int port) async {
@@ -106,6 +135,10 @@ class Tunnel extends ChangeNotifier {
       bindHost: '127.0.0.1',
       bindPort: port,
     );
-    return Tunnel('SOCKS5 · 127.0.0.1:${forward.port}', forward.close);
+    return Tunnel(
+      kind: TunnelKind.dynamic,
+      listenPort: forward.port,
+      stop: forward.close,
+    );
   }
 }

@@ -6,12 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/appearance.dart';
+import 'package:salp/core/local_browser.dart';
 import 'package:salp/core/sftp_session.dart';
 import 'package:salp/ui/app_theme.dart';
 import 'package:salp/ui/sftp_view.dart';
 
 SftpSession newSession() => SftpSession(
   Host(id: 'host', name: 'Host', address: 'example.test', username: 'deploy'),
+  local: LocalBrowser()..initialized = true,
 );
 
 SftpName fileEntry(String name, int size) => SftpName(

@@ -18,6 +18,7 @@ import '../core/desktop_tray.dart';
 import '../core/repository.dart';
 import '../core/master_password.dart';
 import '../core/sync_service.dart';
+import '../l10n/localization.dart';
 import 'app_theme.dart';
 import 'dialogs.dart';
 import 'highlight_dialog.dart';
@@ -27,14 +28,30 @@ import 'sync_dialog.dart';
 
 enum SettingsSection { appearance, terminal, security, sync, mcp, general }
 
+const _settingsCompactBreakpoint = 760.0;
+const _settingsCategoryWidth = 184.0;
+const _settingsContentWidth = 720.0;
+const _settingsContentPadding = 16.0;
+const _settingsContentInnerWidth =
+    _settingsContentWidth - 2 * _settingsContentPadding;
+
 extension on SettingsSection {
-  String get label => switch (this) {
-    SettingsSection.general => '关于',
-    SettingsSection.mcp => 'MCP',
-    SettingsSection.appearance => '外观',
-    SettingsSection.terminal => '终端',
-    SettingsSection.security => '安全',
-    SettingsSection.sync => '同步',
+  String label(AppLocalizations l10n) => switch (this) {
+    SettingsSection.general => l10n.themeSectionGeneral,
+    SettingsSection.mcp => l10n.themeSectionMcp,
+    SettingsSection.appearance => l10n.themeSectionAppearance,
+    SettingsSection.terminal => l10n.themeSectionTerminal,
+    SettingsSection.security => l10n.themeSectionSecurity,
+    SettingsSection.sync => l10n.themeSectionSync,
+  };
+
+  String searchKeywords(AppLocalizations l10n) => switch (this) {
+    SettingsSection.appearance => l10n.themeSearchAppearance,
+    SettingsSection.terminal => l10n.themeSearchTerminal,
+    SettingsSection.security => l10n.themeSearchSecurity,
+    SettingsSection.sync => l10n.themeSearchSync,
+    SettingsSection.mcp => l10n.themeSearchMcp,
+    SettingsSection.general => l10n.themeSearchGeneral,
   };
 
   IconData get icon => switch (this) {
@@ -48,6 +65,26 @@ extension on SettingsSection {
 }
 
 enum _SaveState { saved, saving, error }
+
+enum _SettingsError {
+  saveFailed,
+  masterIncorrect,
+  masterMismatch,
+  masterSetupFailed,
+  startupProtectionFailed,
+  autoLockFailed,
+  trayFailed;
+
+  String message(AppLocalizations l10n) => switch (this) {
+    _SettingsError.saveFailed => l10n.themeStatusSaveFailed,
+    _SettingsError.masterIncorrect => l10n.themeMasterPasswordIncorrect,
+    _SettingsError.masterMismatch => l10n.themeMasterPasswordMismatch,
+    _SettingsError.masterSetupFailed => l10n.themeMasterPasswordSetupFailed,
+    _SettingsError.startupProtectionFailed => l10n.themeStartupProtectionFailed,
+    _SettingsError.autoLockFailed => l10n.themeAutoLockFailed,
+    _SettingsError.trayFailed => l10n.themeTraySettingsFailed,
+  };
+}
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
@@ -84,25 +121,20 @@ class SettingsPageState extends State<SettingsPage> {
   final search = TextEditingController();
   final _anchors = <String, GlobalKey>{};
   bool backCategory() {
-    if (MediaQuery.sizeOf(context).width >= 680 || !_categoryDetail) {
+    if (MediaQuery.sizeOf(context).width >= _settingsCompactBreakpoint ||
+        !_categoryDetail) {
       return false;
     }
     setState(() => _categoryDetail = false);
     return true;
   }
 
-  void locate(SettingsSection value, String query) {
+  void locate(SettingsSection value, String anchorId) {
     search.clear();
     selectSection(value);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final candidates = _anchors.entries.where(
-        (entry) =>
-            entry.key.contains(query) ||
-            (query.contains('字体') && entry.key.contains('文字')) ||
-            (query.contains('字号') && entry.key.contains('文字')),
-      );
-      final target = candidates.firstOrNull?.value.currentContext;
+      final target = _anchors[anchorId]?.currentContext;
       if (target != null) {
         Scrollable.ensureVisible(
           target,
@@ -113,17 +145,10 @@ class SettingsPageState extends State<SettingsPage> {
   }
 
   bool _categoryDetail = false, _mcpAuthorized = false;
+  bool _languageMenuOpen = false;
   final _mcpKey = GlobalKey();
-  static const _searchTerms = {
-    SettingsSection.appearance: '外观 主题 颜色预设 界面字体 字号 背景 图片 URL 状态栏 详细提示 本地终端 串口',
-    SettingsSection.terminal: '终端 字体 字号 输出 着色 快捷键',
-    SettingsSection.security: '安全 主密码 锁定 敏感操作 身份核验',
-    SettingsSection.sync: '同步 WebDAV 备份',
-    SettingsSection.mcp: 'MCP 服务 客户端 agent 监听 审批 密钥',
-    SettingsSection.general: '关于 版本 许可证 关闭 窗口 系统托盘',
-  };
   bool busy = false;
-  String? error;
+  _SettingsError? _error;
   final uiFont = TextEditingController();
   final terminalFont = TextEditingController();
   final preview = Terminal()
@@ -178,23 +203,27 @@ class SettingsPageState extends State<SettingsPage> {
     }
     if (!mounted) return false;
     if (!_dirtyFonts) return true;
+    final l10n = context.l10n;
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('字体名称尚未保存'),
-        content: const Text('已保存的设置会保留。如何处理尚未提交的字体名称？'),
+        title: Text(l10n.themeFontDraftTitle),
+        content: Text(l10n.themeFontDraftMessage),
         actions: [
           TextButton(
+            key: const Key('font-draft-continue'),
             onPressed: () => Navigator.pop(context, 'continue'),
-            child: const Text('继续编辑'),
+            child: Text(l10n.themeContinueEditing),
           ),
           TextButton(
+            key: const Key('font-draft-discard'),
             onPressed: () => Navigator.pop(context, 'discard'),
-            child: const Text('放弃未提交内容'),
+            child: Text(l10n.themeDiscardDraft),
           ),
           FilledButton(
+            key: const Key('font-draft-save-close'),
             onPressed: () => Navigator.pop(context, 'save'),
-            child: const Text('保存并关闭'),
+            child: Text(l10n.themeSaveAndClose),
           ),
         ],
       ),
@@ -220,6 +249,7 @@ class SettingsPageState extends State<SettingsPage> {
     _categoryDetail = true;
     setState(() {
       section = value;
+      _languageMenuOpen = false;
       if (value == SettingsSection.sync) _syncVisited = true;
     });
     widget.onSectionChanged(value);
@@ -259,7 +289,7 @@ class SettingsPageState extends State<SettingsPage> {
     setState(() {
       _appearance = next;
       _saveState = _SaveState.saving;
-      error = null;
+      _error = null;
     });
     try {
       // The epoch is captured once when this dialog opens. A lock/unlock while
@@ -289,7 +319,7 @@ class SettingsPageState extends State<SettingsPage> {
           terminalFont.text = _appearance.terminalFontFamily ?? '';
         }
         _saveState = _SaveState.error;
-        error = '未保存，已恢复上一值';
+        _error = _SettingsError.saveFailed;
       });
       return false;
     }
@@ -299,6 +329,18 @@ class SettingsPageState extends State<SettingsPage> {
     if (_appearance.preset == preset) return;
     unawaited(_saveAppearance(_appearance.copyWith(preset: preset)));
   }
+
+  void _setLanguage(String language) {
+    if (_appearance.language == language) return;
+    unawaited(_saveAppearance(_appearance.copyWith(language: language)));
+  }
+
+  String _languageLabel(AppLocalizations l10n, AppLanguage language) =>
+      switch (language) {
+        AppLanguage.system => l10n.themeLanguageSystem,
+        AppLanguage.zh => l10n.themeLanguageChinese,
+        AppLanguage.en => l10n.themeLanguageEnglish,
+      };
 
   void _applyUiFont() {
     final value = uiFont.text.trim();
@@ -348,28 +390,32 @@ class SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _resetAppearance() async {
+    final l10n = context.l10n;
     final confirmed = await confirmDialog(
       context,
-      '重置外观与终端？',
-      '只重置主题预设、界面字体与终端字体/字号；不会改动安全、同步、主机或凭据。',
+      l10n.themeResetAppearanceTitle,
+      l10n.themeResetAppearanceMessage,
     );
     if (!confirmed || !mounted) return;
     uiFont.clear();
     terminalFont.clear();
     await _saveAppearance(
-      const AppearanceSettings(),
+      AppearanceSettings(
+        language: _appearance.language,
+        showStatusBarHints: _appearance.showStatusBarHints,
+      ),
       submitUiFont: true,
       submitTerminalFont: true,
     );
   }
 
   String? get _fallbackNote {
+    final l10n = context.l10n;
     final notes = <String>[];
     if (section == SettingsSection.appearance &&
         _appearance.uiFontFamily != null &&
         !SystemFontService.instance.isLoaded(_appearance.uiFontFamily!)) {
-      final family = _appearance.uiFontFamily!;
-      notes.add('界面字体“$family”：无法确认系统能否解析；如果不可用，将回退到系统界面字体。');
+      notes.add(l10n.themeUiFontFallback(_appearance.uiFontFamily!));
     }
     if (section == SettingsSection.terminal &&
         _appearance.terminalFontFamily != null &&
@@ -381,39 +427,67 @@ class SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> master() async {
+    final l10n = context.l10n;
     final repo = widget.repository;
     final openedAt = authority;
     String? old;
     if (repo.masterPassword != null) {
-      old = await textDialog(context, '验证当前主密码', secret: true);
+      old = await textDialog(
+        context,
+        l10n.themeVerifyMasterPassword,
+        secret: true,
+      );
       if (old == null) return;
       if (!await MasterPassword.verify(old, repo.masterPassword!)) {
-        if (mounted) setState(() => error = '主密码不正确');
+        if (mounted) setState(() => _error = _SettingsError.masterIncorrect);
         return;
       }
     }
     if (!mounted) return;
-    final password = await textDialog(context, '设置主密码（至少 8 字符）', secret: true);
+    final password = await textDialog(
+      context,
+      l10n.themeSetMasterPasswordPrompt,
+      secret: true,
+    );
     if (password == null || !mounted) return;
-    final confirmation = await textDialog(context, '再次输入主密码', secret: true);
+    final confirmation = await textDialog(
+      context,
+      l10n.themeConfirmMasterPassword,
+      secret: true,
+    );
     if (confirmation != password) {
-      if (mounted) setState(() => error = '两次输入不一致');
+      if (mounted) setState(() => _error = _SettingsError.masterMismatch);
       return;
     }
     await _securityWrite(() async {
       repo.checkAuthority(openedAt);
       await changeMasterPassword(repo, old, password);
-    }, '主密码设置未完成，请检查密码长度与同步状态');
+    }, _SettingsError.masterSetupFailed);
   }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final compact = constraints.maxWidth < 600;
+      final compact = constraints.maxWidth < _settingsCompactBreakpoint;
+      final l10n = context.l10n;
       final theme = Theme.of(context);
       final colors = theme.colorScheme;
       final minimum = compact ? 48.0 : 40.0;
       final target = WidgetStatePropertyAll(Size(0, minimum));
+      final syncState = _syncKey.currentState;
+      final status = section == SettingsSection.sync
+          ? (syncState?.busy == true
+                ? l10n.themeStatusSaving
+                : syncState?.hasDraft == true
+                ? l10n.themeStatusDirty
+                : l10n.themeStatusSyncLocal)
+          : _error != null || _saveState == _SaveState.error
+          ? (_error?.message(l10n) ?? l10n.themeStatusSaveFailed)
+          : _saveState == _SaveState.saving || busy
+          ? l10n.themeStatusSaving
+          : _dirtyFonts
+          ? l10n.themeStatusDirty
+          : l10n.themeStatusSaved;
       return Theme(
         data: theme.copyWith(
           visualDensity: VisualDensity.standard,
@@ -439,31 +513,36 @@ class SettingsPageState extends State<SettingsPage> {
             children: [
               Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 16 : 24,
-                  vertical: 16,
+                  horizontal: compact ? 16 : 20,
+                  vertical: 12,
                 ),
                 child: Row(
                   children: [
                     if (compact && _categoryDetail)
                       IconButton(
-                        tooltip: '返回设置分类',
+                        tooltip: l10n.themeBackToCategories,
                         icon: const Icon(Icons.arrow_back),
                         onPressed: () =>
                             setState(() => _categoryDetail = false),
                       ),
-                    Text('设置', style: Theme.of(context).textTheme.titleLarge),
+                    Text(
+                      compact && _categoryDetail
+                          ? section.label(l10n)
+                          : l10n.themeSettingsTitle,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Align(
                         alignment: Alignment.centerRight,
                         child: SizedBox(
-                          width: 360,
+                          width: compact ? 280 : 320,
                           child: TextField(
                             key: const Key('settings-search'),
                             controller: search,
-                            decoration: const InputDecoration(
-                              hintText: '搜索设置',
-                              prefixIcon: Icon(Icons.search),
+                            decoration: InputDecoration(
+                              hintText: l10n.themeSearchHint,
+                              prefixIcon: const Icon(Icons.search),
                             ),
                             onChanged: (_) => setState(() {}),
                           ),
@@ -480,15 +559,16 @@ class SettingsPageState extends State<SettingsPage> {
                     shrinkWrap: true,
                     children: [
                       for (final value in SettingsSection.values.where(
-                        (v) => _searchTerms[v]!.toLowerCase().contains(
-                          search.text.trim().toLowerCase(),
-                        ),
+                        (v) => v
+                            .searchKeywords(l10n)
+                            .toLowerCase()
+                            .contains(search.text.trim().toLowerCase()),
                       ))
                         ListTile(
                           key: Key('settings-result-${value.name}'),
                           leading: Icon(value.icon),
-                          title: Text(value.label),
-                          subtitle: Text(_searchTerms[value]!),
+                          title: Text(value.label(l10n)),
+                          subtitle: Text(value.searchKeywords(l10n)),
                           onTap: () {
                             search.clear();
                             selectSection(value);
@@ -504,7 +584,7 @@ class SettingsPageState extends State<SettingsPage> {
                     : Row(
                         children: [
                           SizedBox(
-                            width: constraints.maxWidth >= 840 ? 184 : 156,
+                            width: _settingsCategoryWidth,
                             child: _navigation(false),
                           ),
                           VerticalDivider(
@@ -517,25 +597,17 @@ class SettingsPageState extends State<SettingsPage> {
               ),
               Divider(height: 1, color: colors.outlineVariant),
               ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 64),
+                constraints: const BoxConstraints(minHeight: 56),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: compact ? 16 : 24,
+                    horizontal: compact ? 16 : 20,
                     vertical: 8,
                   ),
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
-                          section == SettingsSection.sync
-                              ? (_syncKey.currentState?.status ?? '连接配置仅保存在本机')
-                              : error != null || _saveState == _SaveState.error
-                              ? (error ?? '未保存，已恢复上一值')
-                              : _saveState == _SaveState.saving || busy
-                              ? '正在保存…'
-                              : _dirtyFonts
-                              ? '尚未保存'
-                              : '已保存到本机',
+                          status,
                           key: const Key('settings-save-status'),
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
@@ -549,7 +621,7 @@ class SettingsPageState extends State<SettingsPage> {
                       TextButton(
                         key: const Key('settings-close'),
                         onPressed: widget.onClose,
-                        child: const Text('关闭'),
+                        child: Text(l10n.themeClose),
                       ),
                     ],
                   ),
@@ -563,18 +635,19 @@ class SettingsPageState extends State<SettingsPage> {
   );
 
   Widget _navigation(bool compact) {
+    final l10n = context.l10n;
     if (compact) {
       return DropdownButtonFormField<SettingsSection>(
         key: ValueKey('settings-category-${section.name}'),
         initialValue: section,
         isExpanded: true,
-        decoration: const InputDecoration(labelText: '设置分类'),
+        decoration: InputDecoration(labelText: l10n.themeSettingsCategory),
         items: [
           for (final value in SettingsSection.values)
             DropdownMenuItem(
               value: value,
               child: Text(
-                value.label,
+                value.label(l10n),
                 key: ValueKey('settings-section-${value.name}'),
               ),
             ),
@@ -592,7 +665,7 @@ class SettingsPageState extends State<SettingsPage> {
             key: ValueKey('settings-section-${value.name}'),
             selected: section == value,
             leading: Icon(value.icon, size: 20),
-            title: Text(value.label),
+            title: Text(value.label(l10n)),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -627,13 +700,14 @@ class SettingsPageState extends State<SettingsPage> {
       if (section == SettingsSection.mcp && !_mcpAuthorized)
         Center(
           child: Platform.isAndroid
-              ? const Text('Android 暂不提供 MCP 服务')
+              ? Text(context.l10n.themeMcpUnavailableAndroid)
               : Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('MCP 服务与客户端'),
+                    Text(context.l10n.themeMcpServiceAndClients),
                     const SizedBox(height: 16),
                     FilledButton(
+                      key: const Key('settings-mcp-authorize'),
                       onPressed: () async {
                         final guard = await authorizeSensitiveDialog(
                           context,
@@ -644,7 +718,7 @@ class SettingsPageState extends State<SettingsPage> {
                         guard();
                         setState(() => _mcpAuthorized = true);
                       },
-                      child: const Text('管理 MCP 服务与客户端'),
+                      child: Text(context.l10n.themeManageMcp),
                     ),
                   ],
                 ),
@@ -693,48 +767,51 @@ class SettingsPageState extends State<SettingsPage> {
     ),
   );
 
-  List<Widget> _general() => [
-    if (closeToTraySupported(isAndroid: Platform.isAndroid))
+  List<Widget> _general() {
+    final l10n = context.l10n;
+    return [
+      if (closeToTraySupported(isAndroid: Platform.isAndroid))
+        SettingsGroup(
+          key: _anchors.putIfAbsent('general.window', GlobalKey.new),
+          title: l10n.themeCloseWindowTitle,
+          description: l10n.themeCloseWindowDescription,
+          children: [
+            SettingsRow(
+              label: l10n.themeKeepInTray,
+              description: widget.repository.closeToTray
+                  ? l10n.themeKeepInTrayOn
+                  : l10n.themeKeepInTrayOff,
+              controlWidth: 64,
+              control: Switch(
+                key: const Key('settings-close-to-tray'),
+                value: widget.repository.closeToTray,
+                onChanged: busy ? null : _setCloseToTray,
+              ),
+            ),
+          ],
+        ),
       SettingsGroup(
-        key: _anchors.putIfAbsent('关闭窗口', GlobalKey.new),
-        title: '关闭窗口',
-        description: '仅桌面端。开启且系统托盘可用时，关闭窗口会隐藏到托盘，MCP 继续运行。',
+        key: _anchors.putIfAbsent('general.about', GlobalKey.new),
+        title: l10n.themeAboutTitle,
+        description: l10n.themeAboutDescription,
         children: [
+          SettingsRow(label: l10n.themeVersion, control: const Text('0.1.0')),
           SettingsRow(
-            label: '关闭后保留在系统托盘',
-            description: widget.repository.closeToTray
-                ? '关闭窗口只会隐藏；请从托盘菜单选择“退出”来结束应用。'
-                : '关闭窗口会退出应用。',
-            controlWidth: 64,
-            control: Switch(
-              key: const Key('settings-close-to-tray'),
-              value: widget.repository.closeToTray,
-              onChanged: busy ? null : _setCloseToTray,
+            label: l10n.themeOpenSourceLicense,
+            description: 'GPL-3.0-or-later',
+            control: OutlinedButton(
+              onPressed: () => showLicensePage(
+                context: context,
+                applicationName: 'salp',
+                applicationVersion: '0.1.0',
+              ),
+              child: Text(l10n.themeThirdPartyLicenses),
             ),
           ),
         ],
       ),
-    SettingsGroup(
-      key: _anchors.putIfAbsent('关于 salp', GlobalKey.new),
-      title: '关于 salp',
-      description: '跨平台 SSH 与远程访问工作台',
-      children: [
-        const SettingsRow(label: '版本', control: Text('0.1.0')),
-        SettingsRow(
-          label: '开源许可证',
-          description: 'GPL-3.0-or-later',
-          control: OutlinedButton(
-            onPressed: () => showLicensePage(
-              context: context,
-              applicationName: 'salp',
-              applicationVersion: '0.1.0',
-            ),
-            child: const Text('第三方许可证'),
-          ),
-        ),
-      ],
-    ),
-  ];
+    ];
+  }
 
   Future<void> _pickFont(bool terminal) async {
     final value = await showDialog<String>(
@@ -762,6 +839,7 @@ class SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _fontField({required bool terminal}) {
+    final l10n = context.l10n;
     final prefix = terminal ? 'terminal' : 'ui';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -771,11 +849,13 @@ class SettingsPageState extends State<SettingsPage> {
           controller: terminal ? terminalFont : uiFont,
           onTap: () => _pickFont(terminal),
           decoration: InputDecoration(
-            labelText: terminal ? '等宽字体名称' : '界面字体名称',
-            hintText: '系统默认 · 点选系统字体',
+            labelText: terminal
+                ? l10n.themeMonospaceFontName
+                : l10n.themeUiFontName,
+            hintText: l10n.themeFontHint,
             suffixIcon: IconButton(
               key: Key('$prefix-font-select'),
-              tooltip: '选择系统字体',
+              tooltip: l10n.themeChooseSystemFont,
               onPressed: () => _pickFont(terminal),
               icon: const Icon(Icons.font_download_outlined),
             ),
@@ -788,7 +868,7 @@ class SettingsPageState extends State<SettingsPage> {
           child: TextButton(
             key: Key('$prefix-font-family-apply'),
             onPressed: terminal ? _applyTerminalFont : _applyUiFont,
-            child: const Text('保存字体'),
+            child: Text(l10n.themeSaveFont),
           ),
         ),
         if (_fallbackNote != null)
@@ -933,92 +1013,128 @@ class SettingsPageState extends State<SettingsPage> {
         label: const Text('重置外观与终端'),
       ),
     ),
-    BackgroundSettingsPanel(
-      key: const Key('background-settings'),
-      repository: widget.repository,
-    ),
-  ];
+    ];
+    final right = <Widget>[
+      BackgroundSettingsPanel(
+        key: const Key('background-settings'),
+        repository: widget.repository,
+      ),
+    ];
+    if (!twoColumns) return [...left, ...right];
+    return [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: left,
+            ),
+          ),
+          const SizedBox(width: SalpTokens.space3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: right,
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
 
-  List<Widget> _terminalSection() => [
-    SettingsGroup(
-      key: _anchors.putIfAbsent('终端文字', GlobalKey.new),
-      title: '终端文字',
-      description: '独立于界面文字，应用于当前终端和预览。',
-      children: [
-        SettingsRow(
-          label: '终端字体',
-          description: '建议使用等宽字体。',
-          control: _fontField(terminal: true),
-        ),
-        _SizeControl(
-          label: '终端字号',
-          valueKey: const Key('terminal-font-size-value'),
-          decreaseKey: const Key('terminal-font-size-decrease'),
-          increaseKey: const Key('terminal-font-size-increase'),
-          value: _appearance.terminalFontSize,
-          minimum: AppearanceSettings.minTerminalFontSize,
-          maximum: AppearanceSettings.maxTerminalFontSize,
-          onDecrease: () => _setTerminalSize(-1),
-          onIncrease: () => _setTerminalSize(1),
-        ),
-        SizedBox(
-          height: 168,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: ExcludeFocus(
-              child: TerminalView(
-                preview,
-                key: const Key('terminal-font-preview'),
-                readOnly: true,
-                textStyle: salpTerminalStyle(_appearance),
+  List<Widget> _terminalSection() {
+    final l10n = context.l10n;
+    return [
+      SettingsGroup(
+        key: _anchors.putIfAbsent('terminal.text', GlobalKey.new),
+        title: l10n.themeTerminalText,
+        description: l10n.themeTerminalTextDescription,
+        children: [
+          SettingsRow(
+            label: l10n.themeTerminalFont,
+            description: l10n.themeTerminalFontDescription,
+            control: _fontField(terminal: true),
+          ),
+          _SizeControl(
+            label: l10n.themeTerminalFontSize,
+            valueKey: const Key('terminal-font-size-value'),
+            decreaseKey: const Key('terminal-font-size-decrease'),
+            increaseKey: const Key('terminal-font-size-increase'),
+            value: _appearance.terminalFontSize,
+            minimum: AppearanceSettings.minTerminalFontSize,
+            maximum: AppearanceSettings.maxTerminalFontSize,
+            onDecrease: () => _setTerminalSize(-1),
+            onIncrease: () => _setTerminalSize(1),
+          ),
+          SizedBox(
+            height: 168,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: ExcludeFocus(
+                child: TerminalView(
+                  preview,
+                  key: const Key('terminal-font-preview'),
+                  readOnly: true,
+                  textStyle: salpTerminalStyle(_appearance),
+                ),
               ),
             ),
           ),
-        ),
-      ],
-    ),
-    SettingsGroup(
-      key: _anchors.putIfAbsent('输出着色', GlobalKey.new),
-      title: '输出着色',
-      children: [
-        SettingsRow(
-          label: '终端规则着色',
-          description: '字面量 / 正则 · ANSI 颜色优先',
-          control: OutlinedButton(
-            onPressed: busy
-                ? null
-                : () async {
-                    final changed = await showDialog<bool>(
-                      context: context,
-                      builder: (_) =>
-                          HighlightDialog(repository: widget.repository),
-                    );
-                    if (mounted && changed == true) widget.onChanged();
-                  },
-            child: const Text('编辑高亮规则'),
+        ],
+      ),
+      SettingsGroup(
+        key: _anchors.putIfAbsent('terminal.highlight', GlobalKey.new),
+        title: l10n.themeOutputHighlighting,
+        children: [
+          SettingsRow(
+            label: l10n.themeTerminalRuleHighlighting,
+            description: l10n.themeTerminalRuleHighlightingDescription,
+            control: OutlinedButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      final changed = await showDialog<bool>(
+                        context: context,
+                        builder: (_) =>
+                            HighlightDialog(repository: widget.repository),
+                      );
+                      if (mounted && changed == true) widget.onChanged();
+                    },
+              child: Text(l10n.themeEditHighlightRules),
+            ),
           ),
-        ),
-      ],
-    ),
-    SettingsGroup(
-      key: _anchors.putIfAbsent('常用快捷键', GlobalKey.new),
-      title: '常用快捷键',
-      description: '查找只检索当前终端的输出。Ctrl+C、Ctrl+D 等终端按键继续发送给远端。',
-      children: [
-        SettingsRow(label: '快速切换主机或会话', control: Text('Ctrl + Shift + K')),
-        SettingsRow(label: '查找终端输出', control: Text('Ctrl + Shift + F')),
-        SettingsRow(
-          label: '上一个 / 下一个标签',
-          control: Text('Ctrl + PageUp / PageDown'),
-        ),
-        SettingsRow(
-          label: '上一处 / 下一处匹配',
-          control: Text('Shift + Enter / Enter'),
-        ),
-        SettingsRow(label: '关闭查找，返回终端', control: Text('Esc')),
-      ],
-    ),
-  ];
+        ],
+      ),
+      SettingsGroup(
+        key: _anchors.putIfAbsent('terminal.shortcuts', GlobalKey.new),
+        title: l10n.themeCommonShortcuts,
+        description: l10n.themeCommonShortcutsDescription,
+        children: [
+          SettingsRow(
+            label: l10n.themeShortcutQuickSwitch,
+            control: const Text('Ctrl + Shift + K'),
+          ),
+          SettingsRow(
+            label: l10n.themeShortcutFindTerminal,
+            control: const Text('Ctrl + Shift + F'),
+          ),
+          SettingsRow(
+            label: l10n.themeShortcutPreviousNextTab,
+            control: const Text('Ctrl + PageUp / PageDown'),
+          ),
+          SettingsRow(
+            label: l10n.themeShortcutPreviousNextMatch,
+            control: const Text('Shift + Enter / Enter'),
+          ),
+          SettingsRow(
+            label: l10n.themeShortcutCloseFind,
+            control: const Text('Esc'),
+          ),
+        ],
+      ),
+    ];
+  }
 
   Future<void> _setCloseToTray(bool value) async {
     await _securityWrite(
@@ -1026,61 +1142,70 @@ class SettingsPageState extends State<SettingsPage> {
         (draft) => draft.closeToTray = value,
         authority: authority,
       ),
-      '保留托盘设置未保存，已恢复上一值',
+      _SettingsError.trayFailed,
     );
   }
 
-  Future<bool> _securityWrite(Future<void> Function() action, String failure) =>
-      _track(() async {
-        setState(() {
-          busy = true;
-          error = null;
-        });
-        try {
-          widget.repository.checkAuthority(authority);
-          await action();
-          if (!mounted) return false;
-          setState(() {
-            error = null;
-          });
-          widget.onChanged();
-          return true;
-        } catch (_) {
-          if (mounted) setState(() => error = failure);
-          return false;
-        } finally {
-          if (mounted) setState(() => busy = false);
-        }
-      }());
+  Future<bool> _securityWrite(
+    Future<void> Function() action,
+    _SettingsError failure,
+  ) => _track(() async {
+    setState(() {
+      busy = true;
+      _error = null;
+    });
+    try {
+      widget.repository.checkAuthority(authority);
+      await action();
+      if (!mounted) return false;
+      setState(() {
+        _error = null;
+      });
+      widget.onChanged();
+      return true;
+    } catch (_) {
+      if (mounted) setState(() => _error = failure);
+      return false;
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }());
 
   List<Widget> _securitySection() {
+    final l10n = context.l10n;
     final repo = widget.repository;
     final hasMaster = repo.masterPassword != null;
     return [
       SettingsGroup(
-        key: _anchors.putIfAbsent('主密码', GlobalKey.new),
-        title: '主密码',
-        description: '本机数据始终加密保存；主密码用于应用锁定、敏感操作验证和加密同步。',
+        key: _anchors.putIfAbsent('security.masterPassword', GlobalKey.new),
+        title: l10n.themeMasterPassword,
+        description: l10n.themeMasterPasswordDescription,
         children: [
           SettingsRow(
-            label: hasMaster ? '已设置主密码' : '尚未设置主密码',
+            label: hasMaster
+                ? l10n.themeMasterPasswordIsSet
+                : l10n.themeMasterPasswordNotSet,
             control: OutlinedButton(
               onPressed: busy ? null : master,
-              child: Text(hasMaster ? '更改主密码' : '设置主密码'),
+              child: Text(
+                hasMaster
+                    ? l10n.themeChangeMasterPassword
+                    : l10n.themeSetMasterPassword,
+              ),
             ),
           ),
         ],
       ),
       SettingsGroup(
-        key: _anchors.putIfAbsent('会话锁定', GlobalKey.new),
-        title: '会话锁定',
+        key: _anchors.putIfAbsent('security.lock', GlobalKey.new),
+        title: l10n.themeSessionLock,
         description: hasMaster
-            ? '手动锁定与空闲锁定使用主密码解锁。操作系统锁屏保护始终保留。'
-            : '先设置主密码，才能使用应用手动锁定与空闲锁定。操作系统锁屏保护仍然有效。',
+            ? l10n.themeSessionLockWithMaster
+            : l10n.themeSessionLockWithoutMaster,
         children: [
           SettingsRow(
-            label: '启动时验证主密码',
-            description: '关闭时使用系统密钥库自动打开。',
+            label: l10n.themeVerifyMasterAtStartup,
+            description: l10n.themeVerifyMasterAtStartupDescription,
             controlWidth: 64,
             control: Switch(
               value: repo.startupAuthentication,
@@ -1089,7 +1214,7 @@ class SettingsPageState extends State<SettingsPage> {
                   : (value) async {
                       final password = await textDialog(
                         context,
-                        '验证主密码以更改启动保护',
+                        l10n.themeVerifyMasterPasswordToChangeStartup,
                         secret: true,
                       );
                       if (password == null || !mounted) return;
@@ -1099,13 +1224,13 @@ class SettingsPageState extends State<SettingsPage> {
                           password,
                           authority,
                         ),
-                        '未更改启动保护，请检查主密码或重新打开设置',
+                        _SettingsError.startupProtectionFailed,
                       );
                     },
             ),
           ),
           SettingsRow(
-            label: '空闲后自动锁定',
+            label: l10n.themeAutoLockAfterIdle,
             control: DropdownButtonFormField<int>(
               key: ValueKey('auto-lock-${repo.autoLockMinutes}'),
               initialValue: repo.autoLockMinutes,
@@ -1126,7 +1251,7 @@ class SettingsPageState extends State<SettingsPage> {
                             (draft) => draft.autoLockMinutes = m,
                             authority: authority,
                           ),
-                          '自动锁定设置未保存',
+                          _SettingsError.autoLockFailed,
                         );
                       }
                     },
@@ -1135,13 +1260,15 @@ class SettingsPageState extends State<SettingsPage> {
         ],
       ),
       SettingsGroup(
-        key: _anchors.putIfAbsent('敏感操作再认证', GlobalKey.new),
-        title: '敏感操作再认证',
-        description: '编辑已存凭据、显示敏感内容、查看本地日志、配置 MCP 权限。',
+        key: _anchors.putIfAbsent('security.sensitive', GlobalKey.new),
+        title: l10n.themeSensitiveReauth,
+        description: l10n.themeSensitiveReauthDescription,
         children: [
           SettingsRow(
-            label: '按类别要求验证',
-            description: hasMaster ? '更改需要验证当前主密码。' : '先设置主密码。',
+            label: l10n.themeVerifyByCategory,
+            description: hasMaster
+                ? l10n.themeVerifyByCategoryWithMaster
+                : l10n.themeVerifyByCategoryWithoutMaster,
             control: OutlinedButton(
               onPressed: busy || !hasMaster
                   ? null
@@ -1156,15 +1283,15 @@ class SettingsPageState extends State<SettingsPage> {
                         widget.onChanged();
                       }
                     },
-              child: const Text('配置敏感操作'),
+              child: Text(l10n.themeConfigureSensitiveActions),
             ),
           ),
         ],
       ),
       SettingsGroup(
-        key: _anchors.putIfAbsent('SSH 主机身份核验', GlobalKey.new),
-        title: 'SSH 主机身份核验',
-        children: [Text('首次连接需核对并保存主机密钥。密钥变更会阻断连接，重新确认并保存后才能再次连接。')],
+        key: _anchors.putIfAbsent('security.hostKeys', GlobalKey.new),
+        title: l10n.themeHostKeyVerification,
+        children: [Text(l10n.themeHostKeyVerificationDescription)],
       ),
     ];
   }
@@ -1194,34 +1321,37 @@ class _SizeControl extends StatelessWidget {
   final VoidCallback onIncrease;
 
   @override
-  Widget build(BuildContext context) => SettingsRow(
-    label: label,
-    controlWidth: 216,
-    control: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          key: decreaseKey,
-          tooltip: '减小$label',
-          onPressed: value > minimum ? onDecrease : null,
-          icon: const Icon(Icons.remove),
-        ),
-        SizedBox(
-          width: 44,
-          child: Text(
-            value.toStringAsFixed(0),
-            key: valueKey,
-            textAlign: TextAlign.center,
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return SettingsRow(
+      label: label,
+      controlWidth: 216,
+      control: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: decreaseKey,
+            tooltip: l10n.themeDecreaseSize(label),
+            onPressed: value > minimum ? onDecrease : null,
+            icon: const Icon(Icons.remove),
           ),
-        ),
-        IconButton(
-          key: increaseKey,
-          tooltip: '增大$label',
-          onPressed: value < maximum ? onIncrease : null,
-          icon: const Icon(Icons.add),
-        ),
-        const Text('dp'),
-      ],
-    ),
-  );
+          SizedBox(
+            width: 44,
+            child: Text(
+              value.toStringAsFixed(0),
+              key: valueKey,
+              textAlign: TextAlign.center,
+            ),
+          ),
+          IconButton(
+            key: increaseKey,
+            tooltip: l10n.themeIncreaseSize(label),
+            onPressed: value < maximum ? onIncrease : null,
+            icon: const Icon(Icons.add),
+          ),
+          const Text('dp'),
+        ],
+      ),
+    );
+  }
 }

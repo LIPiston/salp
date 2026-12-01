@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_pty/flutter_pty.dart';
 import 'package:xterm/xterm.dart';
 
+import '../l10n/localization.dart';
 import 'host.dart';
 import 'host_keys.dart';
 import 'input_gate.dart';
@@ -33,8 +34,18 @@ typedef PromptAuth = Future<List<String>?> Function(SSHUserInfoRequest request);
 
 class TrustSaved implements Exception {
   @override
-  String toString() => '主机密钥已保存，请再次点击连接';
+  String toString() => appStrings.transportErrorHostKeySaved;
 }
+
+enum TerminalConnectionPhase {
+  connecting,
+  connected,
+  disconnected,
+  failed,
+  closed,
+}
+
+enum TerminalTransportKind { ssh, telnet, mosh, serial, local }
 
 class SshConnection {
   SshConnection(this.clients);
@@ -161,7 +172,11 @@ class TerminalSession extends ChangeNotifier {
   TerminalSession(this.title, {this.host}) {
     input = InputGate.guarded((bytes, authorize) async {
       final writer = _write;
-      if (writer == null) throw StateError('会话尚未连接');
+      if (writer == null) {
+        throw LocalizedStateError(
+          (l10n) => l10n.transportErrorSessionNotConnected,
+        );
+      }
       await writer(bytes, authorize);
     });
     terminal.onOutput = (text) {
@@ -242,7 +257,9 @@ class TerminalSession extends ChangeNotifier {
     try {
       await previous?.close();
     } catch (_) {
-      error = '日志关闭失败，末尾内容可能未保存；已停止记录';
+      _setError(
+        LocalizedException((l10n) => l10n.transportErrorLogCloseFailed),
+      );
     } finally {
       notifyListeners();
     }
@@ -252,11 +269,15 @@ class TerminalSession extends ChangeNotifier {
     if (!input.locked) executions.appendInteractive(text);
     try {
       if (log != null && !log!.append(text)) {
-        error = '日志达到大小上限，已停止记录';
+        _setError(
+          LocalizedException((l10n) => l10n.transportErrorLogSizeLimit),
+        );
         unawaited(stopLog());
       }
     } catch (_) {
-      error = '日志写入失败，终端连接保留';
+      _setError(
+        LocalizedException((l10n) => l10n.transportErrorLogWriteFailed),
+      );
       unawaited(stopLog());
     }
     if (input.locked) {
@@ -279,7 +300,9 @@ class TerminalSession extends ChangeNotifier {
           .listen(
             _output,
             onError: (Object _) {
-              error = '连接读取失败';
+              _setError(
+                LocalizedException((l10n) => l10n.transportErrorReadFailed),
+              );
               notifyListeners();
             },
           ),
@@ -336,6 +359,8 @@ class TerminalSession extends ChangeNotifier {
     }
 
     try {
+      _transport = TerminalTransportKind.ssh;
+      _setPhase(TerminalConnectionPhase.connecting);
       check();
       ssh = await SshConnection.connect(
         repo,
@@ -369,16 +394,20 @@ class TerminalSession extends ChangeNotifier {
       unawaited(
         shell!.done.then((_) {
           connected = false;
-          status = '已断开';
+          if (!closed) _setPhase(TerminalConnectionPhase.disconnected);
           notifyListeners();
         }),
       );
       connected = true;
-      status = '已连接';
+      _setPhase(TerminalConnectionPhase.connected);
     } catch (e) {
       await ssh?.close();
-      status = '连接失败';
-      error = e is TrustSaved ? e.toString() : '连接失败，请检查地址、凭据或主机密钥';
+      _setPhase(TerminalConnectionPhase.failed);
+      _setError(
+        e is TrustSaved || e is LocalizedException
+            ? e
+            : LocalizedException((l10n) => l10n.transportErrorSshConnect),
+      );
     }
     notifyListeners();
   }
@@ -387,6 +416,8 @@ class TerminalSession extends ChangeNotifier {
     final generation = input.generation;
     Socket? openingSocket;
     try {
+      _transport = TerminalTransportKind.telnet;
+      _setPhase(TerminalConnectionPhase.connecting);
       _checkOpening(generation);
       final socket = openingSocket = await Socket.connect(
         host!.address,
@@ -411,7 +442,7 @@ class TerminalSession extends ChangeNotifier {
       };
       _listen(socket.map(codec.decode));
       connected = true;
-      status = 'Telnet · 未加密';
+      _setPhase(TerminalConnectionPhase.connected);
     } catch (_) {
       openingSocket?.destroy();
       status = '连接失败';
@@ -435,6 +466,8 @@ class TerminalSession extends ChangeNotifier {
     }
 
     try {
+      _transport = TerminalTransportKind.mosh;
+      _setPhase(TerminalConnectionPhase.connecting);
       check();
       ssh = await SshConnection.connect(
         repo,
@@ -478,24 +511,28 @@ class TerminalSession extends ChangeNotifier {
       _listen(mosh.stdout);
       _subscriptions.add(
         mosh.errors.listen((_) {
-          error = 'Mosh 网络异常；可关闭后选择 SSH 重连';
+          _setError(
+            LocalizedException((l10n) => l10n.transportErrorMoshNetwork),
+          );
           notifyListeners();
         }),
       );
       unawaited(
         mosh.done.then((_) {
           connected = false;
-          status = '已断开';
+          if (!closed) _setPhase(TerminalConnectionPhase.disconnected);
           notifyListeners();
         }),
       );
       connected = true;
-      status = 'Mosh · 已连接';
+      _setPhase(TerminalConnectionPhase.connected);
     } catch (e) {
-      status = '连接失败';
-      error = e is TrustSaved
-          ? e.toString()
-          : 'Mosh 启动失败，请确认服务器安装 mosh-server、UDP 可达，或手动选择 SSH';
+      _setPhase(TerminalConnectionPhase.failed);
+      _setError(
+        e is TrustSaved || e is LocalizedException
+            ? e
+            : LocalizedException((l10n) => l10n.transportErrorMoshStart),
+      );
       await ssh?.close();
     }
     notifyListeners();
@@ -510,6 +547,11 @@ class TerminalSession extends ChangeNotifier {
     int flow = 0,
   }) async {
     try {
+      _transport = TerminalTransportKind.serial;
+      _serialBaud = baud;
+      _serialBits = bits;
+      _serialStopBits = stopBits;
+      _setPhase(TerminalConnectionPhase.connecting);
       _checkOpening(input.generation);
       final serial = SerialConnection.open(
         path,
@@ -523,18 +565,24 @@ class TerminalSession extends ChangeNotifier {
       _close = serial.close;
       _listen(serial.output);
       connected = true;
-      status = '串口 · $baud · $bits/$stopBits';
+      _setPhase(TerminalConnectionPhase.connected);
     } catch (e) {
-      status = '连接失败';
-      error = e is SerialException || e is FormatException
-          ? e.toString()
-          : '无法打开串口';
+      _setPhase(TerminalConnectionPhase.failed);
+      _setError(
+        e is SerialException || e is LocalizedException
+            ? e
+            : e is FormatException
+            ? e.message
+            : LocalizedException((l10n) => l10n.transportErrorSerialOpen),
+      );
     }
     notifyListeners();
   }
 
   Future<void> openLocal() async {
     try {
+      _transport = TerminalTransportKind.local;
+      _setPhase(TerminalConnectionPhase.connecting);
       _checkOpening(input.generation);
       if (Platform.isAndroid) throw UnsupportedError('Android 不提供本地 shell');
       final pty = Pty.start(
@@ -560,15 +608,17 @@ class TerminalSession extends ChangeNotifier {
       unawaited(
         pty.exitCode.then((_) {
           connected = false;
-          status = '已退出';
+          if (!closed) _setPhase(TerminalConnectionPhase.disconnected);
           notifyListeners();
         }),
       );
       connected = true;
-      status = '已连接';
+      _setPhase(TerminalConnectionPhase.connected);
     } catch (_) {
-      status = '启动失败';
-      error = '无法打开本地终端';
+      _setPhase(TerminalConnectionPhase.failed);
+      _setError(
+        LocalizedException((l10n) => l10n.transportErrorLocalShellOpen),
+      );
     }
     notifyListeners();
   }
@@ -582,7 +632,13 @@ class TerminalSession extends ChangeNotifier {
       try {
         await action();
       } catch (_) {
-        error = '${error == null ? '' : '${error!}；'}部分会话资源关闭失败，已继续清理其余连接';
+        final previous = _error;
+        _error = LocalizedException(
+          (l10n) => previous == null
+              ? l10n.transportErrorClosePartial
+              : '${previous.toString()}${l10n.transportErrorListSeparator}'
+                    '${l10n.transportErrorClosePartial}',
+        );
       }
     }
 
@@ -599,7 +655,7 @@ class TerminalSession extends ChangeNotifier {
       await attempt(subscription.cancel);
     }
     connected = false;
-    status = '已关闭';
+    _setPhase(TerminalConnectionPhase.closed);
     notifyListeners();
   }
 }

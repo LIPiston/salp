@@ -249,11 +249,12 @@ void main() {
       await tester.enterText(field('端口'), '$vncPort');
       await tester.enterText(field('用户名'), 'fixture');
       await tester.enterText(field('密码'), fixturePassword);
-      await tester.tap(find.text('保存主机'));
+      await tester.ensureVisible(find.byKey(const Key('host-editor-save')));
+      await tester.tap(find.byKey(const Key('host-editor-save')));
       await until(
         () =>
             repo.hosts.length == 1 &&
-            find.byType(AlertDialog).evaluate().isEmpty,
+            find.byKey(const Key('host-editor-save')).evaluate().isEmpty,
         reason: 'host editor did not close after saving',
       );
       expect(repo.hosts, hasLength(1));
@@ -399,8 +400,12 @@ void main() {
 
       // A local PTY marker proves tab switching and that VNC did not own every
       // keystroke after the desktop was mounted.
-      await tester.ensureVisible(find.byTooltip('本地终端'));
-      await tester.tap(find.byTooltip('本地终端'));
+      await tester.tap(find.byKey(const Key('home-tab')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('home-local-terminal')),
+      );
+      await tester.tap(find.byKey(const Key('home-local-terminal')));
       await until(
         () => find.byType(TerminalView).evaluate().isNotEmpty,
         reason: 'local terminal did not open',

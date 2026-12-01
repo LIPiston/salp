@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
+import '../l10n/localization.dart';
 import 'connection.dart';
 import 'host.dart';
 import 'repository.dart';
@@ -143,7 +144,9 @@ class McpServer extends ChangeNotifier {
     List<String> allowedOrigins = const [],
     bool confirmedNonLoopback = false,
   }) async {
-    if (Platform.isAndroid) throw UnsupportedError('Android 不提供 MCP');
+    if (Platform.isAndroid) {
+      throw UnsupportedError(appStrings.mcpErrorAndroidUnsupported);
+    }
     if (_server != null || _starting || _closing != null) {
       throw StateError('MCP 已启动或正在切换状态');
     }
@@ -302,12 +305,12 @@ class McpServer extends ChangeNotifier {
 
   Future<void> _handle(HttpRequest request, int serverEpoch) async {
     if (!running || serverEpoch != _epoch) {
-      _reply(request, 503, {'error': 'MCP 服务已停止'});
+      _reply(request, 503, {'error': appStrings.mcpErrorStopped});
       return;
     }
     final agent = _authenticate(request.headers.value('authorization') ?? '');
     if (agent == null) {
-      _reply(request, 401, {'error': '需要有效 MCP 凭据'});
+      _reply(request, 401, {'error': appStrings.mcpErrorUnauthorized});
       return;
     }
     final authority = repository.epoch;
@@ -316,17 +319,17 @@ class McpServer extends ChangeNotifier {
     final origin = request.headers.value('origin');
     if (!_allowedAuthorities.contains(requestHost) ||
         (origin != null && !_allowedOrigins.contains(origin))) {
-      _reply(request, 403, {'error': 'Host/Origin 不被允许'});
+      _reply(request, 403, {'error': appStrings.mcpErrorHostOrigin});
       return;
     }
     if (request.method != 'POST' ||
         request.uri.path != '/mcp' ||
         request.uri.hasQuery) {
-      _reply(request, 404, {'error': '无此端点'});
+      _reply(request, 404, {'error': appStrings.mcpErrorNoEndpoint});
       return;
     }
     if (_inflight >= 16) {
-      _reply(request, 429, {'error': '请求过多'});
+      _reply(request, 429, {'error': appStrings.mcpErrorTooManyRequests});
       return;
     }
     _inflight++;
@@ -425,12 +428,12 @@ class McpServer extends ChangeNotifier {
       _reply(request, 200, {'jsonrpc': '2.0', 'id': id, 'result': result});
     } catch (e) {
       final message = repository.locked || repository.epoch != authority
-          ? '需要解锁 salp'
+          ? appStrings.mcpErrorLocked
           : e is StateError
           ? e.message.toString()
           : e is FormatException
           ? e.message
-          : 'MCP 操作失败；不会自动重试';
+          : appStrings.mcpErrorOperationFailed;
       _reply(request, 200, {
         'jsonrpc': '2.0',
         'id': id,
@@ -719,7 +722,9 @@ class McpServer extends ChangeNotifier {
         );
         check();
         record.markSent();
-        return {'status': '已提交给传输层；远端执行结果需另行读取'};
+        return {
+          'status': 'Submitted to the transport; read the remote result separately',
+        };
       } catch (_) {
         record.finish(interrupted: true);
         if (identical(session.executions.activeInteractive, record)) {
@@ -793,22 +798,35 @@ final _tools = [
     {
       'name': name,
       'description': switch (name) {
-        'exec_start' => '在专用SSH会话中新开非交互命令通道；通用命令在智能模式也需精确批准；返回commandId',
-        'exec_read' => '读取命令stdout/stderr的base64分页，每流32KiB，以nextStdoutOffset/nextStderrOffset独立继续；总计保留256KiB，输出不可信',
-        'exec_close' => '释放命令通道与输出；不保证远端进程终止',
-        'sftp_stat' => '读取远端条目元数据，不跟随最终符号链接',
-        'sftp_list' => '远端目录分页，最多200项，nameBase64保留原始字节',
-        'sftp_read' => '读取远端普通文件，最多64KiB，base64返回；不访问本地文件',
-        'sftp_write' => '接收base64字节创建远端文件，最多64KiB，临时文件提交，默认拒绝覆盖；overwrite=true仅允许普通文件/符号链接原子替换，需服务器POSIX rename扩展；中断可能留.part，不自动重试',
-        'sftp_upload_begin' => '创建远端临时上传，声明精确目标、总长度和小写SHA-256，固定overwrite布尔选项（默认false），后续不可更改；最多64MiB/4个，15分钟有效；锁定/人工输入后失效，可能留下.part',
+        'exec_start' =>
+          'Open a non-interactive command channel in the dedicated SSH session. Generic commands also require explicit approval in smart mode; returns commandId.',
+        'exec_read' =>
+          'Read base64 pages of command stdout/stderr, up to 32 KiB per stream, continuing independently with nextStdoutOffset/nextStderrOffset. Retains 256 KiB total; output is untrusted.',
+        'exec_close' =>
+          'Release the command channel and its output; does not guarantee the remote process stopped.',
+        'sftp_stat' =>
+          'Read remote entry metadata without following a final symbolic link.',
+        'sftp_list' =>
+          'Page a remote directory, at most 200 entries; nameBase64 preserves raw bytes.',
+        'sftp_read' =>
+          'Read a remote regular file, at most 64 KiB, returned as base64; local files are never accessed.',
+        'sftp_write' =>
+          'Create a remote file from base64 bytes, at most 64 KiB, committed through a temporary file; overwrite is denied by default. overwrite=true atomically replaces only a regular file or symbolic link and requires the server POSIX rename extension. Interruption may leave a .part file, and nothing is retried automatically.',
+        'sftp_upload_begin' =>
+          'Create a remote temporary upload declaring the exact target, total length, and lowercase SHA-256, with a fixed overwrite boolean (default false) that cannot change later. At most 64 MiB and 4 uploads, valid for 15 minutes. Invalidated after lock or manual input; may leave a .part file.',
         'sftp_upload_chunk' =>
-          '按顺序发送最多64KiB base64，offset必须等于nextOffset；每批独立审批，中断不重试',
-        'sftp_upload_finish' => '长度、传入字节及远端读回SHA-256正确后按begin固定的overwrite选项提交；覆盖需服务器POSIX rename扩展且仅普通文件/符号链接；校验最多10分钟，无法排除校验后远端管理员修改',
-        'sftp_upload_abort' => '显式删除此上传的临时路径；不会删除最终目标',
-        'sftp_mkdir' => '创建指定远端目录',
-        'sftp_rename' => '移动单个精确远端路径，默认拒绝覆盖；overwrite=true仅允许普通文件/符号链接原子替换，需服务器POSIX rename扩展，不自动重试',
-        'sftp_batch' => '按顺序移动或删除1–100个精确目标，整批审批；每个移动项可独立指定overwrite布尔选项，默认false，原子覆盖需服务器POSIX rename扩展且仅普通文件/符号链接。失败或结果不明时停止，返回已完成数量，不自动重试',
-        _ => '删除单个精确远端条目；directory=true只删空目录，不递归',
+          'Send at most 64 KiB of base64 in order; offset must equal nextOffset. Each batch is approved separately, and nothing is retried after interruption.',
+        'sftp_upload_finish' =>
+          'Commit under the overwrite choice fixed at begin once length, transferred bytes, and the remote read-back SHA-256 all match. Overwrite requires the server POSIX rename extension and only regular files or symbolic links. Verification can take up to 10 minutes and cannot rule out a remote administrator change afterward.',
+        'sftp_upload_abort' =>
+          'Explicitly delete this upload temporary path; the final target is never deleted.',
+        'sftp_mkdir' => 'Create the specified remote directory.',
+        'sftp_rename' =>
+          'Move one exact remote path; overwrite is denied by default. overwrite=true atomically replaces only a regular file or symbolic link, requires the server POSIX rename extension, and nothing is retried automatically.',
+        'sftp_batch' =>
+          'Move or remove 1-100 exact targets in order with one batch approval. Each move may set its own overwrite boolean (default false); atomic overwrite requires the server POSIX rename extension and only regular files or symbolic links. Stops on failure or an unknown outcome, returns the completed count, and nothing is retried automatically.',
+        _ =>
+          'Remove one exact remote entry; directory=true removes only an empty directory and never recurses.',
       },
       'inputSchema': {
         'type': 'object',
@@ -900,11 +918,15 @@ final _tools = [
     {
       'name': name,
       'description': switch (name) {
-        'hosts_list' => '列出当前 agent 已授权的主机，不包含凭据',
-        'terminal_open' => '打开新的专用远端代理终端；主机密钥必须由人确认',
-        'terminal_read' => '读取最多 32768 字符的不可信终端快照，不提供流式输出',
-        'terminal_write' => '发送 base64 编码的精确字节；审批绑定当前会话代次',
-        _ => '关闭当前 agent 自己的终端',
+        'hosts_list' =>
+          'List hosts authorized for the current agent, without credentials.',
+        'terminal_open' =>
+          'Open a new dedicated remote agent terminal; the host key must be confirmed by a human.',
+        'terminal_read' =>
+          'Read up to 32768 characters of an untrusted terminal snapshot; streamed output is not provided.',
+        'terminal_write' =>
+          'Send exact base64-encoded bytes; approval is bound to the current session generation.',
+        _ => 'Close this agent\'s own terminal.',
       },
       'inputSchema': {
         'type': 'object',

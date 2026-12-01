@@ -4,6 +4,7 @@ import '../core/background.dart';
 import '../core/background_service.dart';
 import '../core/platform_files.dart';
 import '../core/repository.dart';
+import '../l10n/localization.dart';
 import 'background_surface.dart';
 import 'settings_components.dart';
 
@@ -20,7 +21,7 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
   late final url = TextEditingController(
     text: widget.repository.appearance.value.background.url,
   );
-  String? error;
+  Object? error;
   bool busy = false;
   int generation = 0;
   @override
@@ -41,7 +42,9 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
     } catch (e) {
       if (mounted && current == generation) {
         setState(
-          () => error = e is FormatException ? e.message : '背景未更新，已保留原图片',
+          () => error = e is FormatException
+              ? e
+              : LocalizedException((l10n) => l10n.auxBackgroundUpdateFailed),
         );
       }
     } finally {
@@ -53,10 +56,11 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: widget.repository.appearance,
     builder: (context, appearance, _) {
+      final l10n = context.l10n;
       final settings = appearance.background;
       return SettingsGroup(
-        title: '自定义背景',
-        description: '图片保存在本机。在线图片仅在点击应用时下载。',
+        title: l10n.auxBackgroundTitle,
+        description: l10n.auxBackgroundDescription,
         children: [
           Wrap(
             spacing: 8,
@@ -71,33 +75,33 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
                     await service.fromStream(selected.readAsByteStream());
                   }
                 }),
-                child: const Text('选择本机图片'),
+                child: Text(l10n.auxBackgroundChooseImage),
               ),
               TextButton(
                 onPressed: () => perform(service.clear),
-                child: const Text('移除背景'),
+                child: Text(l10n.auxBackgroundRemove),
               ),
             ],
           ),
           TextField(
             key: const Key('background-url'),
             controller: url,
-            decoration: const InputDecoration(
-              labelText: '在线图片 URL',
-              hintText: 'https://…/image.png',
+            decoration: InputDecoration(
+              labelText: l10n.auxBackgroundUrlLabel,
+              hintText: l10n.auxBackgroundUrlHint,
             ),
           ),
           Align(
             alignment: Alignment.centerRight,
             child: FilledButton(
               onPressed: () => perform(() => service.fromUrl(url.text)),
-              child: const Text('应用在线图片'),
+              child: Text(l10n.auxBackgroundApplyUrl),
             ),
           ),
-          if (busy) const Text('正在读取与验证图片…'),
+          if (busy) Text(l10n.auxBackgroundLoading),
           if (error != null)
             Text(
-              error!,
+              '$error',
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           if (settings.enabled) ...[
@@ -106,11 +110,13 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
               child: BackgroundSurface(
                 repository: widget.repository,
                 terminal: settings.scope == BackgroundScope.terminal,
-                child: const Center(child: Text('背景预览 · Terminal 0123456789')),
+                child: Center(child: Text(l10n.auxBackgroundPreview)),
               ),
             ),
             SettingsRow(
-              label: '不透明度 ${(settings.opacity * 100).round()}%',
+              label: l10n.auxBackgroundOpacity(
+                (settings.opacity * 100).round(),
+              ),
               control: Slider(
                 value: settings.opacity,
                 onChanged: (v) => perform(
@@ -119,7 +125,7 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
               ),
             ),
             SettingsRow(
-              label: '模糊 ${settings.blur.round()} px',
+              label: l10n.auxBackgroundBlur(settings.blur.round()),
               control: Slider(
                 value: settings.blur,
                 max: 24,
@@ -136,9 +142,11 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
                     (s) => DropdownMenuItem(
                       value: s,
                       child: Text(switch (s) {
-                        BackgroundScope.workspace => '工作台',
-                        BackgroundScope.terminal => '终端',
-                        BackgroundScope.both => '工作台与终端',
+                        BackgroundScope.workspace =>
+                          l10n.auxBackgroundScopeWorkspace,
+                        BackgroundScope.terminal =>
+                          l10n.auxBackgroundScopeTerminal,
+                        BackgroundScope.both => l10n.auxBackgroundScopeBoth,
                       }),
                     ),
                   )
@@ -157,9 +165,9 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
                     (s) => DropdownMenuItem(
                       value: s,
                       child: Text(switch (s) {
-                        BackgroundFit.cover => '填充',
-                        BackgroundFit.contain => '适应',
-                        BackgroundFit.tile => '平铺',
+                        BackgroundFit.cover => l10n.auxBackgroundFitCover,
+                        BackgroundFit.contain => l10n.auxBackgroundFitContain,
+                        BackgroundFit.tile => l10n.auxBackgroundFitTile,
                       }),
                     ),
                   )

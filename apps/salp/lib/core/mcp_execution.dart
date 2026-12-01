@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 // ignore: implementation_imports
 import 'package:xterm/src/utils/unicode_v11.dart' show unicodeV11;
 
+import '../l10n/localization.dart';
 import 'host.dart';
 import 'mcp_identity.dart';
 
@@ -81,18 +82,20 @@ class McpExecutionRecord extends ChangeNotifier {
 
   String get resultLabel {
     if (interactive) {
-      return '${interrupted
-          ? '传输中断'
+      final state = interrupted
+          ? appStrings.mcpExecutionInterrupted
           : sent
-          ? '已发送'
-          : '发送中'} · 交互输出区段，命令完成状态未知';
+          ? appStrings.mcpExecutionSent
+          : appStrings.mcpExecutionSending;
+      return '$state · ${appStrings.mcpExecutionInteractiveUnknown}';
     }
-    if (!finished) return '等待执行结果…';
-    return '${interrupted
-        ? '中断 · 结果未知'
+    if (!finished) return appStrings.mcpExecutionWaiting;
+    final outcome = interrupted
+        ? appStrings.mcpExecutionInterruptedUnknown
         : exitCode == null
-        ? '退出状态未知'
-        : '${exitCode == 0 ? '✓' : '✗'} exit $exitCode'} · ${_clock.elapsedMilliseconds}ms';
+        ? appStrings.mcpExecutionExitUnknown
+        : '${exitCode == 0 ? '✓' : '✗'} ${appStrings.mcpExecutionExit(exitCode!)}';
+    return '$outcome · ${_clock.elapsedMilliseconds}ms';
   }
 
   String framed({int columns = 80}) {
@@ -116,11 +119,13 @@ class McpExecutionRecord extends ChangeNotifier {
       return lines;
     }
 
-    final header = wrap('AI #$sequence · ${client.display}');
+    final header = wrap(
+      appStrings.mcpExecutionHeader(sequence, client.display),
+    );
     final body = [
       ...header.skip(1),
       ...wrap(output),
-      if (truncated) '… 输出已截断（256 KiB）',
+      if (truncated) '… ${appStrings.mcpExecutionTruncated}',
     ];
     final label = header.first;
     return '${wrap(command).join('\n')}\n╭─ $label\n'

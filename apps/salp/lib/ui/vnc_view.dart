@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:xterm/ui.dart';
 
 import '../core/vnc.dart';
+import '../l10n/localization.dart';
 
 class VncView extends StatefulWidget {
   const VncView({super.key, required this.session, this.workspaceActions});
@@ -211,7 +212,9 @@ class _VncViewState extends State<VncView> {
               Text('${session.width}×${session.height}'),
               if (widget.workspaceActions != null) widget.workspaceActions!,
               IconButton(
-                tooltip: keyboardShown ? '隐藏键盘' : '显示键盘',
+                tooltip: keyboardShown
+                    ? context.l10n.auxVncHideKeyboard
+                    : context.l10n.auxVncShowKeyboard,
                 onPressed: session.connected && !session.locked
                     ? toggleKeyboard
                     : null,
@@ -352,9 +355,12 @@ class _VncViewState extends State<VncView> {
               ],
             ),
           ),
-        const Padding(
-          padding: EdgeInsets.all(6),
-          child: Text('画面按窗口缩放 · 不同步剪贴板或重定向文件', style: TextStyle(fontSize: 11)),
+        Padding(
+          padding: const EdgeInsets.all(6),
+          child: Text(
+            context.l10n.auxVncScaleNote,
+            style: const TextStyle(fontSize: 11),
+          ),
         ),
       ],
     );

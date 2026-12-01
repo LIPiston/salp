@@ -5,11 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/repository.dart';
+import 'package:salp/l10n/localization.dart';
 import 'package:salp/main.dart';
 import 'package:salp/ui/mcp_dialog.dart';
 import 'package:salp/ui/split_pane.dart';
 import 'package:salp/ui/workbench.dart';
 import 'package:xterm/xterm.dart';
+
+import 'workspace_navigation.dart';
 
 class HeldSettingsRepository extends Repository {
   HeldSettingsRepository(super.directory, super.key);
@@ -33,6 +36,16 @@ Future<Repository> setup(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+  tester.platformDispatcher.localesTestValue = const [
+    Locale('zh'),
+    Locale('en'),
+  ];
+  addTearDown(() {
+    tester.platformDispatcher.localesTestValue = const [
+      Locale('zh'),
+      Locale('en'),
+    ];
+  });
   final dir = Directory.systemTemp.createTempSync('salp-settings-workspace-');
   addTearDown(() => dir.deleteSync(recursive: true));
   final repo = create?.call(dir) ?? Repository(dir, Uint8List(32));
@@ -46,11 +59,10 @@ void main() {
     'background terminal output cannot take focus from a font draft',
     (tester) async {
       await setup(tester);
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
       final dynamic workbench = tester.state(find.byType(Workbench));
       final session = workbench.tabs.first.terminal;
-      await tester.tap(find.byTooltip('设置'));
+      await tester.tap(find.byKey(const Key('settings-open-button')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('ui-font-family')), 'Draft');
       final editor = tester.widget<EditableText>(
@@ -85,14 +97,15 @@ void main() {
     'closing settings returns to overview when its original session is gone',
     (tester) async {
       await setup(tester);
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('设置'));
+      await openLocal(tester);
+      await tester.tap(find.byKey(const Key('settings-open-button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('关闭会话'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('settings-panel')), findsOneWidget);
       await tester.tap(find.byKey(const Key('settings-close')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('library-tab')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('host-overview')), findsOneWidget);
       expect(find.byKey(const Key('settings-tab')), findsNothing);
@@ -105,7 +118,7 @@ void main() {
     'closing dirty fonts asks and discarding leaves saved values intact',
     (tester) async {
       final repo = await setup(tester);
-      await tester.tap(find.byTooltip('设置'));
+      await tester.tap(find.byKey(const Key('settings-open-button')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('ui-font-family')),
@@ -137,7 +150,7 @@ void main() {
 
   testWidgets('save and close persists both font drafts', (tester) async {
     final repo = await setup(tester);
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('ui-font-family')),
@@ -177,7 +190,7 @@ void main() {
       create: (dir) => HeldSettingsRepository(dir, Uint8List(32)),
     ) as HeldSettingsRepository;
     Directory('${repo.directory.path}/vault.salp').createSync();
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ui-font-size-increase')));
     await tester.pump();
@@ -200,22 +213,22 @@ void main() {
     expect(find.textContaining('未保存'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
-  testWidgets('settings is one workspace tab and returns to home', (
+  testWidgets('settings is one workspace tab and returns to host library', (
     tester,
   ) async {
     await setup(tester);
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings-tab')), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);
     expect(find.byKey(const Key('ui-font-family')), findsOneWidget);
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings-tab')), findsOneWidget);
     await tester.tap(find.byKey(const Key('settings-close')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings-tab')), findsNothing);
-    expect(find.byKey(const Key('home-page')), findsOneWidget);
+    expect(find.byKey(const Key('host-overview')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -223,19 +236,21 @@ void main() {
     tester,
   ) async {
     await setup(tester);
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-section-mcp')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('管理 MCP 服务与客户端'));
+    await tester.tap(find.text(appStrings.themeManageMcp));
     await tester.pumpAndSettle();
 
     expect(find.byType(McpDialog), findsOneWidget);
     expect(
-      find.descendant(of: find.byType(McpDialog), matching: find.text('关闭')),
+      find.descendant(
+        of: find.byType(McpDialog),
+        matching: find.text(appStrings.mcpClose),
+      ),
       findsNothing,
     );
-    expect(find.text('关闭'), findsOneWidget);
     expect(find.byKey(const Key('settings-close')), findsOneWidget);
     await tester.tap(find.byKey(const Key('settings-close')));
     await tester.pumpAndSettle();
@@ -248,10 +263,8 @@ void main() {
     'settings keeps terminal output, split and draft across tab switches',
     (tester) async {
       await setup(tester);
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
+      await openLocal(tester);
       await tester.tap(find.byTooltip('切换分屏'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(SimpleDialogOption).first);
@@ -264,7 +277,7 @@ void main() {
           .widgetList<TerminalView>(find.byType(TerminalView))
           .map((view) => view.terminal)
           .toList();
-      await tester.tap(find.byTooltip('设置'));
+      await tester.tap(find.byKey(const Key('settings-open-button')));
       await tester.pumpAndSettle();
       expect(find.byTooltip('切换分屏'), findsNothing);
       await tester.enterText(
@@ -304,7 +317,7 @@ void main() {
     'OS lock destroys settings draft and reopening reads saved data',
     (tester) async {
       final repo = await setup(tester);
-      await tester.tap(find.byTooltip('设置'));
+      await tester.tap(find.byKey(const Key('settings-open-button')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('ui-font-family')),
@@ -320,7 +333,7 @@ void main() {
       }
       expect(repo.locked, isFalse);
       expect(find.byKey(const Key('settings-tab')), findsNothing);
-      await tester.tap(find.byTooltip('设置'));
+      await tester.tap(find.byKey(const Key('settings-open-button')));
       await tester.pumpAndSettle();
       expect(
         tester

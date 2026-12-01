@@ -8,6 +8,7 @@ import '../core/repository.dart';
 import '../core/sync.dart';
 import '../core/sync_service.dart';
 import '../core/sensitive_authentication.dart';
+import '../l10n/localization.dart';
 import 'sensitive_authentication.dart';
 import 'sync_restore_dialog.dart';
 import 'settings_components.dart';
@@ -29,13 +30,15 @@ class _SyncDialogState extends State<SyncDialog> {
       if (!didPop) close();
     },
     child: AlertDialog(
-      title: const Text('WebDAV 加密同步'),
+      title: Text(context.l10n.auxSyncTitle),
       content: SizedBox(
         width: 760,
         height: MediaQuery.sizeOf(context).height * .65,
         child: SyncPanel(key: panel, repository: widget.repository),
       ),
-      actions: [TextButton(onPressed: close, child: const Text('关闭'))],
+      actions: [
+        TextButton(onPressed: close, child: Text(context.l10n.auxCommonClose)),
+      ],
     ),
   );
 
@@ -78,7 +81,7 @@ class SyncPanelState extends State<SyncPanel> {
   bool busy = false, reveal = false;
   bool quotaExceeded = false;
   void Function()? revealAuthorization;
-  String? message;
+  Object? message;
 
   @override
   void initState() {
@@ -102,14 +105,6 @@ class SyncPanelState extends State<SyncPanel> {
       master.text.isNotEmpty ||
       remoteMaster.text.isNotEmpty;
 
-  String get status => busy
-      ? '同步处理中…'
-      : hasDraft
-      ? '连接信息尚未提交'
-      : prepared != null
-      ? '预览待确认 · 尚未同步'
-      : '连接配置仅保存在本机';
-
   void _draftChanged() {
     if (!_invalidated && mounted) {
       setState(() {});
@@ -118,7 +113,9 @@ class SyncPanelState extends State<SyncPanel> {
   }
 
   void _checkActive() {
-    if (_invalidated || !mounted) throw StateError('同步页面已关闭');
+    if (_invalidated || !mounted) {
+      throw LocalizedStateError((l10n) => l10n.auxSyncPageClosed);
+    }
     widget.repository.checkAuthority(revealAuthority);
   }
 
@@ -148,20 +145,23 @@ class SyncPanelState extends State<SyncPanel> {
     if (!hasDraft) return true;
     return await showDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('放弃未提交的同步信息？'),
-            content: const Text('关闭不会保存连接配置或连接服务器。'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('继续编辑'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('放弃修改'),
-              ),
-            ],
-          ),
+          builder: (context) {
+            final l10n = context.l10n;
+            return AlertDialog(
+              title: Text(l10n.auxSyncDiscardTitle),
+              content: Text(l10n.auxSyncDiscardBody),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(l10n.auxSyncContinueEditing),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(l10n.auxSyncDiscard),
+                ),
+              ],
+            );
+          },
         ) ==
         true;
   }
@@ -202,14 +202,14 @@ class SyncPanelState extends State<SyncPanel> {
     try {
       _checkActive();
       if (repo.masterPassword == null) {
-        throw const SyncException('请先在安全设置中创建主密码');
+        throw LocalizedException((l10n) => l10n.auxSyncNeedMaster);
       }
       final password = master.text;
       final remotePassword = remoteMaster.text.isEmpty
           ? password
           : remoteMaster.text;
       if (!await MasterPassword.verify(password, repo.masterPassword!)) {
-        throw const SyncException('主密码不正确');
+        throw LocalizedException((l10n) => l10n.auxSyncWrongMaster);
       }
       _checkActive();
       client?.close();
@@ -290,16 +290,16 @@ class SyncPanelState extends State<SyncPanel> {
       setState(() {
         prepared = null;
         choices.clear();
-        message = '同步完成；双方同步前版本已保存在本地加密备份中';
+        message = LocalizedException((l10n) => l10n.auxSyncCompleted);
       });
       succeeded = true;
     } catch (e) {
       if (mounted && !_invalidated) {
         setState(() {
           quotaExceeded = e is SyncQuotaExceeded;
-          message = e is SyncException
-              ? e.toString()
-              : '同步未完成；本地数据与双方备份保留。请重新预览核对远端状态';
+          message = e is SyncException || e is LocalizedException
+              ? e
+              : LocalizedException((l10n) => l10n.auxSyncCommitFailed);
         });
       }
     } finally {
@@ -326,7 +326,7 @@ class SyncPanelState extends State<SyncPanel> {
             path: '${old.path}.next-${DateTime.now().millisecondsSinceEpoch}',
           )
           .toString();
-      message = '已填写新的同步地址。请输入主密码并预览，将当前本地记录发布到新地址；旧地址的全部历史继续保留。其他设备需改用这个新地址，再预览合并其离线修改。';
+      message = LocalizedException((l10n) => l10n.auxSyncMigrated);
     });
   }
 
@@ -343,12 +343,15 @@ class SyncPanelState extends State<SyncPanel> {
       builder: (_) => SyncRestoreDialog(repository: widget.repository),
     );
     if (mounted && restored == true) {
-      setState(() => message = '已恢复本地记录，恢复前版本可撤销；远端尚未修改');
+      setState(
+        () => message = LocalizedException((l10n) => l10n.auxSyncRestored),
+      );
     }
   }
 
   String describe(Object? value) {
-    if (value == null) return '删除此条目';
+    final l10n = context.l10n;
+    if (value == null) return l10n.auxSyncDeletedEntry;
     if (reveal) {
       try {
         revealAuthorization?.call();
@@ -361,9 +364,14 @@ class SyncPanelState extends State<SyncPanel> {
     }
     if (value is Map && value['host'] is Map) {
       final h = value['host'] as Map;
-      return '${h['name']}\n${h['username']}@${h['address']}:${h['port']}\n分组：${h['group']}\n跳板：${h['jumps']}\n凭据已隐藏';
+      return l10n.auxSyncHostSummary(
+        '${h['name']}',
+        '${h['username']}@${h['address']}:${h['port']}',
+        '${h['group']}',
+        '${h['jumps']}',
+      );
     }
-    return '片段内容已隐藏；显示详细内容后可比较';
+    return l10n.auxSyncSnippetHidden;
   }
 
   Future<void> changeReveal(bool value) async {
@@ -396,6 +404,7 @@ class SyncPanelState extends State<SyncPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final draft = prepared;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -410,31 +419,29 @@ class SyncPanelState extends State<SyncPanel> {
                 if (message != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 16),
-                    child: Text(message!, key: const Key('sync-result')),
+                    child: Text('$message', key: const Key('sync-result')),
                   ),
                 if (draft == null) ...[
                   SettingsGroup(
-                    title: 'WebDAV 加密同步',
-                    description: '同步主机、分组、密码、私钥和片段。外观偏好与主机密钥信任保留在本机。',
+                    title: l10n.auxSyncTitle,
+                    description: l10n.auxSyncDescription,
                     children: [
                       TextField(
                         key: const Key('sync-url'),
                         controller: url,
                         enabled: !busy,
-                        decoration: const InputDecoration(
-                          labelText: 'HTTPS 文件地址',
-                          hintText: 'https://example.com/dav/salp.vault',
+                        decoration: InputDecoration(
+                          labelText: l10n.auxSyncUrlLabel,
+                          hintText: l10n.auxSyncUrlHint,
                         ),
                       ),
-                      const Text(
-                        '填写现有目录中的同步地址；应用会创建相邻的加密版本目录。已有旧文件保留原样，请先升级所有设备。',
-                      ),
+                      Text(l10n.auxSyncUrlInfo),
                       TextField(
                         key: const Key('sync-username'),
                         controller: username,
                         enabled: !busy,
-                        decoration: const InputDecoration(
-                          labelText: 'WebDAV 用户名',
+                        decoration: InputDecoration(
+                          labelText: l10n.auxSyncUsernameLabel,
                         ),
                       ),
                       TextField(
@@ -442,58 +449,65 @@ class SyncPanelState extends State<SyncPanel> {
                         controller: credential,
                         enabled: !busy,
                         obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'WebDAV 密码或应用密码',
+                        decoration: InputDecoration(
+                          labelText: l10n.auxSyncPasswordLabel,
                         ),
                       ),
-                      const Text('连接配置仅保存在本机加密保险库。服务器只能看到加密文件的大小和修改时间。'),
+                      Text(l10n.auxSyncCredentialNote),
                     ],
                   ),
                   SettingsGroup(
-                    title: '准备同步',
-                    description: '点击“保存连接并预览”会保存上方配置，并连接服务器读取加密记录。',
+                    title: l10n.auxSyncPrepareTitle,
+                    description: l10n.auxSyncPrepareDescription,
                     children: [
                       TextField(
                         key: const Key('sync-master'),
                         controller: master,
                         enabled: !busy,
                         obscureText: true,
-                        decoration: const InputDecoration(labelText: '应用主密码'),
+                        decoration: InputDecoration(
+                          labelText: l10n.auxSyncMasterLabel,
+                        ),
                       ),
                       TextField(
                         key: const Key('sync-remote-master'),
                         controller: remoteMaster,
                         enabled: !busy,
                         obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: '远端新主密码（通常留空）',
+                        decoration: InputDecoration(
+                          labelText: l10n.auxSyncRemoteMasterLabel,
                         ),
                       ),
-                      const Text(
-                        '其他设备更改主密码后，在此输入新密码；同步成功后本机也会改用新密码。主密码不会保存或发送给服务器。',
-                      ),
+                      Text(l10n.auxSyncMasterNote),
                     ],
                   ),
                 ] else ...[
                   SettingsGroup(
-                    title: '同步预览',
+                    title: l10n.auxSyncPreviewTitle,
                     children: [
                       Text(
-                        '${draft.local.length} 项本地记录 · ${draft.remote.length} 项远端记录 · ${draft.merge.conflicts.length} 项冲突',
+                        l10n.auxSyncPreviewSummary(
+                          draft.local.length,
+                          draft.remote.length,
+                          draft.merge.conflicts.length,
+                        ),
                       ),
-                      const Text('独立修改会自动合并。冲突必须逐项选择，上传前会保存双方加密备份。'),
+                      Text(l10n.auxSyncPreviewNote),
                       if (draft.hasMultipleBranches)
                         Text(
-                          '${draft.branchLabel}\n左侧为本地及已确认的合并结果；右侧为本次远端分支。尚余 ${draft.remainingBranches} 个分支，全部确认后才上传。',
+                          l10n.auxSyncBranchInfo(
+                            draft.branchLabel,
+                            draft.remainingBranches,
+                          ),
                         ),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('显示详细内容（含密码、私钥）'),
+                        title: Text(l10n.auxSyncReveal),
                         value: reveal,
                         onChanged: busy ? null : changeReveal,
                       ),
                       if (draft.merge.conflicts.isEmpty)
-                        const Text('没有冲突，可以同步'),
+                        Text(l10n.auxSyncNoConflicts),
                     ],
                   ),
                   for (final conflict in draft.merge.conflicts)
@@ -503,7 +517,9 @@ class SyncPanelState extends State<SyncPanel> {
                         LayoutBuilder(
                           builder: (context, constraints) {
                             final left = _version(
-                              draft.hasMultipleBranches ? '本地与已确认分支' : '本地版本',
+                              draft.hasMultipleBranches
+                                  ? l10n.auxSyncLocalConfirmed
+                                  : l10n.auxSyncLocalVersion,
                               conflict.local,
                             );
                             final right = _version(
@@ -533,18 +549,22 @@ class SyncPanelState extends State<SyncPanel> {
                         DropdownButton<SyncChoice>(
                           value: choices[conflict.key],
                           isExpanded: true,
-                          hint: const Text('选择保留版本'),
+                          hint: Text(l10n.auxSyncChooseVersion),
                           items: [
                             DropdownMenuItem(
                               value: SyncChoice.local,
                               child: Text(
-                                draft.hasMultipleBranches ? '保留当前合并结果' : '保留本地',
+                                draft.hasMultipleBranches
+                                    ? l10n.auxSyncKeepMerged
+                                    : l10n.auxSyncKeepLocal,
                               ),
                             ),
                             DropdownMenuItem(
                               value: SyncChoice.remote,
                               child: Text(
-                                draft.hasMultipleBranches ? '采用此分支' : '保留远端',
+                                draft.hasMultipleBranches
+                                    ? l10n.auxSyncTakeBranch
+                                    : l10n.auxSyncKeepRemote,
                               ),
                             ),
                           ],
@@ -557,7 +577,7 @@ class SyncPanelState extends State<SyncPanel> {
                     ),
                 ],
                 SettingsGroup(
-                  title: '本地加密备份',
+                  title: l10n.auxSyncBackupTitle,
                   children: [
                     if ([
                       'local',
@@ -568,11 +588,11 @@ class SyncPanelState extends State<SyncPanel> {
                         alignment: Alignment.centerLeft,
                         child: OutlinedButton(
                           onPressed: busy ? null : restoreBackup,
-                          child: const Text('恢复同步备份'),
+                          child: Text(l10n.auxSyncRestoreBackup),
                         ),
                       )
                     else
-                      const Text('暂无记录。同步前会保存双方版本，恢复仅修改本机记录。'),
+                      Text(l10n.auxSyncNoBackup),
                   ],
                 ),
               ],
@@ -589,7 +609,7 @@ class SyncPanelState extends State<SyncPanel> {
               if (quotaExceeded)
                 TextButton(
                   onPressed: busy ? null : migrateAddress,
-                  child: const Text('迁移到新同步地址'),
+                  child: Text(l10n.auxSyncMigrate),
                 ),
               if (draft != null)
                 TextButton(
@@ -605,7 +625,7 @@ class SyncPanelState extends State<SyncPanel> {
                           revealAuthorization = null;
                           widget.onChanged?.call();
                         }),
-                  child: const Text('重新预览'),
+                  child: Text(l10n.auxSyncReprepare),
                 ),
               FilledButton(
                 onPressed: busy
@@ -618,12 +638,12 @@ class SyncPanelState extends State<SyncPanel> {
                     : commit,
                 child: Text(
                   busy
-                      ? '处理中…'
+                      ? l10n.auxSyncBusy
                       : draft == null
-                      ? '保存连接并预览'
+                      ? l10n.auxSyncPrepare
                       : draft.remainingBranches > 0
-                      ? '确认并处理下一分支'
-                      : '同步已确认的版本',
+                      ? l10n.auxSyncNextBranch
+                      : l10n.auxSyncCommit,
                 ),
               ),
             ],

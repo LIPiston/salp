@@ -3,6 +3,7 @@ import 'workspace_navigation.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:salp/ui/host_library.dart';
 import 'package:salp/ui/workbench.dart';
 import 'package:salp/ui/home_page.dart';
 import 'package:xterm/xterm.dart';
@@ -50,7 +51,9 @@ void main() {
 
   testWidgets('quick switch all hosts opens host management', (tester) async {
     await setup(tester);
-    await tester.tap(find.byTooltip('快速切换（Ctrl+Shift+K）'));
+    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ctrl+Shift+K'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('全部主机'));
     await tester.pumpAndSettle();
@@ -65,8 +68,9 @@ void main() {
     await navigate(tester, '主机');
     await tester.tap(find.byTooltip('本地终端'));
     await tester.pumpAndSettle();
+    await openLocal(tester);
     final terminal = tester.widget<TerminalView>(find.byType(TerminalView));
-    await tester.tap(find.byTooltip('关闭主机'));
+    await tester.tap(find.byTooltip('关闭会话').first);
     await tester.pumpAndSettle();
     expect(find.byType(TerminalView), findsOneWidget);
     expect(
@@ -76,18 +80,21 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('settings returns home when its original page tab was closed', (
+  testWidgets('settings stays a singleton and returns to its origin', (
     tester,
   ) async {
     await setup(tester);
     await navigate(tester, '密钥');
-    await tester.tap(find.byTooltip('设置'));
+    expect(find.text('密钥管理'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('关闭密钥'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('settings-close')));
+    expect(find.byKey(const Key('settings-tab')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings-tab-close')));
     await tester.pumpAndSettle();
-    expect(find.text('近期连接'), findsOneWidget);
+    expect(find.text('密钥管理'), findsOneWidget);
+    expect(find.byKey(const Key('settings-tab')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -100,7 +107,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('选择分屏会话'));
     await tester.pumpAndSettle();
-    expect(find.text('从主机新建另一会话'), findsOneWidget);
+    expect(find.text('从主机库新建会话'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets('home remains a visible unclosable tab with no sessions', (
@@ -113,7 +120,9 @@ void main() {
       find.descendant(of: home, matching: find.byIcon(Icons.close)),
       findsNothing,
     );
-    expect(find.text('近期连接'), findsOneWidget);
+    await tester.tap(home);
+    await tester.pumpAndSettle();
+    expect(find.text('最近连接'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -139,7 +148,7 @@ void main() {
         .widgetList<TerminalView>(find.byType(TerminalView))
         .map((view) => view.terminal)
         .toList();
-    state.showOverview();
+    state.openLibrary(LibrarySection.hosts);
     await tester.pumpAndSettle();
     state.selectTab(state.tabs.last);
     await tester.pumpAndSettle();
@@ -206,8 +215,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('切换分屏'));
     await tester.pumpAndSettle();
-    expect(find.text('从主机新建另一会话'), findsOneWidget);
-    await tester.tap(find.text('从主机新建另一会话'));
+    expect(find.text('从主机库新建会话'), findsOneWidget);
+    await tester.tap(find.text('从主机库新建会话'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
     expect(workspaceTabs, findsOneWidget);

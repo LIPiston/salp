@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/host_search.dart';
+import '../l10n/localization.dart';
 
 class QuickSwitchItem {
   const QuickSwitchItem({
@@ -76,6 +77,7 @@ class _QuickSwitchDialogState extends State<QuickSwitchDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final results = _results;
     return Dialog(
@@ -99,10 +101,13 @@ class _QuickSwitchDialogState extends State<QuickSwitchDialog> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text('快速切换', style: theme.textTheme.titleLarge),
+                      child: Text(
+                        l10n.auxQuickSwitchTitle,
+                        style: theme.textTheme.titleLarge,
+                      ),
                     ),
                     IconButton(
-                      tooltip: '关闭快速切换',
+                      tooltip: l10n.auxQuickSwitchClose,
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.close),
                     ),
@@ -122,16 +127,16 @@ class _QuickSwitchDialogState extends State<QuickSwitchDialog> {
                     if (_scroll.hasClients) _scroll.jumpTo(0);
                   },
                   onSubmitted: (_) => _activate(),
-                  decoration: const InputDecoration(
-                    hintText: '搜索会话、主机或操作',
-                    prefixIcon: Icon(Icons.search),
+                  decoration: InputDecoration(
+                    hintText: l10n.auxQuickSwitchSearch,
+                    prefixIcon: const Icon(Icons.search),
                   ),
                 ),
               ),
               const SizedBox(height: 12),
               Expanded(
                 child: results.isEmpty
-                    ? const Center(child: Text('没有匹配项，试试名称、地址或分组'))
+                    ? Center(child: Text(l10n.auxQuickSwitchNoMatches))
                     : ListView.builder(
                         controller: _scroll,
                         itemCount: results.length,
@@ -168,7 +173,7 @@ class _QuickSwitchDialogState extends State<QuickSwitchDialog> {
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
-                  '↑ ↓ 选择 · Enter 打开 · Esc 关闭',
+                  l10n.auxQuickSwitchFooter,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

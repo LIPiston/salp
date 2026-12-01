@@ -15,10 +15,20 @@ Future<void> useSurface(WidgetTester tester, Size size) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+  tester.platformDispatcher.localesTestValue = const [
+    Locale('zh'),
+    Locale('en'),
+  ];
+  addTearDown(() {
+    tester.platformDispatcher.localesTestValue = const [
+      Locale('zh'),
+      Locale('en'),
+    ];
+  });
 }
 
 Future<void> openSettings(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('设置'));
+  await tester.tap(find.byKey(const Key('settings-open-button')));
   await tester.pumpAndSettle();
   expect(find.byKey(const Key('settings-panel')), findsOneWidget);
 }
@@ -60,6 +70,7 @@ class DelayedAppearanceRepository extends Repository {
 void main() {
   for (final size in [
     const Size(390, 844),
+    const Size(640, 800),
     const Size(800, 600),
     const Size(1440, 900),
   ]) {
@@ -71,15 +82,7 @@ void main() {
       repo.appearance.value = const AppearanceSettings(uiFontSize: 18);
       await tester.pumpWidget(SalpRepositoryApp(repository: repo));
       await tester.pumpAndSettle();
-      if (size.width < 760) {
-        await tester.tap(find.byTooltip('导航菜单'));
-        await tester.pumpAndSettle();
-        await tester.ensureVisible(find.widgetWithText(ListTile, '设置'));
-        await tester.tap(find.widgetWithText(ListTile, '设置'));
-        await tester.pumpAndSettle();
-      } else {
-        await openSettings(tester);
-      }
+      await openSettings(tester);
       for (final section in [
         'appearance',
         'terminal',
@@ -184,6 +187,45 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('reset clears fonts but keeps language and status hints', (
+    tester,
+  ) async {
+    await useSurface(tester, const Size(1440, 900));
+    final directory = Directory.systemTemp.createTempSync('salp-reset-keep-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final repository = Repository(directory, Uint8List(32));
+    repository.appearance.value = const AppearanceSettings(
+      language: 'zh',
+      showStatusBarHints: true,
+      uiFontFamily: 'Saved Sans',
+      terminalFontFamily: 'Saved Mono',
+    );
+    await tester.pumpWidget(SalpRepositoryApp(repository: repository));
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+    await openSection(tester, 'appearance');
+    await tester.ensureVisible(find.byKey(const Key('appearance-reset')));
+    await tester.tap(find.byKey(const Key('appearance-reset')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '确认'));
+    for (var attempt = 0; attempt < 100; attempt++) {
+      await tester.pump();
+      if (repository.appearance.value.uiFontFamily == null &&
+          repository.appearance.value.terminalFontFamily == null) {
+        break;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(repository.appearance.value.uiFontFamily, isNull);
+    expect(repository.appearance.value.terminalFontFamily, isNull);
+    expect(repository.appearance.value.language, 'zh');
+    expect(repository.appearance.value.showStatusBarHints, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('failed reset restores both committed font fields', (
     tester,
@@ -303,6 +345,7 @@ void main() {
       );
       await openSection(tester, 'appearance');
       expect(find.text('石墨青绿'), findsOneWidget);
+      expect(find.text('Termius 蓝灰'), findsOneWidget);
       expect(find.text('深岩天青'), findsOneWidget);
       expect(find.text('暗夜琥珀'), findsOneWidget);
 

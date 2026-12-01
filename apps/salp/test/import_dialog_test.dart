@@ -8,6 +8,8 @@ import 'package:salp/core/host.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/ui/import_dialog.dart';
 
+import 'support/localized_app.dart';
+
 final class _ChosenFile extends PlatformFile {
   _ChosenFile(this.file);
   final File file;
@@ -73,7 +75,7 @@ void main() {
         ),
       );
       await tester.pumpWidget(
-        MaterialApp(
+        localizedTestApp(
           home: Scaffold(body: ImportDialog(repository: repo)),
         ),
       );
@@ -140,7 +142,7 @@ void main() {
           );
         });
         await tester.pumpWidget(
-          MaterialApp(
+          localizedTestApp(
             home: Scaffold(body: ImportDialog(repository: repo)),
           ),
         );

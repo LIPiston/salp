@@ -1,3 +1,5 @@
+import '../l10n/localization.dart';
+
 /// Local reauthentication policy. These switches never alter vault encryption,
 /// connection authentication, application locking or synchronization passwords.
 enum SensitiveAction {

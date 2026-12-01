@@ -6,6 +6,8 @@ import 'repository.dart';
 import 'sync.dart';
 import 'master_password.dart';
 
+import '../l10n/localization.dart';
+
 class PreparedSync {
   PreparedSync._(
     this.owner,
@@ -42,10 +44,16 @@ class PreparedSync {
   Map<String, dynamic> _branchBase = {};
   bool get hasMultipleBranches => _branches.length > 1;
   String get branchLabel => _branchIds.isEmpty
-      ? '远端'
-      : '远端分支 ${_branch + 1}/${_branches.length}（${_branchIds[_branch].substring(0, 12)}）';
+      ? appStrings.storageSyncRemote
+      : appStrings.storageSyncRemoteBranch(
+          _branch + 1,
+          _branches.length,
+          _branchIds[_branch].substring(0, 12),
+        );
   void acceptBranch(Map<String, SyncChoice> choices) {
-    if (remainingBranches <= 0) throw StateError('没有待处理分支');
+    if (remainingBranches <= 0) {
+      throw LocalizedStateError((l10n) => l10n.storageSyncNoPendingBranch);
+    }
     final resolved = merge.resolve(choices);
     for (final conflict in merge.conflicts) {
       if (choices.containsKey(conflict.key)) _protectedKeys.add(conflict.key);
@@ -103,7 +111,9 @@ class SyncService {
     String password, {
     String? localPassword,
   }) async {
-    if (_busy) throw StateError('同步正在进行');
+    if (_busy) {
+      throw LocalizedStateError((l10n) => l10n.storageSyncInProgress);
+    }
     _busy = true;
     final authority = repository.epoch;
     try {
@@ -111,7 +121,9 @@ class SyncService {
       final verifier = repository.masterPassword;
       if (verifier != null &&
           !await MasterPassword.verify(localPassword ?? password, verifier)) {
-        throw const SyncException('本机主密码不正确');
+        throw LocalizedSyncException(
+          (l10n) => l10n.storageSyncLocalPasswordIncorrect,
+        );
       }
       repository.checkAuthority(authority);
       final local = repository.syncEntries();
@@ -119,8 +131,8 @@ class SyncService {
       final endpoint = client.uri.toString();
       final sameEndpoint = repository.syncEndpoint == endpoint;
       if (sameEndpoint && repository.syncKeyPin.isEmpty) {
-        throw const SyncException(
-          '本机同步历史缺少数据密钥指纹，已停止同步以防替换；本地与远端数据均保留。请使用“迁移到新同步地址”重新初始化',
+        throw LocalizedSyncException(
+          (l10n) => l10n.storageSyncKeyPinMissing,
         );
       }
       final expectedPin = repository.syncKeyPin;
@@ -139,7 +151,9 @@ class SyncService {
 
       repository.checkAuthority(authority);
       if (remote == null && sameEndpoint) {
-        throw const SyncException('远端保险库缺失；已停止同步，本地数据保留。请检查地址和服务器备份');
+        throw LocalizedSyncException(
+          (l10n) => l10n.storageSyncRemoteMissing,
+        );
       }
       final vault = remote == null
           ? await SyncVault.create({}, password)
@@ -147,8 +161,8 @@ class SyncService {
       final keyPin = vault.keyPin;
       repository.checkAuthority(authority);
       if (sameEndpoint && keyPin != repository.syncKeyPin) {
-        throw const SyncException(
-          '远端数据密钥与本机同步历史不一致，已停止同步；本地与远端数据均保留。请检查服务器是否被替换',
+        throw LocalizedSyncException(
+          (l10n) => l10n.storageSyncKeyPinMismatch,
         );
       }
       Repository.validateSyncEntries(vault.entries);
@@ -200,8 +214,8 @@ class SyncService {
               ? vault
               : vault.openRelated(branch.bytes);
         } on SyncException {
-          throw const SyncException(
-            '远端分支数据密钥与本机不一致，已停止同步；所有分支与本地数据均已保留',
+          throw LocalizedSyncException(
+            (l10n) => l10n.storageSyncBranchKeyMismatch,
           );
         }
         repository.checkAuthority(authority);
@@ -227,7 +241,7 @@ class SyncService {
     Map<String, SyncChoice> choices,
   ) async {
     if (_busy || prepared.owner != this || prepared.consumed) {
-      throw StateError('此同步预览已失效');
+      throw LocalizedStateError((l10n) => l10n.storageSyncPreviewStale);
     }
     void check() {
       repository.checkAuthority(prepared.authority);
@@ -236,18 +250,20 @@ class SyncService {
           !equality.equals(prepared.base, repository.syncBase) ||
           prepared.endpoint != repository.syncEndpoint ||
           prepared.expectedPin != repository.syncKeyPin) {
-        throw StateError('主密码或同步历史已变化，请重新生成预览');
+        throw LocalizedStateError((l10n) => l10n.storageSyncStateChanged);
       }
       if (!const DeepCollectionEquality().equals(
         prepared.local,
         repository.syncEntries(),
       )) {
-        throw StateError('本地配置已修改，请重新生成同步预览');
+        throw LocalizedStateError((l10n) => l10n.storageSyncLocalChanged);
       }
     }
 
     check();
-    if (prepared.remainingBranches > 0) throw StateError('请先逐一处理所有远端分支');
+    if (prepared.remainingBranches > 0) {
+      throw LocalizedStateError((l10n) => l10n.storageSyncPendingBranches);
+    }
     final resolved = prepared.merge.resolve(choices);
     Repository.validateSyncEntries(resolved);
     _busy = true;
@@ -310,7 +326,9 @@ Future<void> _changeMasterPassword(
   if (oldVerifier != null &&
       (previous == null ||
           !await MasterPassword.verify(previous, oldVerifier))) {
-    throw const SyncException('当前主密码不正确');
+    throw LocalizedSyncException(
+      (l10n) => l10n.storageSyncCurrentPasswordIncorrect,
+    );
   }
   final verifier = await MasterPassword.create(next);
   repo.checkAuthority(authority);
@@ -328,26 +346,32 @@ Future<void> _changeMasterPassword(
       repo.checkAuthority(authority);
       if (remote == null) {
         if (repo.syncEndpoint == endpoint) {
-          throw const SyncException('远端保险库缺失，未更改主密码');
+          throw LocalizedSyncException(
+            (l10n) => l10n.storageSyncRemoteMissingPassword,
+          );
         }
       } else {
         if (repo.syncEndpoint != endpoint || repo.syncKeyPin.isEmpty) {
-          throw const SyncException(
-            '同步地址尚未通过同步预览绑定数据密钥指纹；请先完成一次同步预览，再更改主密码',
+          throw LocalizedSyncException(
+            (l10n) => l10n.storageSyncKeyPinUnbound,
           );
         }
         if (remote.branches.length > 1) {
-          throw const SyncException('远端存在多个保留分支；请先完成同步冲突处理，再更改主密码');
+          throw LocalizedSyncException(
+            (l10n) => l10n.storageSyncBranchesPending,
+          );
         }
         final vault = await SyncVault.open(remote.bytes, previous);
         if (vault.keyPin != repo.syncKeyPin) {
-          throw const SyncException(
-            '远端数据密钥与本机同步历史不一致，未更改主密码；本地与远端数据均保留',
+          throw LocalizedSyncException(
+            (l10n) => l10n.storageSyncKeyPinMismatchPassword,
           );
         }
         final sealed = await vault.seal(vault.entries, next);
         if (sealed.keyPin != vault.keyPin) {
-          throw const SyncException('数据密钥在轮换中发生变化，未上传；主密码未更改');
+          throw LocalizedSyncException(
+            (l10n) => l10n.storageSyncKeyChanged,
+          );
         }
         repo.checkAuthority(authority);
         await client.put(sealed.bytes, etag: remote.etag);
@@ -363,11 +387,13 @@ Future<void> _changeMasterPassword(
         draft.masterPassword,
         oldVerifier,
       )) {
-        throw StateError('主密码已变更，请重新验证');
+        throw LocalizedStateError((l10n) => l10n.storageSyncPasswordChanged);
       }
       draft.masterPassword = verifier;
     }, authority: authority);
   } catch (_) {
-    throw const SyncException('本地主密码保存未完成；如果远端已更新，请用旧本机密码和新远端密码同步恢复');
+    throw LocalizedSyncException(
+      (l10n) => l10n.storageSyncLocalSaveFailed,
+    );
   }
 }

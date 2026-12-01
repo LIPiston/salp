@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/serial.dart';
 import '../core/serial_profile.dart';
 import '../core/repository.dart';
+import '../l10n/localization.dart';
 import 'dialogs.dart';
 export '../core/serial_profile.dart';
 
@@ -21,7 +22,7 @@ class _SerialDialogState extends State<SerialDialog> {
       baud = TextEditingController(text: '115200');
   int bits = 8, stopBits = 1, parity = 0, flow = 0;
   List<String> ports = [];
-  String? error;
+  Object? error;
   @override
   void initState() {
     super.initState();
@@ -33,7 +34,7 @@ class _SerialDialogState extends State<SerialDialog> {
       ports = SerialConnection.listPorts();
       error = null;
     } catch (e) {
-      error = e.toString();
+      error = e;
     }
   }
 
@@ -75,7 +76,9 @@ class _SerialDialogState extends State<SerialDialog> {
         error = null;
       });
     } catch (_) {
-      setState(() => error = '配置不可读取或授权已失效');
+      setState(
+        () => error = LocalizedException((l10n) => l10n.auxSerialLoadFailed),
+      );
     }
   }
 
@@ -83,8 +86,13 @@ class _SerialDialogState extends State<SerialDialog> {
     setState(() => busy = true);
     try {
       final label = name.text.trim(), value = settings();
+      final l10n = context.l10n;
       if (widget.repository.serialProfiles.containsKey(label) &&
-          !await confirmDialog(context, '替换串口配置？', '将替换本机保存的“$label”参数。')) {
+          !await confirmDialog(
+            context,
+            l10n.auxSerialReplaceTitle,
+            l10n.auxSerialReplaceBody(label),
+          )) {
         return;
       }
       if (!mounted) return;
@@ -92,7 +100,11 @@ class _SerialDialogState extends State<SerialDialog> {
       if (mounted) setState(() => error = '已保存配置');
     } catch (e) {
       if (mounted) {
-        setState(() => error = e is FormatException ? e.message : '保存失败或授权已失效');
+        setState(
+          () => error = e is FormatException
+              ? e
+              : LocalizedException((l10n) => l10n.auxSerialSaveFailed),
+        );
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -100,7 +112,14 @@ class _SerialDialogState extends State<SerialDialog> {
   }
 
   Future<void> remove(String label) async {
-    if (!await confirmDialog(context, '删除串口配置？', '删除本机配置“$label”。')) return;
+    final l10n = context.l10n;
+    if (!await confirmDialog(
+      context,
+      l10n.auxSerialDeleteTitle,
+      l10n.auxSerialDeleteBody(label),
+    )) {
+      return;
+    }
     if (!mounted) return;
     setState(() => busy = true);
     try {
@@ -114,6 +133,7 @@ class _SerialDialogState extends State<SerialDialog> {
   }
 
   Widget choice(
+    String field,
     String label,
     int value,
     Map<int, String> options,
@@ -121,7 +141,7 @@ class _SerialDialogState extends State<SerialDialog> {
   ) => Padding(
     padding: const EdgeInsets.only(top: 12),
     child: DropdownButtonFormField<int>(
-      key: ValueKey('$label:$value'),
+      key: ValueKey('$field:$value'),
       initialValue: value,
       decoration: InputDecoration(labelText: label),
       items: options.entries
@@ -131,69 +151,74 @@ class _SerialDialogState extends State<SerialDialog> {
     ),
   );
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('串口终端'),
-    content: SizedBox(
-      width: 460,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('配置仅保存在本机，不同步设备路径。载入配置后点击打开串口连接。'),
-            for (final label in widget.repository.serialProfiles.keys)
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.auxSerialTitle),
+      content: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l10n.auxSerialIntro),
+              for (final label in widget.repository.serialProfiles.keys)
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton(
+                        onPressed: busy ? null : () => load(label),
+                        child: Text(l10n.auxSerialLoad(label)),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: busy ? null : () => remove(label),
+                      tooltip: l10n.auxSerialDeleteProfile(label),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ],
+                ),
+              TextField(
+                controller: name,
+                enabled: !busy,
+                decoration: InputDecoration(
+                  labelText: l10n.auxSerialProfileName,
+                ),
+              ),
+              OutlinedButton(
+                onPressed: busy ? null : save,
+                child: Text(l10n.auxSerialSaveProfile),
+              ),
               Row(
                 children: [
-                  Expanded(
-                    child: TextButton(
-                      onPressed: busy ? null : () => load(label),
-                      child: Text('载入：$label'),
-                    ),
-                  ),
+                  Expanded(child: Text(l10n.auxSerialChooseDevice)),
                   IconButton(
-                    onPressed: busy ? null : () => remove(label),
-                    tooltip: '删除$label',
-                    icon: const Icon(Icons.delete_outline),
+                    onPressed: busy ? null : () => setState(refresh),
+                    icon: const Icon(Icons.refresh),
+                    tooltip: l10n.auxSerialRefreshDevices,
                   ),
                 ],
               ),
-            TextField(
-              controller: name,
-              enabled: !busy,
-              decoration: const InputDecoration(labelText: '配置名称'),
-            ),
-            OutlinedButton(
-              onPressed: busy ? null : save,
-              child: const Text('保存当前配置'),
-            ),
-            Row(
-              children: [
-                const Expanded(child: Text('选择设备或填写设备路径')),
-                IconButton(
-                  onPressed: busy ? null : () => setState(refresh),
-                  icon: const Icon(Icons.refresh),
-                  tooltip: '刷新设备',
+              Wrap(
+                spacing: 8,
+                children: ports
+                    .map(
+                      (p) => ActionChip(
+                        label: Text(p),
+                        onPressed: busy
+                            ? null
+                            : () => setState(() => path.text = p),
+                      ),
+                    )
+                    .toList(),
+              ),
+              TextField(
+                enabled: !busy,
+                controller: path,
+                decoration: InputDecoration(
+                  labelText: l10n.auxSerialDevicePath,
+                  hintText: l10n.auxSerialDeviceHint,
                 ),
-              ],
-            ),
-            Wrap(
-              spacing: 8,
-              children: ports
-                  .map(
-                    (p) => ActionChip(
-                      label: Text(p),
-                      onPressed: busy
-                          ? null
-                          : () => setState(() => path.text = p),
-                    ),
-                  )
-                  .toList(),
-            ),
-            TextField(
-              enabled: !busy,
-              controller: path,
-              decoration: const InputDecoration(
-                labelText: '设备路径',
-                hintText: '/dev/ttyUSB0 或 COM3',
               ),
             ),
             const SizedBox(height: 12),
@@ -226,25 +251,29 @@ class _SerialDialogState extends State<SerialDialog> {
           ],
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: busy ? null : () => Navigator.pop(context),
-        child: const Text('取消'),
-      ),
-      FilledButton(
-        onPressed: busy
-            ? null
-            : () {
-                try {
-                  widget.repository.checkAuthority(authority);
-                  Navigator.pop(context, settings());
-                } catch (_) {
-                  setState(() => error = '请输入有效串口参数，并确认应用已解锁');
-                }
-              },
-        child: const Text('打开串口'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.pop(context),
+          child: Text(l10n.auxCommonCancel),
+        ),
+        FilledButton(
+          onPressed: busy
+              ? null
+              : () {
+                  try {
+                    widget.repository.checkAuthority(authority);
+                    Navigator.pop(context, settings());
+                  } catch (_) {
+                    setState(
+                      () => error = LocalizedException(
+                        (l10n) => l10n.auxSerialInvalid,
+                      ),
+                    );
+                  }
+                },
+          child: Text(l10n.auxSerialOpen),
+        ),
+      ],
+    );
+  }
 }

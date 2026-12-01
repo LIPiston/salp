@@ -10,6 +10,9 @@ dependencies:
   collection: ^1.19.1
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.3
   material_ui: ^1.1.0
   xterm:
     path: third_party/xterm
@@ -38,6 +41,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  generate: true
   assets:
     - assets/icons/tray.png
     - assets/licenses/FreeRDP.txt

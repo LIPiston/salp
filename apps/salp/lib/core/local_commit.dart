@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
+import '../l10n/localization.dart';
+
 typedef _LinkNative = Int32 Function(Pointer<Utf8>, Pointer<Utf8>);
 typedef _Link = int Function(Pointer<Utf8>, Pointer<Utf8>);
 typedef _MoveNative = Int32 Function(Pointer<Utf16>, Pointer<Utf16>);
@@ -18,7 +20,10 @@ Future<void> commitNoReplace(File staging, File target) async {
     final from = staging.path.toNativeUtf16(), to = target.path.toNativeUtf16();
     try {
       if (move(from, to) == 0) {
-        throw FileSystemException('无法提交下载：目标已存在或文件系统拒绝操作', target.path);
+        throw FileSystemException(
+          appStrings.storageDownloadCommitDenied,
+          target.path,
+        );
       }
     } finally {
       calloc.free(from);
@@ -32,7 +37,10 @@ Future<void> commitNoReplace(File staging, File target) async {
   final from = staging.path.toNativeUtf8(), to = target.path.toNativeUtf8();
   try {
     if (link(from, to) != 0) {
-      throw FileSystemException('无法提交下载：目标已存在或文件系统不支持硬链接', target.path);
+      throw FileSystemException(
+        appStrings.storageDownloadCommitUnsupported,
+        target.path,
+      );
     }
   } finally {
     calloc.free(from);

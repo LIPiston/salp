@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/localization.dart';
+
 /// The same form can be hosted by a local page stack or a legacy dialog.
 class FormSurface extends StatelessWidget {
   const FormSurface({
@@ -10,14 +12,14 @@ class FormSurface extends StatelessWidget {
     this.actions = const [],
     this.insetPadding,
     this.onBack,
-    this.backLabel = '返回',
+    this.backLabel,
   });
   final bool embedded;
   final Widget title, content;
   final List<Widget> actions;
   final EdgeInsets? insetPadding;
   final VoidCallback? onBack;
-  final String backLabel;
+  final String? backLabel;
   @override
   Widget build(BuildContext context) {
     if (!embedded) {
@@ -39,7 +41,7 @@ class FormSurface extends StatelessWidget {
             child: Row(
               children: [
                 IconButton(
-                  tooltip: backLabel,
+                  tooltip: backLabel ?? context.l10n.auxCommonBack,
                   onPressed: onBack ?? () => Navigator.maybePop(context),
                   icon: const Icon(Icons.arrow_back),
                 ),

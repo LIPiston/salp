@@ -4,6 +4,7 @@ import 'package:salp/core/host.dart';
 import 'package:salp/ui/workbench.dart';
 import 'package:xterm/xterm.dart';
 
+import 'workspace_navigation.dart' show openLocal;
 import 'daily_ssh_ux_test.dart' show setup;
 
 Future<void> openPair(WidgetTester tester) async {
@@ -34,9 +35,9 @@ void main() {
     await openPair(tester);
     await focusSecond(tester);
     final before = views(tester).map((v) => v.terminal).toList();
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('关闭设置'));
+    await tester.tap(find.byKey(const Key('settings-tab-close')));
     await tester.pumpAndSettle();
     expect(views(tester).map((v) => v.terminal), before);
     expect(views(tester).last.focusNode!.hasFocus, isTrue);
