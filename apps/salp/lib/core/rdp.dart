@@ -105,8 +105,8 @@ typedef RdpCertificatePrompt = Future<bool> Function(String details);
 
 /// Shares the framebuffer/input view contract with VNC, never its protocol.
 class RdpSession extends VncSession {
-  RdpSession(Host host, {required this.verifyCertificate})
-    : super(host, transport: DesktopTransport.rdp);
+  RdpSession(super.host, {required this.verifyCertificate})
+    : super(transport: DesktopTransport.rdp);
   final RdpCertificatePrompt verifyCertificate;
   _RdpApi? _api;
   Pointer<Void> _handle = nullptr;

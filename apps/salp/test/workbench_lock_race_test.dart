@@ -42,8 +42,8 @@ Future<dynamic> showLockScreen(
       home: Workbench(repository: repo, verifyPassword: verifyPassword),
     ),
   );
-  await tester.ensureVisible(find.byTooltip('锁定应用'));
-  await tester.tap(find.byTooltip('锁定应用'));
+  await tester.ensureVisible(find.byKey(const Key('library-nav-lock')));
+  await tester.tap(find.byKey(const Key('library-nav-lock')));
   await tester.pumpAndSettle();
   expect(repo.locked, true);
   if (passwordScreen) {
@@ -85,7 +85,7 @@ void main() {
 
     expect(repo.locked, true);
     expect(find.widgetWithText(FilledButton, '解锁'), findsOneWidget);
-    expect(find.byKey(const Key('home-page')), findsNothing);
+    expect(find.byKey(const Key('host-overview')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -118,7 +118,7 @@ void main() {
 
       expect(repo.locked, true);
       expect(find.widgetWithText(FilledButton, '解锁'), findsOneWidget);
-      expect(find.byKey(const Key('home-page')), findsNothing);
+      expect(find.byKey(const Key('host-overview')), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -186,7 +186,7 @@ void main() {
       expect(repo.locked, true);
       expect(find.text('主密码不正确或验证失败'), findsNothing);
       expect(find.widgetWithText(FilledButton, '解锁'), findsOneWidget);
-      expect(find.byKey(const Key('home-page')), findsNothing);
+      expect(find.byKey(const Key('host-overview')), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -251,7 +251,7 @@ void main() {
 
       expect(repo.locked, true);
       expect(find.text('主密码不正确或验证失败'), findsOneWidget);
-      expect(find.byKey(const Key('home-page')), findsNothing);
+      expect(find.byKey(const Key('host-overview')), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -279,7 +279,7 @@ void main() {
 
       expect(repo.locked, true);
       expect(find.widgetWithText(FilledButton, '解锁'), findsOneWidget);
-      expect(find.byKey(const Key('home-page')), findsNothing);
+      expect(find.byKey(const Key('host-overview')), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -307,7 +307,7 @@ void main() {
 
       expect(repo.locked, true);
       expect(find.widgetWithText(FilledButton, '解锁'), findsOneWidget);
-      expect(find.byKey(const Key('home-page')), findsNothing);
+      expect(find.byKey(const Key('host-overview')), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -328,7 +328,7 @@ void main() {
       expect(find.text('等待系统解锁'), findsOneWidget);
       await osEvent(tester, 'unlock');
       expect(repo.locked, false);
-      expect(find.byKey(const Key('home-page')), findsOneWidget);
+      expect(find.byKey(const Key('host-overview')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -355,7 +355,7 @@ void main() {
       expect(repo.epoch, lockedEpoch);
       await osEvent(tester, 'unlock');
       expect(repo.locked, false);
-      expect(find.byKey(const Key('home-page')), findsOneWidget);
+      expect(find.byKey(const Key('host-overview')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -372,7 +372,7 @@ void main() {
       await osEvent(tester, 'unlock');
       expect(state.locked, true);
       expect(find.widgetWithText(FilledButton, '解锁'), findsOneWidget);
-      expect(find.byKey(const Key('home-page')), findsNothing);
+      expect(find.byKey(const Key('host-overview')), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );

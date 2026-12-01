@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:salp/core/app_language.dart';
 import 'package:salp/core/appearance.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/l10n/localization.dart';

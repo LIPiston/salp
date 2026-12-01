@@ -123,13 +123,14 @@ class TerminalPaneState extends State<TerminalPane> {
     final text = session.terminal.buffer.getText(selection);
     try {
       await Clipboard.setData(ClipboardData(text: text));
-      if (_available &&
+      if (mounted &&
+          _available &&
           identical(widget.session, session) &&
           session.input.generation == generation) {
         _feedback(context.l10n.auxTerminalCopied);
       }
     } catch (_) {
-      if (_available && session.input.generation == generation) {
+      if (mounted && _available && session.input.generation == generation) {
         _feedback(context.l10n.auxTerminalClipboardWriteFailed);
       }
     }
@@ -151,6 +152,7 @@ class TerminalPaneState extends State<TerminalPane> {
     try {
       final data = await Clipboard.getData(Clipboard.kTextPlain);
       if (!current()) return;
+      if (!mounted) return;
       final text = data?.text;
       if (text == null || text.isEmpty) {
         _feedback(context.l10n.auxTerminalClipboardEmpty);
@@ -161,7 +163,9 @@ class TerminalPaneState extends State<TerminalPane> {
       _controller.clearSelection();
       if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
     } catch (_) {
-      if (current()) _feedback(context.l10n.auxTerminalClipboardReadFailed);
+      if (mounted && current()) {
+        _feedback(context.l10n.auxTerminalClipboardReadFailed);
+      }
     } finally {
       _pasting = false;
     }

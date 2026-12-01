@@ -14,8 +14,8 @@ class Tunnel extends ChangeNotifier {
     this.listenPort = 0,
     this.target = '',
     this.targetPort = 0,
-    required Future<void> Function() stop,
-  }) : _stop = stop;
+    required this._stop,
+  });
 
   final TunnelKind kind;
   final int listenPort;

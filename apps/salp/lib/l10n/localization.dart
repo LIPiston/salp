@@ -64,9 +64,6 @@ class LocalizedFormatException extends FormatException
   /// of source and offset (`FormatException: …`).
   @override
   String get message => _message(appStrings);
-
-  @override
-  String toString() => super.toString();
 }
 
 /// A localized [StateError], so existing `on StateError` handlers keep

@@ -8,15 +8,10 @@ class LocalizedPlatformException extends PlatformException
     implements LocalizedException {
   LocalizedPlatformException(
     this._message, {
-    required String code,
-    dynamic details,
-    String? stacktrace,
-  }) : super(
-         code: code,
-         message: '',
-         details: details,
-         stacktrace: stacktrace,
-       );
+    required super.code,
+    super.details,
+    super.stacktrace,
+  }) : super(message: '');
 
   final String Function(AppLocalizations) _message;
 
