@@ -37,7 +37,6 @@ jobs:
     uses: ./.github/workflows/windows.yml
     with:
       ref: ${{ needs.source.outputs.sha }}
-      artifact-name: salp-nightly-windows-x64
 
   linux:
     name: Build Linux packages
