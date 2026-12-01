@@ -16,6 +16,32 @@ import 'session_log.dart';
 
 enum McpMode { approve, smart, yolo }
 
+/// Validated, non-secret MCP listen settings that may be persisted locally.
+class McpListenConfig {
+  McpListenConfig._({
+    required this.bind,
+    required this.port,
+    required this.allowedHosts,
+    required this.allowedOrigins,
+    required this.effectiveHosts,
+  });
+
+  final InternetAddress bind;
+  final int port;
+  final List<String> allowedHosts;
+  final List<String> allowedOrigins;
+  final List<String> effectiveHosts;
+
+  bool get isLoopback => bind.isLoopback;
+
+  Map<String, dynamic> toJson() => {
+    'address': bind.address,
+    'port': port,
+    'allowedHosts': [...allowedHosts],
+    'allowedOrigins': [...allowedOrigins],
+  };
+}
+
 class McpAgent {
   McpAgent(this.id, this.name, this.token, this.hostIds, this.mode);
   factory McpAgent.create(
@@ -147,21 +173,17 @@ class McpServer extends ChangeNotifier {
     if (_server != null || _starting || _closing != null) {
       throw StateError('MCP 已启动或正在切换状态');
     }
-    final bind = InternetAddress.tryParse(address);
-    if (bind == null || port < 0 || port > 65535) {
-      throw const FormatException('请输入有效监听IP与端口');
-    }
-    if (!bind.isLoopback && !confirmedNonLoopback) {
+    final config = validateListen(
+      address: address,
+      port: port,
+      allowedHosts: allowedHosts,
+      allowedOrigins: allowedOrigins,
+    );
+    if (!config.isLoopback && !confirmedNonLoopback) {
       throw StateError('非回环监听需要确认明文传输风险');
     }
-    final hosts = allowedHosts.isEmpty ? [bind.address] : [...allowedHosts];
-    if (hosts.length > 16 || hosts.any((h) => !_validHost(h))) {
-      throw const FormatException('允许的主机必须为明确IP或域名，不含端口、通配符或路径');
-    }
-    if (allowedOrigins.length > 16 ||
-        allowedOrigins.any((o) => !_validOrigin(o))) {
-      throw const FormatException('允许的Origin必须为完整http(s)来源，不含路径或通配符');
-    }
+    final bind = config.bind;
+    final hosts = config.effectiveHosts;
     final epoch = ++_epoch, authority = repository.epoch;
     repository.checkAuthority(authority);
     _starting = true;
@@ -224,6 +246,33 @@ class McpServer extends ChangeNotifier {
       _starting = false;
     }
     notifyListeners();
+  }
+
+  static McpListenConfig validateListen({
+    required String address,
+    required int port,
+    List<String> allowedHosts = const [],
+    List<String> allowedOrigins = const [],
+  }) {
+    final bind = InternetAddress.tryParse(address);
+    if (bind == null || port < 0 || port > 65535) {
+      throw const FormatException('请输入有效监听IP与端口');
+    }
+    final hosts = allowedHosts.isEmpty ? [bind.address] : [...allowedHosts];
+    if (hosts.length > 16 || hosts.any((h) => !_validHost(h))) {
+      throw const FormatException('允许的主机必须为明确IP或域名，不含端口、通配符或路径');
+    }
+    if (allowedOrigins.length > 16 ||
+        allowedOrigins.any((o) => !_validOrigin(o))) {
+      throw const FormatException('允许的Origin必须为完整http(s)来源，不含路径或通配符');
+    }
+    return McpListenConfig._(
+      bind: bind,
+      port: port,
+      allowedHosts: [...allowedHosts],
+      allowedOrigins: [...allowedOrigins],
+      effectiveHosts: hosts,
+    );
   }
 
   static String _authority(String host, int port) =>

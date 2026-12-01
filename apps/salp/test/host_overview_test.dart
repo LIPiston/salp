@@ -98,13 +98,13 @@ void main() {
     await tester.pump();
     expect(repo.locked, false);
     expect(repo.epoch, epoch);
-    expect(find.byKey(const Key('home-page')), findsOneWidget);
+    expect(find.byKey(const Key('host-overview')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
   for (final reduced in [false, true]) {
     testWidgets(
-      'terminal enters linearly and home retains session, reduced=$reduced',
+      'terminal enters linearly and the host tab retains the session, reduced=$reduced',
       (tester) async {
         await showWorkbench(tester, reduceMotion: reduced);
         await tester.tap(find.byTooltip('本地终端'));
@@ -122,9 +122,9 @@ void main() {
         final terminal = tester
             .widget<TerminalView>(find.byType(TerminalView))
             .terminal;
-        await tester.tap(find.byKey(const Key('home-tab')));
+        await tester.tap(find.byKey(const Key('page-tab-hosts')));
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key('home-page')), findsOneWidget);
+        expect(find.byKey(const Key('host-overview')), findsOneWidget);
         await tester.tap(find.byKey(const Key('session-tab-0')));
         await tester.pumpAndSettle();
         expect(

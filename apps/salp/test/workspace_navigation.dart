@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 Future<void> navigate(WidgetTester tester, String label) async {
   if (find.byType(NavigationRail).evaluate().isNotEmpty) {
     final icons = switch (label) {
-      '主页' => [Icons.home_outlined, Icons.home],
       '主机' => [Icons.dns_outlined, Icons.dns],
       '密钥' => [Icons.vpn_key_outlined, Icons.vpn_key],
       '脚本' => [Icons.code],

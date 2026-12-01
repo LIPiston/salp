@@ -52,13 +52,13 @@ void main() {
       await osNotification(tester, 'lock');
       expect(repo.locked, true);
       expect(repo.epoch, greaterThan(before));
-      expect(find.byKey(const Key('home-page')), findsNothing);
+      expect(find.byKey(const Key('host-overview')), findsNothing);
       expect(find.text('等待系统解锁'), findsOneWidget);
       final lockedEpoch = repo.epoch;
       await osNotification(tester, 'unlock');
       expect(repo.locked, false);
       expect(repo.epoch, greaterThan(lockedEpoch));
-      expect(find.byKey(const Key('home-page')), findsOneWidget);
+      expect(find.byKey(const Key('host-overview')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -134,7 +134,7 @@ void main() {
       await osNotification(tester, 'unlock');
       expect(repo.locked, true);
       expect(find.widgetWithText(FilledButton, '解锁'), findsOneWidget);
-      expect(find.byKey(const Key('home-page')), findsNothing);
+      expect(find.byKey(const Key('host-overview')), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -179,7 +179,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(repo.locked, false);
-      expect(find.byKey(const Key('home-page')), findsOneWidget);
+      expect(find.byKey(const Key('host-overview')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -322,7 +322,7 @@ void main() {
     expect(find.byIcon(Icons.shield_outlined), findsNothing);
     await navigate(tester, '密钥');
     expect(find.text('密钥管理'), findsOneWidget);
-    expect(find.byKey(const Key('home-page')), findsNothing);
+    expect(find.byKey(const Key('host-overview')), findsNothing);
     await navigate(tester, '脚本');
     expect(find.text('脚本管理'), findsOneWidget);
     expect(find.text('ops/health'), findsWidgets);

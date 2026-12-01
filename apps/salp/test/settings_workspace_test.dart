@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:salp/core/mcp.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/main.dart';
 import 'package:salp/ui/mcp_dialog.dart';
@@ -200,7 +201,7 @@ void main() {
     expect(find.textContaining('未保存'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
-  testWidgets('settings is one workspace tab and returns to home', (
+  testWidgets('settings is one workspace tab and returns to host overview', (
     tester,
   ) async {
     await setup(tester);
@@ -215,7 +216,7 @@ void main() {
     await tester.tap(find.byKey(const Key('settings-close')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings-tab')), findsNothing);
-    expect(find.byKey(const Key('home-page')), findsOneWidget);
+    expect(find.byKey(const Key('host-overview')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -227,10 +228,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-section-mcp')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('管理 MCP 服务与客户端'));
-    await tester.pumpAndSettle();
 
     expect(find.byType(McpDialog), findsOneWidget);
+    expect(find.byKey(const Key('mcp-service-switch')), findsOneWidget);
+    expect(find.text('管理 MCP 服务与客户端'), findsNothing);
     expect(
       find.descendant(of: find.byType(McpDialog), matching: find.text('关闭')),
       findsNothing,
@@ -241,6 +242,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings-tab')), findsNothing);
     expect(find.byKey(const Key('settings-panel')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('client management hides again after leaving the MCP section', (
+    tester,
+  ) async {
+    await setup(
+      tester,
+      create: (dir) =>
+          Repository(dir, Uint8List(32))
+            ..mcpAgents.add(McpAgent.create('private-agent', []).toJson()),
+    );
+    await tester.tap(find.byTooltip('设置'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('settings-section-mcp')));
+    await tester.pumpAndSettle();
+    expect(find.text('private-agent'), findsNothing);
+    final unlock = find.byKey(const Key('mcp-unlock-clients'));
+    await tester.ensureVisible(unlock);
+    await tester.pumpAndSettle();
+    await tester.tap(unlock);
+    await tester.pumpAndSettle();
+    expect(find.text('private-agent'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('settings-section-general')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('settings-section-mcp')));
+    await tester.pumpAndSettle();
+    expect(find.text('private-agent'), findsNothing);
+    expect(find.byKey(const Key('mcp-unlock-clients')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

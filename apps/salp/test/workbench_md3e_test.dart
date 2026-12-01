@@ -45,7 +45,7 @@ Finder inBottomNav(Finder matching) => find.descendant(
 
 void main() {
   testWidgets(
-    'wide workbench uses one expandable rail and a permanent home tab',
+    'wide workbench uses one expandable rail and a permanent host tab',
     (tester) async {
       await useSurface(tester, const Size(1440, 900));
       final repo = Repository(Directory.systemTemp, Uint8List(32));
@@ -55,10 +55,14 @@ void main() {
       expect(find.byType(NavigationRail), findsOneWidget);
       final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
       expect(rail.selectedIndex, 0);
-      expect(rail.destinations, hasLength(4));
+      expect(rail.destinations, hasLength(3));
       expect(rail.minWidth, 80);
       expect(tester.getSize(find.byKey(const Key('workbench-rail'))).width, 80);
       expect(find.byKey(const Key('host-tree')), findsNothing);
+      expect(find.byKey(const Key('home-tab')), findsNothing);
+      expect(find.byKey(const Key('home-page')), findsNothing);
+      expect(find.byKey(const Key('page-tab-hosts')), findsOneWidget);
+      expect(find.byKey(const Key('host-overview')), findsOneWidget);
       await navigate(tester, '主机');
       expect(find.byKey(const Key('host-tree')), findsNothing);
       expect(find.byKey(const Key('host-overview')), findsOneWidget);
@@ -70,7 +74,7 @@ void main() {
         tester
             .widget<NavigationRail>(find.byType(NavigationRail))
             .selectedIndex,
-        2,
+        1,
       );
       expect(find.text('密钥管理'), findsOneWidget);
 
@@ -79,7 +83,7 @@ void main() {
         tester
             .widget<NavigationRail>(find.byType(NavigationRail))
             .selectedIndex,
-        3,
+        2,
       );
       expect(find.text('脚本管理'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -88,7 +92,7 @@ void main() {
   );
 
   testWidgets(
-    'desktop rail owns each global tool once and the tree footer is gone',
+    'desktop rail owns each global tool once and top-right hosts settings and lock',
     (tester) async {
       await useSurface(tester, const Size(1440, 900));
       final repo = seededRepository();
@@ -96,13 +100,19 @@ void main() {
       await tester.pumpAndSettle();
 
       final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-      expect(rail.destinations, hasLength(4));
+      expect(rail.destinations, hasLength(3));
       expect(rail.scrollable, isTrue);
+      final strip = find.byKey(const Key('session-tab-strip'));
       for (final tooltip in ['设置', '未设置主密码，无法锁定']) {
         expect(
-          inRail(find.byTooltip(tooltip)),
+          find.descendant(of: strip, matching: find.byTooltip(tooltip)),
           findsOneWidget,
-          reason: '$tooltip must appear exactly once in the rail',
+          reason: '$tooltip must appear exactly once at the workspace top-right',
+        );
+        expect(
+          inRail(find.byTooltip(tooltip)),
+          findsNothing,
+          reason: '$tooltip moved out of the desktop rail',
         );
       }
       final status = find.byKey(const Key('status-bar'));
@@ -146,7 +156,7 @@ void main() {
   );
 
   testWidgets(
-    'short desktop keeps four destinations and scrolls the rail tools',
+    'short desktop keeps three destinations and top-right tools reachable',
     (tester) async {
       await useSurface(tester, const Size(800, 480));
       final repo = seededRepository();
@@ -154,12 +164,23 @@ void main() {
       await tester.pumpAndSettle();
 
       final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-      expect(rail.destinations, hasLength(4));
+      expect(rail.destinations, hasLength(3));
       expect(rail.scrollable, isTrue);
       expect(tester.getSize(find.byKey(const Key('workbench-rail'))).width, 80);
-      expect(inRail(find.byTooltip('设置')).hitTestable(), findsOneWidget);
+      final strip = find.byKey(const Key('session-tab-strip'));
       expect(
-        inRail(find.byTooltip('未设置主密码，无法锁定')).hitTestable(),
+        find
+            .descendant(of: strip, matching: find.byTooltip('设置'))
+            .hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find
+            .descendant(
+              of: strip,
+              matching: find.byTooltip('未设置主密码，无法锁定'),
+            )
+            .hitTestable(),
         findsOneWidget,
       );
       expect(find.byIcon(Icons.shield_outlined), findsNothing);
@@ -229,9 +250,9 @@ void main() {
 
     expect((border() as Border).right.width, 1);
     final leading = find.byTooltip('展开导航');
-    final settingsIcon = find.byKey(const Key('rail-action-settings-icon'));
+    final mcpIcon = find.byTooltip('MCP 代理');
     final leadingX = tester.getCenter(leading).dx;
-    final settingsX = tester.getCenter(settingsIcon).dx;
+    final settingsX = tester.getCenter(mcpIcon).dx;
     await tester.tap(leading);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -243,7 +264,7 @@ void main() {
       tester.getCenter(find.byTooltip('收起导航')).dx,
       closeTo(leadingX, 0.01),
     );
-    expect(tester.getCenter(settingsIcon).dx, closeTo(settingsX, 0.01));
+    expect(tester.getCenter(mcpIcon).dx, closeTo(settingsX, 0.01));
     expect((border() as Border).right.width, 1);
 
     await tester.pumpAndSettle();
@@ -252,7 +273,7 @@ void main() {
       tester.getCenter(find.byTooltip('收起导航')).dx,
       closeTo(leadingX, 0.01),
     );
-    expect(tester.getCenter(settingsIcon).dx, closeTo(settingsX, 0.01));
+    expect(tester.getCenter(mcpIcon).dx, closeTo(settingsX, 0.01));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -280,7 +301,7 @@ void main() {
       await tester.tap(inRail(find.text('s_')));
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byKey(const Key('workbench-rail'))).width, 80);
-      for (final label in ['主页', '主机', '密钥', '脚本']) {
+      for (final label in ['主机', '密钥', '脚本']) {
         expect(inRail(find.text(label)).hitTestable(), findsNothing);
       }
       expect(find.byKey(const Key('host-overview')), findsOneWidget);
@@ -307,9 +328,24 @@ void main() {
     expect(find.text('脚本管理'), findsOneWidget);
     await tester.tap(find.byTooltip('导航菜单'));
     await tester.pumpAndSettle();
-    for (final action in ['本地终端', '串口终端', '设置', '未设置主密码，无法锁定']) {
+    for (final action in ['本地终端', '串口终端']) {
       expect(find.widgetWithText(ListTile, action), findsOneWidget);
     }
+    for (final action in ['设置', '未设置主密码，无法锁定']) {
+      expect(find.widgetWithText(ListTile, action), findsNothing);
+    }
+    final strip = find.byKey(const Key('session-tab-strip'));
+    expect(
+      find.descendant(of: strip, matching: find.byTooltip('设置')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: strip,
+        matching: find.byTooltip('未设置主密码，无法锁定'),
+      ),
+      findsOneWidget,
+    );
     expect(find.widgetWithText(ListTile, '新建主机'), findsNothing);
     await navigate(tester, '本地终端');
     expect(find.byKey(const Key('session-tab-0')), findsOneWidget);
@@ -329,9 +365,15 @@ void main() {
     expect(find.byKey(const Key('session-entry')), findsOneWidget);
     await tester.tap(find.byTooltip('导航菜单'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.widgetWithText(ListTile, '未设置主密码，无法锁定'));
-    await tester.tap(find.widgetWithText(ListTile, '未设置主密码，无法锁定'));
+    tester.state<ScaffoldState>(find.byType(Scaffold)).closeDrawer();
     await tester.pumpAndSettle();
+    final lockButton = tester.widget<IconButton>(
+      find.descendant(
+        of: find.byKey(const Key('session-tab-strip')),
+        matching: find.widgetWithIcon(IconButton, Icons.lock_outline),
+      ),
+    );
+    expect(lockButton.onPressed, isNull);
     expect(repo.locked, false);
     expect(repo.masterPassword, isNull);
     expect(find.byKey(const Key('system-auth-required')), findsNothing);

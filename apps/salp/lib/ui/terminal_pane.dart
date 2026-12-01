@@ -9,6 +9,7 @@ import '../core/appearance.dart';
 import '../core/connection.dart';
 import '../core/terminal_search.dart';
 import 'app_theme.dart';
+import 'terminal_scroll_activity.dart';
 
 /// Owns terminal focus, selection, search and guarded clipboard operations.
 class TerminalPane extends StatefulWidget {
@@ -30,6 +31,7 @@ class TerminalPane extends StatefulWidget {
 }
 
 class TerminalPaneState extends State<TerminalPane> {
+  final _scrollToken = TerminalScrollActivityToken();
   final _terminalKey = GlobalKey<TerminalViewState>();
   final _controller = TerminalController();
   final _scroll = ScrollController();
@@ -37,6 +39,8 @@ class TerminalPaneState extends State<TerminalPane> {
   final _searchFocus = FocusNode();
   final _query = TextEditingController();
   Timer? _refresh;
+  Timer? _scrollIdle;
+  bool _scrollActive = false;
   bool _searching = false, _caseSensitive = false;
   bool _pasting = false, _menuOpen = false;
   int _focusGeneration = 0;
@@ -62,6 +66,15 @@ class TerminalPaneState extends State<TerminalPane> {
   @override
   void dispose() {
     _refresh?.cancel();
+    _scrollIdle?.cancel();
+    // The element can still dispatch through its cached notification tree, so
+    // a pane removed mid-scroll tells ancestor background surfaces to release
+    // its token. The token is a bare identity object rather than this State, so
+    // the notification retains nothing from the disposed widget.
+    TerminalScrollActivityNotification(
+      token: _scrollToken,
+      active: false,
+    ).dispatch(context);
     widget.session.terminal.removeListener(_outputChanged);
     _terminalFocus.removeListener(_focusChanged);
     _controller.clearSelection();
@@ -283,6 +296,39 @@ class TerminalPaneState extends State<TerminalPane> {
     );
   }
 
+  void _scrollChanged(ScrollNotification notification) {
+    if (notification is ScrollEndNotification) {
+      _scheduleScrollIdle();
+      return;
+    }
+    if (notification is! ScrollStartNotification &&
+        notification is! ScrollUpdateNotification &&
+        notification is! OverscrollNotification) {
+      return;
+    }
+    _setScrollActive(true);
+    _scheduleScrollIdle();
+  }
+
+  void _setScrollActive(bool active) {
+    if (!mounted || _scrollActive == active) return;
+    _scrollActive = active;
+    TerminalScrollActivityNotification(
+      token: _scrollToken,
+      active: active,
+    ).dispatch(context);
+  }
+
+  void _scheduleScrollIdle() {
+    _scrollIdle?.cancel();
+    // Keep the degraded frame path through pauses between drag updates, then
+    // restore the user's blur once the viewport has been still briefly.
+    _scrollIdle = Timer(
+      const Duration(milliseconds: 180),
+      () => _setScrollActive(false),
+    );
+  }
+
   void _find({bool keepCurrent = false, bool reveal = false}) {
     if (!mounted || !_searching) return;
     final old = keepCurrent ? _controller.selection : null;
@@ -496,32 +542,38 @@ class TerminalPaneState extends State<TerminalPane> {
               children: [
                 if (_searching) _searchBar(),
                 Expanded(
-                  child: TerminalView(
-                    widget.session.terminal,
-                    key: _terminalKey,
-                    controller: _controller,
-                    scrollController: _scroll,
-                    focusNode: _terminalFocus,
-                    onKeyEvent: (_, event) {
-                      if (event is KeyDownEvent) {
-                        widget.session.executions.endInteractive();
-                      }
-                      return _key(event);
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      _scrollChanged(notification);
+                      return false;
                     },
-                    // Salp owns clipboard shortcuts and their async authority.
-                    // Keep plain Ctrl+A/C/V available to shells and editors.
-                    shortcuts: const {},
-                    onSecondaryTapUp: (details, _) =>
-                        unawaited(_contextMenu(details.globalPosition)),
-                    autofocus: widget.autofocus,
-                    readOnly: !widget.session.connected,
-                    deleteDetection: Platform.isAndroid,
-                    padding: const EdgeInsets.all(12),
-                    textStyle: salpTerminalStyle(appearance),
-                    theme: salpTerminalTheme(appearance),
-                    backgroundOpacity: appearance.background.applies(true)
-                        ? 0
-                        : 1,
+                    child: TerminalView(
+                      widget.session.terminal,
+                      key: _terminalKey,
+                      controller: _controller,
+                      scrollController: _scroll,
+                      focusNode: _terminalFocus,
+                      onKeyEvent: (_, event) {
+                        if (event is KeyDownEvent) {
+                          widget.session.executions.endInteractive();
+                        }
+                        return _key(event);
+                      },
+                      // Salp owns clipboard shortcuts and their async authority.
+                      // Keep plain Ctrl+A/C/V available to shells and editors.
+                      shortcuts: const {},
+                      onSecondaryTapUp: (details, _) =>
+                          unawaited(_contextMenu(details.globalPosition)),
+                      autofocus: widget.autofocus,
+                      readOnly: !widget.session.connected,
+                      deleteDetection: Platform.isAndroid,
+                      padding: const EdgeInsets.all(12),
+                      textStyle: salpTerminalStyle(appearance),
+                      theme: salpTerminalTheme(appearance),
+                      backgroundOpacity: appearance.background.applies(true)
+                          ? 0
+                          : 1,
+                    ),
                   ),
                 ),
               ],

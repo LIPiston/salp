@@ -493,7 +493,7 @@ void main() {
     expect(find.byKey(const Key('workbench-rail')), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byKey(const Key('workbench-rail')),
+        of: find.byKey(const Key('session-tab-strip')),
         matching: find.byTooltip('设置'),
       ),
       findsOneWidget,
@@ -503,7 +503,7 @@ void main() {
 
     await _surface(tester, mediumSize);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('主机'));
+    await tester.tap(find.byKey(const Key('page-tab-hosts')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workbench-rail')), findsOneWidget);
     expect(find.byKey(const Key('workbench-bottom-nav')), findsNothing);

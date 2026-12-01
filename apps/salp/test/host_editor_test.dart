@@ -259,8 +259,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('前往主机'));
-      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('主机操作'));
       await tester.pumpAndSettle();
       expect(find.text('复制配置'), findsOneWidget);

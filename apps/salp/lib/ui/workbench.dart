@@ -23,7 +23,6 @@ import '../core/sftp_session.dart';
 import 'dialogs.dart';
 import 'settings_page.dart';
 import 'host_overview.dart';
-import 'home_page.dart';
 import 'sftp_view.dart';
 import 'tunnel_dialog.dart';
 import 'import_dialog.dart';
@@ -135,14 +134,14 @@ class Workbench extends StatefulWidget {
   State<Workbench> createState() => _WorkbenchState();
 }
 
-enum _Section { home, hosts, keys, scripts }
+enum _Section { hosts, keys, scripts }
 
 class _WorkbenchState extends State<Workbench>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   bool locked = false, osLocked = false, manualLock = false;
   bool _osLockObserved = false;
   bool _osLockCycleObserved = false;
-  _Section section = _Section.home;
+  _Section section = _Section.hosts;
   // Only this navigation expands; host contents live in the main workspace.
   bool treeOpen = false;
   bool showHostOverview = true;
@@ -152,10 +151,19 @@ class _WorkbenchState extends State<Workbench>
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   late final McpServer mcp;
   Future<void>? _shutdownFuture;
+  bool _pendingMcpAutoStart = false;
+  String? _mcpAutoStartMessage;
+  Future<void>? _mcpAutoStartTask;
 
   /// Test seam: lets lifecycle tests start/observe the MCP server owned here.
   @visibleForTesting
   McpServer get mcpServer => mcp;
+  @visibleForTesting
+  bool get pendingMcpAutoStart => _pendingMcpAutoStart;
+  @visibleForTesting
+  String? get mcpAutoStartMessage => _mcpAutoStartMessage;
+  @visibleForTesting
+  Future<void>? get mcpAutoStartTask => _mcpAutoStartTask;
   bool _approving = false;
   bool _recoveryReported = false;
   int _authGeneration = 0;
@@ -360,6 +368,7 @@ class _WorkbenchState extends State<Workbench>
     locked = repo.startupAuthentication && repo.masterPassword != null;
     manualLock = locked;
     repo.locked = locked;
+    _evaluateMcpAutoStart();
     WidgetsBinding.instance.addPostFrameCallback((_) => reportRecovery());
     reconcileProbes();
     repo.revision.addListener(reconcileProbes);
@@ -414,6 +423,89 @@ class _WorkbenchState extends State<Workbench>
     } catch (_) {
       /* Native provider errors stay in its journal for next startup. */
     }
+  }
+
+  static String _mcpFailureText(Object error) => switch (error) {
+    FormatException() => error.message,
+    StateError() => error.message.toString(),
+    UnsupportedError() => error.message ?? '当前平台不支持',
+    _ => '服务操作失败',
+  };
+
+  McpListenConfig? _savedMcpConfig() {
+    try {
+      final listen = repo.mcpListen;
+      final address = listen['address'];
+      final port = listen['port'];
+      if (address is! String || port is! int) return null;
+      return McpServer.validateListen(
+        address: address,
+        port: port,
+        allowedHosts: (listen['allowedHosts'] as List? ?? const [])
+            .whereType<String>()
+            .toList(),
+        allowedOrigins: (listen['allowedOrigins'] as List? ?? const [])
+            .whereType<String>()
+            .toList(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _evaluateMcpAutoStart() {
+    if (Platform.isAndroid || !repo.mcpAutoStart) return;
+    final config = _savedMcpConfig();
+    if (config == null) {
+      _mcpAutoStartMessage = 'MCP 自启配置无效，已跳过自动启动；请在设置中重新保存。';
+      return;
+    }
+    if (!config.isLoopback) {
+      _mcpAutoStartMessage = '已保存的 MCP 监听地址不是回环地址，已跳过自动启动；请在设置中确认后手动启动。';
+      return;
+    }
+    if (mcp.running) return;
+    if (locked) {
+      _pendingMcpAutoStart = true;
+      return;
+    }
+    _mcpAutoStartTask = _startMcpAuto(config);
+  }
+
+  Future<void> _startMcpAuto(McpListenConfig config) async {
+    try {
+      repo.checkAuthority(repo.epoch);
+      if (mcp.running) return;
+      await mcp.start(
+        port: config.port,
+        address: config.bind.address,
+        allowedHosts: config.allowedHosts,
+        allowedOrigins: config.allowedOrigins,
+      );
+      if (mounted) setState(() => _mcpAutoStartMessage = null);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _mcpAutoStartMessage = 'MCP 自动启动失败：${_mcpFailureText(error)}',
+        );
+      }
+    }
+  }
+
+  void _consumePendingMcpAutoStart() {
+    if (!_pendingMcpAutoStart) return;
+    _pendingMcpAutoStart = false;
+    if (Platform.isAndroid || !repo.mcpAutoStart || mcp.running) return;
+    final config = _savedMcpConfig();
+    if (config == null) {
+      _mcpAutoStartMessage = 'MCP 自启配置无效，已跳过自动启动；请在设置中重新保存。';
+      return;
+    }
+    if (!config.isLoopback) {
+      _mcpAutoStartMessage = '已保存的 MCP 监听地址不是回环地址，已跳过自动启动；请在设置中确认后手动启动。';
+      return;
+    }
+    _mcpAutoStartTask = _startMcpAuto(config);
   }
 
   @override
@@ -539,6 +631,7 @@ class _WorkbenchState extends State<Workbench>
     reconcileProbes();
     lastActivity = DateTime.now();
     if (mounted) setState(() => locked = false);
+    _consumePendingMcpAutoStart();
     unawaited(reportRecovery());
   }
 
@@ -552,29 +645,21 @@ class _WorkbenchState extends State<Workbench>
     if (mounted) setState(() {});
   }
 
-  Future<void> mcpSettings() async {
-    final check = await authorizeSensitiveDialog(
-      context,
-      repo,
-      SensitiveAction.mcpConfigure,
-    );
-    if (check == null || !mounted) return;
-    check();
-    await showDialog<void>(
-      context: context,
-      builder: (_) => McpDialog(repository: repo, server: mcp),
-    );
+  void mcpSettings() {
+    lastSettingsSection = SettingsSection.mcp;
+    settings(detail: true);
   }
 
   final _settingsKey = GlobalKey<SettingsPageState>();
   bool settingsOpen = false, settingsSelected = false;
   bool _closingSettings = false;
+  bool _settingsOpenDetail = false;
   SettingsSection lastSettingsSection = SettingsSection.appearance;
-  _Section _settingsReturnSection = _Section.home;
+  _Section _settingsReturnSection = _Section.hosts;
   bool _settingsReturnOverview = true;
   _Tab? _settingsReturnTab;
 
-  void settings() {
+  void settings({bool detail = false}) {
     if (repo.locked) return;
     _pendingSplit = null;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -583,6 +668,7 @@ class _WorkbenchState extends State<Workbench>
       _settingsReturnOverview = showHostOverview;
       _settingsReturnTab = currentTab;
     }
+    _settingsOpenDetail = detail;
     setState(() {
       settingsOpen = true;
       settingsSelected = true;
@@ -821,7 +907,7 @@ class _WorkbenchState extends State<Workbench>
         ? count - 1
         : section == _Section.hosts && !showHostOverview && tabs.isNotEmpty
         ? 1 + pages.length + workspaces.indexOf(_workspace!)
-        : section == _Section.home
+        : section == _Section.hosts
         ? 0
         : 1 + pages.indexOf(section);
     final next = (current + delta) % count;
@@ -852,7 +938,7 @@ class _WorkbenchState extends State<Workbench>
       if (_settingsKey.currentState?.backCategory() != true) {
         await closeSettings();
       }
-    } else if (section != _Section.home) {
+    } else if (section != _Section.hosts) {
       showOverview();
     }
   }
@@ -997,58 +1083,6 @@ class _WorkbenchState extends State<Workbench>
     changed();
   }
 
-  Future<void> removeRecent(String? id) async {
-    try {
-      await repo.removeRecent(id);
-      if (mounted) setState(() {});
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('历史记录未修改')));
-      }
-    }
-  }
-
-  List<HomeEntry> homeEntries() {
-    final represented = <String>{};
-    final entries = <HomeEntry>[];
-    final recentGroups = workspaces.toList()
-      ..sort((a, b) => b.lastActiveAt.compareTo(a.lastActiveAt));
-    for (final group in recentGroups) {
-      for (final tab in group.panes) {
-        final host = tab.terminal?.host ?? tab.files?.host ?? tab.desktop?.host;
-        if (host != null) {
-          represented.add(
-            '${host.id}:${tab.files != null ? 'files' : 'terminal'}',
-          );
-        }
-      }
-      entries.add(
-        HomeEntry(
-          title: group.panes.map((p) => p.title).join(' │ '),
-          subtitle: group.panes.map((p) => p.status).join(' · '),
-          onOpen: () => selectTab(group.focused),
-          active: true,
-        ),
-      );
-    }
-    for (final recent in repo.recentConnections) {
-      if (represented.contains(recent.id)) continue;
-      final host = repo.hosts.where((h) => h.id == recent.hostId).firstOrNull;
-      if (host == null) continue;
-      entries.add(
-        HomeEntry(
-          title: host.label,
-          subtitle:
-              '${recent.kind == 'files' ? 'SFTP' : host.protocol.name.toUpperCase()} · ${recent.lastConnectedAt.toLocal().toString().substring(0, 16)} · ${recent.count} 次',
-          onOpen: () => recent.kind == 'files' ? files(host) : terminal(host),
-          onRemove: () => removeRecent(recent.id),
-        ),
-      );
-    }
-    return entries;
-  }
-
   void openTab(_Tab tab) {
     observeSuccess(tab);
     setState(() {
@@ -1080,7 +1114,7 @@ class _WorkbenchState extends State<Workbench>
   void showOverview() {
     _sessionEntry.value = 1;
     setState(() {
-      section = _Section.home;
+      section = _Section.hosts;
       showHostOverview = true;
       settingsSelected = false;
       _pendingSplit = null;
@@ -1365,7 +1399,7 @@ class _WorkbenchState extends State<Workbench>
       _focusedPane = _workspace?.focused;
       if (tabs.isEmpty) {
         showHostOverview = true;
-        section = _Section.home;
+        section = _Section.hosts;
       }
       _closingTabs.remove(tab);
     });
@@ -1418,7 +1452,7 @@ class _WorkbenchState extends State<Workbench>
     setState(() {
       if (value != _Section.hosts) _pendingSplit = null;
       section = value;
-      if (value != _Section.home) _pageTabs.add(value);
+      if (value != _Section.hosts) _pageTabs.add(value);
       showHostOverview = true;
       settingsSelected = false;
       query = '';
@@ -1444,14 +1478,12 @@ class _WorkbenchState extends State<Workbench>
   }).length;
 
   String get sectionLabel => switch (section) {
-    _Section.home => '主页',
     _Section.hosts => '主机  ${repo.hosts.length}',
     _Section.keys => '密钥主机  $keyHostCount',
     _Section.scripts => '脚本  ${repo.snippets.length}',
   };
 
   String get searchHint => switch (section) {
-    _Section.home => '搜索近期连接',
     _Section.hosts => '搜索主机、地址或分组',
     _Section.keys => '搜索密钥主机',
     _Section.scripts => '搜索脚本',
@@ -1526,12 +1558,6 @@ class _WorkbenchState extends State<Workbench>
         sidebarAction(Icons.file_open_outlined, '导入配置', importHosts),
         if (!Platform.isAndroid)
           sidebarAction(Icons.smart_toy_outlined, 'MCP 代理', mcpSettings),
-        sidebarAction(Icons.settings_outlined, '设置', settings),
-        sidebarAction(
-          Icons.lock_outline,
-          lockTooltip,
-          repo.masterPassword == null ? null : () => lock(),
-        ),
         const SizedBox(height: 12),
       ],
     ],
@@ -1798,11 +1824,6 @@ class _WorkbenchState extends State<Workbench>
       ),
       destinations: [
         NavigationRailDestination(
-          icon: const Icon(Icons.home_outlined),
-          selectedIcon: const Icon(Icons.home),
-          label: railLabel('主页'),
-        ),
-        NavigationRailDestination(
           icon: const Icon(Icons.dns_outlined),
           selectedIcon: const Icon(Icons.dns),
           label: railLabel('主机'),
@@ -1848,19 +1869,8 @@ class _WorkbenchState extends State<Workbench>
                       child: Divider(height: 17, color: colors.outlineVariant),
                     ),
                   ),
-                  railAction(
-                    Icons.settings_outlined,
-                    '设置',
-                    settings,
-                    iconKey: const Key('rail-action-settings-icon'),
-                  ),
-                  const SizedBox(height: 4),
-                  railAction(
-                    Icons.lock_outline,
-                    lockTooltip,
-                    repo.masterPassword == null ? null : () => lock(),
-                    iconKey: const Key('rail-action-lock-icon'),
-                  ),
+                  if (!Platform.isAndroid)
+                    railAction(Icons.smart_toy_outlined, 'MCP 代理', mcpSettings),
                 ],
               ),
             ),
@@ -1949,7 +1959,6 @@ class _WorkbenchState extends State<Workbench>
         padding: EdgeInsets.all(20),
         child: Text('s_', style: TextStyle(fontSize: 24)),
       ),
-      sidebarAction(Icons.home_outlined, '主页', showOverview),
       sidebarAction(Icons.dns_outlined, '主机', () => choose(_Section.hosts)),
       sidebarAction(Icons.vpn_key_outlined, '密钥', () => choose(_Section.keys)),
       sidebarAction(Icons.code, '脚本', () => choose(_Section.scripts)),
@@ -1958,13 +1967,8 @@ class _WorkbenchState extends State<Workbench>
       if (!Platform.isAndroid) ...[
         sidebarAction(Icons.terminal_outlined, '本地终端', local),
         sidebarAction(Icons.usb, '串口终端', serial),
+        sidebarAction(Icons.smart_toy_outlined, 'MCP 代理', mcpSettings),
       ],
-      sidebarAction(Icons.settings_outlined, '设置', settings),
-      sidebarAction(
-        Icons.lock_outline,
-        lockTooltip,
-        repo.masterPassword == null ? null : () => lock(),
-      ),
     ],
   );
 
@@ -2425,22 +2429,50 @@ class _WorkbenchState extends State<Workbench>
                   ),
                   scrollDirection: Axis.horizontal,
                   children: [
-                    Container(
-                      key: const Key('home-tab'),
-                      margin: const EdgeInsets.only(right: 4),
-                      decoration: tabDecoration(
-                        !settingsSelected && section == _Section.home,
-                      ),
-                      child: TextButton.icon(
-                        onPressed: showOverview,
-                        style: tabButtonStyle,
-                        icon: const Icon(Icons.home_outlined, size: 18),
-                        label: const Text('主页'),
-                      ),
-                    ),
+                    pageTab(_Section.hosts),
                     for (final value in _pageTabs) pageTab(value),
                     for (final group in workspaces) workspaceTab(group),
                     if (settingsOpen) settingsTab(),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      key: const Key('workspace-settings'),
+                      tooltip: '设置',
+                      onPressed: settings,
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      constraints: const BoxConstraints.tightFor(
+                        width: 40,
+                        height: 40,
+                      ),
+                      icon: const Icon(Icons.settings_outlined, size: 20),
+                    ),
+                    IconButton(
+                      key: const Key('workspace-lock'),
+                      tooltip: lockTooltip,
+                      onPressed: repo.masterPassword == null
+                          ? null
+                          : () => lock(),
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      constraints: const BoxConstraints.tightFor(
+                        width: 40,
+                        height: 40,
+                      ),
+                      icon: const Icon(Icons.lock_outline, size: 20),
+                    ),
                   ],
                 ),
               ),
@@ -2452,14 +2484,6 @@ class _WorkbenchState extends State<Workbench>
           child: Stack(
             fit: StackFit.expand,
             children: [
-              page(
-                !settingsSelected && section == _Section.home,
-                HomePage(
-                  onHosts: () => choose(_Section.hosts),
-                  entries: homeEntries(),
-                  onClear: () => removeRecent(null),
-                ),
-              ),
               page(
                 !settingsSelected &&
                     section == _Section.hosts &&
@@ -2532,10 +2556,17 @@ class _WorkbenchState extends State<Workbench>
                     key: _settingsKey,
                     repository: repo,
                     initialSection: lastSettingsSection,
+                    initialDetail: _settingsOpenDetail,
                     onSectionChanged: (value) => lastSettingsSection = value,
                     onClose: closeSettings,
                     onChanged: settingsChanged,
                     mcpServer: mcp,
+                    mcpStartupMessage: _mcpAutoStartMessage,
+                    onMcpStartupNoticeCleared: () {
+                      if (_mcpAutoStartMessage != null && mounted) {
+                        setState(() => _mcpAutoStartMessage = null);
+                      }
+                    },
                   ),
                 ),
             ],
@@ -2580,7 +2611,6 @@ class _WorkbenchState extends State<Workbench>
 
   Widget pageTab(_Section value) {
     final label = switch (value) {
-      _Section.home => '主页',
       _Section.hosts => '主机',
       _Section.keys => '密钥',
       _Section.scripts => '脚本',
@@ -2600,22 +2630,23 @@ class _WorkbenchState extends State<Workbench>
             style: tabButtonStyle,
             child: Text(label),
           ),
-          tabCloseButton('关闭$label', () {
-            setState(() {
-              _pageTabs.remove(value);
-              if (section == value &&
-                  !settingsSelected &&
-                  (value != _Section.hosts || showHostOverview)) {
-                section = _Section.home;
-                showHostOverview = true;
-              }
-              if (_settingsReturnSection == value &&
-                  (value != _Section.hosts || _settingsReturnOverview)) {
-                _settingsReturnSection = _Section.home;
-                _settingsReturnOverview = true;
-              }
-            });
-          }),
+          if (value != _Section.hosts)
+            tabCloseButton('关闭$label', () {
+              setState(() {
+                _pageTabs.remove(value);
+                if (section == value &&
+                    !settingsSelected &&
+                    (value != _Section.hosts || showHostOverview)) {
+                  section = _Section.hosts;
+                  showHostOverview = true;
+                }
+                if (_settingsReturnSection == value &&
+                    (value != _Section.hosts || _settingsReturnOverview)) {
+                  _settingsReturnSection = _Section.hosts;
+                  _settingsReturnOverview = true;
+                }
+              });
+            }),
         ],
       ),
     );
@@ -2974,7 +3005,10 @@ class _WorkbenchState extends State<Workbench>
           return workspaceKey(event);
         },
         child: PopScope(
-          canPop: section == _Section.home && !settingsSelected,
+          canPop:
+              section == _Section.hosts &&
+              showHostOverview &&
+              !settingsSelected,
           onPopInvokedWithResult: (didPop, result) {
             if (!didPop) unawaited(navigateBack());
           },

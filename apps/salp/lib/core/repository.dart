@@ -17,6 +17,7 @@ import 'session_log.dart';
 import 'serial_profile.dart';
 import 'sensitive_authentication.dart';
 import 'vault_cipher.dart';
+import 'vault_sealer.dart';
 
 class Repository {
   Repository(this.directory, this.key);
@@ -50,6 +51,10 @@ class Repository {
   // Close-to-tray is a desktop window preference. It stays local and is not
   // part of syncEntries().
   bool closeToTray = false;
+  // MCP auto-start intent and the last non-secret listen configuration. Both
+  // stay local and are never part of syncEntries().
+  bool mcpAutoStart = false;
+  Map<String, dynamic> mcpListen = {};
   SensitiveAuthentication sensitiveAuthentication = SensitiveAuthentication();
   int autoLockMinutes = 15;
   bool locked = false;
@@ -124,6 +129,8 @@ class Repository {
     'masterPassword': masterPassword,
     'startupAuthentication': startupAuthentication,
     'closeToTray': closeToTray,
+    'mcpAutoStart': mcpAutoStart,
+    'mcpListen': mcpListen,
     'sensitiveAuthentication': sensitiveAuthentication.toJson(),
     'autoLockMinutes': autoLockMinutes,
     'appearance': appearance.value.toJson(),
@@ -185,6 +192,8 @@ class Repository {
     );
     startupAuthentication = data['startupAuthentication'] == true;
     closeToTray = data['closeToTray'] == true;
+    mcpAutoStart = data['mcpAutoStart'] == true;
+    mcpListen = Map<String, dynamic>.from(data['mcpListen'] as Map? ?? {});
     sensitiveAuthentication = SensitiveAuthentication(
       Map<String, dynamic>.from(data['sensitiveAuthentication'] as Map? ?? {}),
     );
@@ -238,10 +247,10 @@ class Repository {
         (r) => !draft.hosts.any((h) => h.id == r.hostId),
       );
       final data = draft._snapshot();
-      final bytes = VaultCipher().seal(
-        Uint8List.fromList(utf8.encode(jsonEncode(data))),
-        key,
-      );
+      final clear = Uint8List.fromList(utf8.encode(jsonEncode(data)));
+      // Sealing is CPU-heavy for a real vault; keep it off the UI isolate.
+      // Authority is checked again after the await and before rename.
+      final bytes = await sealVaultInBackground(clear, key);
       final temporary = File('${directory.path}/vault.pending');
       await temporary.writeAsBytes(bytes, flush: true);
       // No await between authority check, rename and publishing memory: a lock
@@ -348,6 +357,71 @@ class Repository {
         enabled,
       );
     }, authority: authority);
+  }
+
+  /// Persists the MCP auto-start intent together with the non-secret listen
+  /// configuration. Non-loopback approval is intentionally not accepted here:
+  /// it is only valid for the current start and must be confirmed again.
+  Future<void> setMcpStartup(
+    bool enabled,
+    Map<String, dynamic> listen,
+    int authority,
+  ) async {
+    checkAuthority(authority);
+    Map<String, dynamic> normalized;
+    try {
+      normalized = _validateMcpListen(listen, requireConfig: enabled);
+    } on FormatException {
+      // Turning auto-start off must never be blocked by a corrupt saved
+      // configuration; drop it instead of keeping an unreadable preference.
+      if (enabled) rethrow;
+      normalized = {};
+    }
+    await update((draft) {
+      draft.mcpAutoStart = enabled;
+      draft.mcpListen = normalized;
+    }, authority: authority);
+  }
+
+  static Map<String, dynamic> _validateMcpListen(
+    Map<String, dynamic> listen, {
+    required bool requireConfig,
+  }) {
+    const allowed = {'address', 'port', 'allowedHosts', 'allowedOrigins'};
+    if (listen.keys.any((key) => !allowed.contains(key))) {
+      throw const FormatException('MCP 监听配置包含不支持字段');
+    }
+    if (!requireConfig && listen.isEmpty) return {};
+    final address = listen['address'];
+    final port = listen['port'];
+    final hosts = listen['allowedHosts'];
+    final origins = listen['allowedOrigins'];
+    if (address is! String ||
+        address.trim().isEmpty ||
+        address != address.trim()) {
+      throw const FormatException('MCP 监听地址无效');
+    }
+    if (port is! int || port < 0 || port > 65535) {
+      throw const FormatException('MCP 端口无效');
+    }
+    if (hosts != null &&
+        (hosts is! List || hosts.any((value) => value is! String))) {
+      throw const FormatException('MCP 允许主机配置无效');
+    }
+    if (origins != null &&
+        (origins is! List || origins.any((value) => value is! String))) {
+      throw const FormatException('MCP 允许 Origin 配置无效');
+    }
+    return {
+      'address': address,
+      'port': port,
+      'allowedHosts': hosts == null
+          ? <String>[]
+          : List<String>.from(hosts as List),
+      'allowedOrigins': origins == null
+          ? <String>[]
+          : List<String>.from(origins as List),
+    };
   }
 
   Future<void> upsert(Host host, Credential credential) {

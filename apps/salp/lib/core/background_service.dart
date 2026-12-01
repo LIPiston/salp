@@ -189,19 +189,33 @@ class BackgroundService {
     if (old != null) await _removeUnused(old);
   }
 
-  Future<void> configure(BackgroundSettings settings) async {
-    final generation = _generation;
-    await repository.update(
-      (draft) => draft.appearance.value = draft.appearance.value.copyWith(
-        background: draft.appearance.value.background.copyWith(
-          opacity: settings.opacity,
-          blur: settings.blur,
-          scope: settings.scope,
-          fit: settings.fit,
+  Future<void> configure(BackgroundSettings settings) => configurePatch(
+    opacity: settings.opacity,
+    blur: settings.blur,
+    scope: settings.scope,
+    fit: settings.fit,
+  );
+
+  /// Applies only the supplied fields against the draft at commit time, so a
+  /// queued slider write cannot carry an older scope or fit over a dropdown
+  /// change that is already queued. A promised value still commits after the
+  /// panel is disposed; lock/epoch invalidation remains through authority.
+  Future<void> configurePatch({
+    double? opacity,
+    double? blur,
+    BackgroundScope? scope,
+    BackgroundFit? fit,
+  }) async {
+    await repository.update((draft) {
+      final appearance = draft.appearance.value;
+      draft.appearance.value = appearance.copyWith(
+        background: appearance.background.copyWith(
+          opacity: opacity,
+          blur: blur,
+          scope: scope,
+          fit: fit,
         ),
-      ),
-      authority: authority,
-      authorize: () => _check(generation),
-    );
+      );
+    }, authority: authority);
   }
 }

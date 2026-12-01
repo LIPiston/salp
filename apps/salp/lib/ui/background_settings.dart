@@ -23,6 +23,8 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
   String? error;
   bool busy = false;
   int generation = 0;
+  double? opacityDraft;
+  double? blurDraft;
   @override
   void dispose() {
     service.invalidate();
@@ -30,7 +32,7 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
     super.dispose();
   }
 
-  Future<void> perform(Future<void> Function() action) async {
+  Future<bool> perform(Future<void> Function() action) async {
     final current = ++generation;
     setState(() {
       busy = true;
@@ -38,15 +40,43 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
     });
     try {
       await action();
+      return true;
     } catch (e) {
       if (mounted && current == generation) {
         setState(
           () => error = e is FormatException ? e.message : '背景未更新，已保留原图片',
         );
       }
+      return false;
     } finally {
       if (mounted && current == generation) setState(() => busy = false);
     }
+  }
+
+  BackgroundSettings withDrafts(BackgroundSettings settings) =>
+      settings.copyWith(
+        opacity: opacityDraft ?? settings.opacity,
+        blur: blurDraft ?? settings.blur,
+      );
+
+  /// Persists only the slider fields selected at the end of one interaction.
+  /// The draft stays visible meanwhile so a slow earlier commit cannot pull
+  /// the thumb back or replace a newer draft, and a queued write cannot carry
+  /// an older scope/fit over a dropdown change.
+  Future<void> persist({double? opacity, double? blur}) async {
+    if (opacity == null && blur == null) return;
+    setState(() {
+      if (opacity != null) opacityDraft = opacity;
+      if (blur != null) blurDraft = blur;
+    });
+    final ok = await perform(
+      () => service.configurePatch(opacity: opacity, blur: blur),
+    );
+    if (!mounted || !ok) return;
+    setState(() {
+      if (opacity != null && opacityDraft == opacity) opacityDraft = null;
+      if (blur != null && blurDraft == blur) blurDraft = null;
+    });
   }
 
   @override
@@ -54,6 +84,7 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
     valueListenable: widget.repository.appearance,
     builder: (context, appearance, _) {
       final settings = appearance.background;
+      final preview = withDrafts(settings);
       return SettingsGroup(
         title: '自定义背景',
         description: '图片保存在本机。在线图片仅在点击应用时下载。',
@@ -105,27 +136,26 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
               height: 140,
               child: BackgroundSurface(
                 repository: widget.repository,
-                terminal: settings.scope == BackgroundScope.terminal,
+                settings: preview,
+                terminal: preview.scope == BackgroundScope.terminal,
                 child: const Center(child: Text('背景预览 · Terminal 0123456789')),
               ),
             ),
             SettingsRow(
-              label: '不透明度 ${(settings.opacity * 100).round()}%',
+              label: '不透明度 ${(preview.opacity * 100).round()}%',
               control: Slider(
-                value: settings.opacity,
-                onChanged: (v) => perform(
-                  () => service.configure(settings.copyWith(opacity: v)),
-                ),
+                value: preview.opacity,
+                onChanged: (v) => setState(() => opacityDraft = v),
+                onChangeEnd: (v) => persist(opacity: v),
               ),
             ),
             SettingsRow(
-              label: '模糊 ${settings.blur.round()} px',
+              label: '模糊 ${preview.blur.round()} px',
               control: Slider(
-                value: settings.blur,
+                value: preview.blur,
                 max: 24,
-                onChanged: (v) => perform(
-                  () => service.configure(settings.copyWith(blur: v)),
-                ),
+                onChanged: (v) => setState(() => blurDraft = v),
+                onChangeEnd: (v) => persist(blur: v),
               ),
             ),
             DropdownButtonFormField<BackgroundScope>(
@@ -145,7 +175,7 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
                   .toList(),
               onChanged: (s) {
                 if (s != null) {
-                  perform(() => service.configure(settings.copyWith(scope: s)));
+                  perform(() => service.configurePatch(scope: s));
                 }
               },
             ),
@@ -166,7 +196,7 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
                   .toList(),
               onChanged: (s) {
                 if (s != null) {
-                  perform(() => service.configure(settings.copyWith(fit: s)));
+                  perform(() => service.configurePatch(fit: s));
                 }
               },
             ),

@@ -6,7 +6,6 @@ import 'dart:io';
 
 import '../core/mcp.dart';
 import 'mcp_dialog.dart';
-import '../core/sensitive_authentication.dart';
 
 import 'dart:async';
 
@@ -57,13 +56,19 @@ class SettingsPage extends StatefulWidget {
     required this.onSectionChanged,
     required this.onChanged,
     this.initialSection = SettingsSection.appearance,
+    this.initialDetail = false,
     this.mcpServer,
+    this.mcpStartupMessage,
+    this.onMcpStartupNoticeCleared,
   });
   final McpServer? mcpServer;
+  final String? mcpStartupMessage;
+  final VoidCallback? onMcpStartupNoticeCleared;
   final VoidCallback onClose;
   final ValueChanged<SettingsSection> onSectionChanged;
   final VoidCallback onChanged;
   final SettingsSection initialSection;
+  final bool initialDetail;
   final Repository repository;
   @override
   State<SettingsPage> createState() => SettingsPageState();
@@ -112,7 +117,7 @@ class SettingsPageState extends State<SettingsPage> {
     });
   }
 
-  bool _categoryDetail = false, _mcpAuthorized = false;
+  bool _categoryDetail = false;
   final _mcpKey = GlobalKey();
   static const _searchTerms = {
     SettingsSection.appearance: '外观 主题 颜色预设 界面字体 字号 背景 图片 URL 状态栏 详细提示 本地终端 串口',
@@ -141,12 +146,24 @@ class SettingsPageState extends State<SettingsPage> {
     super.initState();
     authority = widget.repository.epoch;
     section = widget.initialSection;
+    _categoryDetail = widget.initialDetail;
     _syncVisited = section == SettingsSection.sync;
     _appearance = widget.repository.appearance.value;
     uiFont.text = _appearance.uiFontFamily ?? '';
     terminalFont.text = _appearance.terminalFontFamily ?? '';
     uiFont.addListener(_draftChanged);
     terminalFont.addListener(_draftChanged);
+  }
+
+  @override
+  void didUpdateWidget(SettingsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialSection != oldWidget.initialSection &&
+        section != widget.initialSection) {
+      _categoryDetail = true;
+      section = widget.initialSection;
+      if (section == SettingsSection.sync) _syncVisited = true;
+    }
   }
 
   void _draftChanged() {
@@ -610,7 +627,7 @@ class SettingsPageState extends State<SettingsPage> {
             section == SettingsSection.sync || section == SettingsSection.mcp,
         child: _settingsContent(),
       ),
-      if (_mcpAuthorized && widget.mcpServer != null)
+      if (widget.mcpServer != null && !Platform.isAndroid)
         Offstage(
           offstage: section != SettingsSection.mcp,
           child: ExcludeFocus(
@@ -620,35 +637,15 @@ class SettingsPageState extends State<SettingsPage> {
               repository: widget.repository,
               server: widget.mcpServer!,
               embedded: true,
+              active: section == SettingsSection.mcp,
+              startupMessage: widget.mcpStartupMessage,
+              onStartupNoticeCleared: widget.onMcpStartupNoticeCleared,
               onClose: () => selectSection(SettingsSection.appearance),
             ),
           ),
         ),
-      if (section == SettingsSection.mcp && !_mcpAuthorized)
-        Center(
-          child: Platform.isAndroid
-              ? const Text('Android 暂不提供 MCP 服务')
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('MCP 服务与客户端'),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: () async {
-                        final guard = await authorizeSensitiveDialog(
-                          context,
-                          widget.repository,
-                          SensitiveAction.mcpConfigure,
-                        );
-                        if (guard == null || !mounted) return;
-                        guard();
-                        setState(() => _mcpAuthorized = true);
-                      },
-                      child: const Text('管理 MCP 服务与客户端'),
-                    ),
-                  ],
-                ),
-        ),
+      if (section == SettingsSection.mcp && Platform.isAndroid)
+        const Center(child: Text('Android 暂不提供 MCP 服务')),
       if (_syncVisited)
         Offstage(
           offstage: section != SettingsSection.sync,

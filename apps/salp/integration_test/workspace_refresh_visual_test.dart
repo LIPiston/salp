@@ -95,9 +95,8 @@ void main() {
       HttpServer? images;
       UiRecording? recording;
       try {
-        await shot(tester, root, 'home-empty');
-        await tester.tap(find.text('前往主机'));
         await tester.pumpAndSettle();
+        expect(find.byKey(const Key('host-overview')), findsOneWidget);
         final rail = find.byKey(const Key('workbench-rail'));
         final logo = find.descendant(of: rail, matching: find.text('s_'));
         await tester.tap(logo);
@@ -108,7 +107,7 @@ void main() {
         await tester.tap(logo);
         await tester.pumpAndSettle();
         expect(tester.getSize(rail).width, 80);
-        for (final label in ['主页', '主机', '密钥', '脚本']) {
+        for (final label in ['主机', '密钥', '脚本']) {
           expect(
             find.descendant(of: rail, matching: find.text(label)).hitTestable(),
             findsNothing,
@@ -247,7 +246,7 @@ void main() {
           );
         }
         await recording?.capture();
-        await tester.tap(find.byKey(const Key('home-tab')));
+        await tester.tap(find.byKey(const Key('page-tab-hosts')));
         await tester.pumpAndSettle();
         await shot(tester, root, 'home-recent');
         await recording?.capture();
@@ -308,8 +307,6 @@ void main() {
         await tester.enterText(find.byKey(const Key('settings-search')), 'MCP');
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('settings-result-mcp')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('管理 MCP 服务与客户端'));
         await tester.pumpAndSettle();
         await shot(tester, root, 'settings-mcp');
         await recording?.capture();
