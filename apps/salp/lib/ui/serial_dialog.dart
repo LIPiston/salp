@@ -97,7 +97,11 @@ class _SerialDialogState extends State<SerialDialog> {
       }
       if (!mounted) return;
       await widget.repository.saveSerialProfile(label, value, authority);
-      if (mounted) setState(() => error = '已保存配置');
+      if (mounted) {
+        setState(
+          () => error = LocalizedException((l10n) => l10n.auxSerialSaved),
+        );
+      }
     } catch (e) {
       if (mounted) {
         setState(
@@ -126,7 +130,12 @@ class _SerialDialogState extends State<SerialDialog> {
       await widget.repository.removeSerialProfile(label, authority);
       if (mounted) setState(() => error = null);
     } catch (_) {
-      if (mounted) setState(() => error = '删除失败或授权已失效');
+      if (mounted) {
+        setState(
+          () =>
+              error = LocalizedException((l10n) => l10n.auxSerialDeleteFailed),
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -220,35 +229,38 @@ class _SerialDialogState extends State<SerialDialog> {
                   hintText: l10n.auxSerialDeviceHint,
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              enabled: !busy,
-              controller: baud,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: '波特率'),
-            ),
-            choice('数据位', bits, {
-              5: '5',
-              6: '6',
-              7: '7',
-              8: '8',
-            }, (v) => bits = v),
-            choice('停止位', stopBits, {1: '1', 2: '2'}, (v) => stopBits = v),
-            choice('校验', parity, {
-              0: '无',
-              1: '奇校验',
-              2: '偶校验',
-              3: 'Mark',
-              4: 'Space',
-            }, (v) => parity = v),
-            choice('流控制', flow, {
-              0: '无',
-              1: 'XON/XOFF',
-              2: 'RTS/CTS',
-            }, (v) => flow = v),
-            if (error != null) Text(error!),
-          ],
+              const SizedBox(height: 12),
+              TextField(
+                enabled: !busy,
+                controller: baud,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: l10n.auxSerialBaud),
+              ),
+              choice('data-bits', l10n.auxSerialDataBits, bits, {
+                5: '5',
+                6: '6',
+                7: '7',
+                8: '8',
+              }, (v) => bits = v),
+              choice('stop-bits', l10n.auxSerialStopBits, stopBits, {
+                1: '1',
+                2: '2',
+              }, (v) => stopBits = v),
+              choice('parity', l10n.auxSerialParity, parity, {
+                0: l10n.auxSerialNone,
+                1: l10n.auxSerialOdd,
+                2: l10n.auxSerialEven,
+                3: l10n.auxSerialMark,
+                4: l10n.auxSerialSpace,
+              }, (v) => parity = v),
+              choice('flow', l10n.auxSerialFlow, flow, {
+                0: l10n.auxSerialNone,
+                1: 'XON/XOFF',
+                2: 'RTS/CTS',
+              }, (v) => flow = v),
+              if (error != null) Text('$error'),
+            ],
+          ),
         ),
       ),
       actions: [

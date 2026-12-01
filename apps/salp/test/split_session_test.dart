@@ -10,8 +10,7 @@ import 'daily_ssh_ux_test.dart' show setup;
 Future<void> openPair(WidgetTester tester) async {
   await setup(tester);
   for (var i = 0; i < 2; i++) {
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
   }
   await tester.tap(find.byTooltip('切换分屏'));
   await tester.pumpAndSettle();
@@ -69,8 +68,7 @@ void main() {
     final dynamic state = tester.state(find.byType(Workbench));
     await state.terminal(repo.hosts.first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
     await tester.tap(find.byTooltip('切换分屏'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(SimpleDialogOption).first);
@@ -169,8 +167,7 @@ void main() {
       await openPair(tester);
       final dynamic state = tester.state(find.byType(Workbench));
       // The existing primary is tab 1; add a background candidate then restore it.
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
       await tester.tap(find.byKey(const Key('session-tab-1')));
       await tester.pumpAndSettle();
       final remaining = state.tabs.first.terminal.terminal;
@@ -190,8 +187,7 @@ void main() {
       expect(state.tabs.first.title, '本地终端 1');
       expect(state.tabs.last.title, '本地终端 2');
       await state.close(0);
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
       expect(state.tabs.first.title, '本地终端 2');
       expect(state.tabs.last.title, '本地终端 3');
       await tester.pumpWidget(const SizedBox());

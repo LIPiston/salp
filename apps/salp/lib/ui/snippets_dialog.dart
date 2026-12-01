@@ -69,7 +69,11 @@ class _SnippetsDialogState extends State<SnippetsDialog> {
         );
       }
     } catch (_) {
-      if (mounted) setState(() => message = '操作未完成，请检查内容或重新打开片段');
+      if (mounted) {
+        setState(
+          () => message = LocalizedException((l10n) => l10n.auxSnippetsFailed),
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -167,7 +171,7 @@ class _SnippetsDialogState extends State<SnippetsDialog> {
               enabled: !busy,
               minLines: 5,
               maxLines: 12,
-              decoration: const InputDecoration(labelText: '发送前预览并编辑内容'),
+              decoration: InputDecoration(labelText: l10n.auxSnippetsBodyLabel),
             ),
             Text(l10n.auxSnippetsNote),
             if (message != null) Text('$message'),

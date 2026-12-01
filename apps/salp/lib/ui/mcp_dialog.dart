@@ -112,7 +112,9 @@ class _McpDialogState extends State<McpDialog> {
   Future<void> create() async {
     final repo = widget.repository;
     if (hosts.isEmpty || name.text.trim().isEmpty) {
-      setState(() => message = '请填写 agent 名称并选择主机范围');
+      setState(
+        () => message = (AppLocalizations l10n) => l10n.mcpNameRequired,
+      );
       return;
     }
     if (mode == McpMode.yolo &&
@@ -140,11 +142,15 @@ class _McpDialogState extends State<McpDialog> {
       if (mounted) {
         setState(() {
           createdToken = agent.token;
-          message = '已创建，只能访问勾选的主机';
+          message = (AppLocalizations l10n) => l10n.mcpCreated;
         });
       }
     } catch (_) {
-      if (mounted) setState(() => message = '创建失败或授权已失效');
+      if (mounted) {
+        setState(
+          () => message = (AppLocalizations l10n) => l10n.mcpCreateFailed,
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -268,20 +274,37 @@ class _McpDialogState extends State<McpDialog> {
               ),
               child: Text(l10n.mcpViewAudit),
             ),
-          TextField(
-            controller: name,
-            enabled: !busy,
-            decoration: const InputDecoration(labelText: '新 agent 名称'),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<McpMode>(
-            initialValue: mode,
-            decoration: const InputDecoration(labelText: '审批模式'),
-            items: const [
-              DropdownMenuItem(value: McpMode.approve, child: Text('每次操作审批')),
-              DropdownMenuItem(
-                value: McpMode.smart,
-                child: Text('智能：读取免审批，输入仍审批'),
+            const Divider(),
+            for (final record in widget.repository.mcpAgents)
+              ListTile(
+                title: Text(record['name'] as String),
+                subtitle: Text(
+                  l10n.mcpAgentSummary(
+                    _modeLabel(l10n, record['mode']),
+                    (record['hosts'] as List).length,
+                  ),
+                ),
+                trailing: IconButton(
+                  tooltip: l10n.mcpRevokeAgent,
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          try {
+                            widget.repository.checkAuthority(authority);
+                            await widget.server.revoke(record['id'] as String);
+                            if (mounted) setState(() {});
+                          } catch (_) {
+                            if (mounted) {
+                              setState(
+                                () => message =
+                                    (AppLocalizations l10n) =>
+                                        l10n.mcpRevokeFailed,
+                              );
+                            }
+                          }
+                        },
+                ),
               ),
             TextField(
               controller: name,

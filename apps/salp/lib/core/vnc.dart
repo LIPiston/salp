@@ -85,8 +85,33 @@ class VncSession extends ChangeNotifier {
   bool connected = false, closed = false, locked = false;
   bool _viaJump = false;
   int _epoch = 0;
-  String status = '连接中', name = '';
-  String? error;
+  VncPhase _phase = VncPhase.connecting;
+  String? _statusOverride;
+  Object? _error;
+  String name = '';
+  VncPhase get phase => _phase;
+  String get status => _statusOverride ?? statusLabel;
+  String get statusLabel => switch (_phase) {
+    VncPhase.connecting => appStrings.transportStatusConnecting,
+    VncPhase.connected => transport == DesktopTransport.rdp
+        ? appStrings.transportStatusRdpTls
+        : _viaJump
+        ? appStrings.transportStatusVncTunnel
+        : appStrings.transportStatusVncDirect,
+    VncPhase.disconnected => appStrings.transportStatusDisconnected,
+    VncPhase.failed => appStrings.transportStatusConnectFailed,
+    VncPhase.closed => appStrings.transportStatusClosed,
+  };
+  set status(String value) => _statusOverride = value;
+  String? get error => _error?.toString();
+  set error(String? value) => _error = value;
+  @protected
+  void recordError(Object value) => _error = value;
+  @protected
+  void transitionTo(VncPhase phase) {
+    _phase = phase;
+    _statusOverride = null;
+  }
 
   Future<void> open(
     Repository repo,
@@ -104,6 +129,8 @@ class VncSession extends ChangeNotifier {
     }
 
     try {
+      transitionTo(VncPhase.connecting);
+      _viaJump = host.jumpIds.isNotEmpty;
       check();
       host.validate();
       if (host.jumpIds.isEmpty) {
@@ -141,7 +168,7 @@ class VncSession extends ChangeNotifier {
       ).timeout(const Duration(seconds: 20));
       check();
       connected = true;
-      status = host.jumpIds.isEmpty ? 'VNC · 直连未加密' : 'VNC · SSH 隧道';
+      transitionTo(VncPhase.connected);
       _requestUpdate(false);
       unawaited(_updates(reader));
     } catch (e) {
@@ -151,8 +178,8 @@ class VncSession extends ChangeNotifier {
           ? e
           : e is FormatException
           ? e.message
-          : 'VNC 连接失败，请检查地址、密码和服务端认证方式';
-      status = '连接失败';
+          : LocalizedException((l10n) => l10n.transportErrorVncConnect);
+      transitionTo(VncPhase.failed);
     }
     notifyListeners();
   }
@@ -176,7 +203,9 @@ class VncSession extends ChangeNotifier {
     final version = ascii.decode(await r.read(12));
     check();
     if (!RegExp(r'^RFB 003\.00[378]\n$').hasMatch(version)) {
-      throw const FormatException('仅支持 RFB 3.3/3.7/3.8');
+      throw LocalizedFormatException(
+        (l10n) => l10n.transportVncVersion,
+      );
     }
     final minor = int.parse(version.substring(8, 11));
     _send(
@@ -193,7 +222,11 @@ class VncSession extends ChangeNotifier {
       security = await r.u32();
     } else {
       final count = (await r.read(1))[0];
-      if (count == 0) throw const FormatException('VNC 服务器拒绝连接');
+      if (count == 0) {
+        throw LocalizedFormatException(
+          (l10n) => l10n.transportVncRejected,
+        );
+      }
       final options = await r.read(count);
       security = options.contains(2)
           ? 2
@@ -201,8 +234,8 @@ class VncSession extends ChangeNotifier {
           ? 1
           : 0;
       if (security == 0) {
-        throw const FormatException(
-          '服务器需要未支持的 TLS/VeNCrypt 认证，请配置 SSH 跳板与兼容的 VNC 认证',
+        throw LocalizedFormatException(
+          (l10n) => l10n.transportVncTlsUnsupported,
         );
       }
       check();
@@ -214,17 +247,27 @@ class VncSession extends ChangeNotifier {
       check();
       _send(vncPasswordResponse(password, challenge));
     } else if (security != 1) {
-      throw const FormatException('不支持的 VNC 认证方式');
+      throw LocalizedFormatException(
+        (l10n) => l10n.transportVncAuthUnsupported,
+      );
     }
     if (security == 2 || minor >= 8) {
-      if (await r.u32() != 0) throw const FormatException('VNC 密码错误或认证失败');
+      if (await r.u32() != 0) {
+        throw LocalizedFormatException(
+          (l10n) => l10n.transportVncAuthFailed,
+        );
+      }
     }
     check();
     _send([1]); // Shared desktop.
     final initial = ByteData.sublistView(await r.read(24));
     _dimensions(initial.getUint16(0), initial.getUint16(2));
     final titleLength = initial.getUint32(20);
-    if (titleLength > 65536) throw const FormatException('VNC 桌面名称过长');
+    if (titleLength > 65536) {
+      throw LocalizedFormatException(
+        (l10n) => l10n.transportVncNameTooLong,
+      );
+    }
     name = utf8.decode(await r.read(titleLength), allowMalformed: true);
     check();
     // Request 32-bit little-endian true colour (B,G,R,pad on the wire).
@@ -260,7 +303,9 @@ class VncSession extends ChangeNotifier {
   }
 
   void _send(List<int> bytes) {
-    if (closed) throw StateError('VNC 已关闭');
+    if (closed) {
+      throw LocalizedStateError((l10n) => l10n.transportVncClosed);
+    }
     _socket!.sink.add(bytes);
   }
 
@@ -281,7 +326,11 @@ class VncSession extends ChangeNotifier {
         if (type == 0) {
           final header = ByteData.sublistView(await r.read(3));
           final count = header.getUint16(1);
-          if (count > 4096) throw const FormatException('VNC 矩形过多');
+          if (count > 4096) {
+            throw LocalizedFormatException(
+              (l10n) => l10n.transportVncTooManyRects,
+            );
+          }
           for (var i = 0; i < count; i++) {
             final rect = ByteData.sublistView(await r.read(12));
             final x = rect.getUint16(0),
@@ -294,7 +343,9 @@ class VncSession extends ChangeNotifier {
               continue;
             }
             if (x + w > width || y + h > height) {
-              throw const FormatException('VNC 矩形越界');
+              throw LocalizedFormatException(
+                (l10n) => l10n.transportVncRectBounds,
+              );
             }
             if (encoding == 0) {
               final raw = await r.read(w * h * 4);
@@ -312,7 +363,9 @@ class VncSession extends ChangeNotifier {
               final source = ByteData.sublistView(await r.read(4));
               final sx = source.getUint16(0), sy = source.getUint16(2);
               if (sx + w > width || sy + h > height) {
-                throw const FormatException('VNC 复制区域越界');
+                throw LocalizedFormatException(
+                  (l10n) => l10n.transportVncCopyBounds,
+                );
               }
               final copy = Uint8List(w * h * 4);
               for (var row = 0; row < h; row++) {
@@ -332,7 +385,9 @@ class VncSession extends ChangeNotifier {
                 );
               }
             } else {
-              throw const FormatException('服务器发送了未协商的 VNC 编码');
+              throw LocalizedFormatException(
+                (l10n) => l10n.transportVncEncoding,
+              );
             }
           }
           if (!locked && !closed) {
@@ -345,19 +400,27 @@ class VncSession extends ChangeNotifier {
         } else if (type == 3) {
           await r.read(3);
           final length = await r.u32();
-          if (length > 1048576) throw const FormatException('VNC 剪贴板过大');
+          if (length > 1048576) {
+            throw LocalizedFormatException(
+              (l10n) => l10n.transportVncClipboardTooLarge,
+            );
+          }
           await r.read(
             length,
           ); // Never change the local clipboard automatically.
         } else {
-          throw const FormatException('未知 VNC 服务端消息');
+          throw LocalizedFormatException(
+            (l10n) => l10n.transportVncUnknownMessage,
+          );
         }
       }
     } catch (_) {
       if (!closed) {
         connected = false;
-        status = '已断开';
-        error = 'VNC 连接结束或收到无效数据';
+        transitionTo(VncPhase.disconnected);
+        recordError(
+          LocalizedException((l10n) => l10n.transportErrorVncEnded),
+        );
         notifyListeners();
       }
       _socket?.destroy();
@@ -400,7 +463,7 @@ class VncSession extends ChangeNotifier {
     await _jump?.close();
     frame = null;
     _pixels = null;
-    status = '已关闭';
+    transitionTo(VncPhase.closed);
     notifyListeners();
   }
 }

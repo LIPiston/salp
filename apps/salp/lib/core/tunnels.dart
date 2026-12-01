@@ -23,6 +23,19 @@ class Tunnel extends ChangeNotifier {
   final int targetPort;
   final Future<void> Function() _stop;
   bool active = true;
+
+  String get description => switch (kind) {
+    TunnelKind.local => appStrings.transportTunnelLocal(
+      '127.0.0.1:$listenPort',
+      '$target:$targetPort',
+    ),
+    TunnelKind.remote => appStrings.transportTunnelRemote(
+      '127.0.0.1:$listenPort',
+      '$target:$targetPort',
+    ),
+    TunnelKind.dynamic => appStrings.transportTunnelDynamic('127.0.0.1:$listenPort'),
+  };
+
   Future<void> close() async {
     await _stop();
     active = false;

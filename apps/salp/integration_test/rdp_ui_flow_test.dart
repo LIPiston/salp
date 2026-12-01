@@ -250,8 +250,8 @@ void main() {
       // (2) Create the application master password and persist a real RDP host
       // through the settings and host editor UIs only.
       const masterPassword = 'salp-rdp-fixture-master-password';
-      await tester.ensureVisible(find.byTooltip('设置'));
-      await tester.tap(find.byTooltip('设置'));
+      await tester.ensureVisible(find.byKey(const Key('settings-open-button')));
+      await tester.tap(find.byKey(const Key('settings-open-button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('settings-section-security')));
       await tester.pumpAndSettle();
@@ -359,6 +359,8 @@ void main() {
 
       // (3) The first connection must show a cancellable certificate prompt.
       await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('host-detail-connect')));
       await until(
         () => find.text('核对 RDP 证书').evaluate().isNotEmpty,
         timeout: const Duration(seconds: 15),
@@ -375,7 +377,7 @@ void main() {
       expect(firstNormalized, contains('salp-fixture.invalid'));
       await tester.tap(find.widgetWithText(TextButton, '取消'));
       await until(
-        () => pending.status == '连接失败' && pending.error != null,
+        () => pending.phase == VncPhase.failed && pending.error != null,
         timeout: const Duration(seconds: 20),
         reason: 'cancelled RDP certificate did not fail the session',
       );
@@ -406,6 +408,8 @@ void main() {
 
       // (4) The same host must prompt again: no certificate is remembered.
       await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('host-detail-connect')));
       await until(
         () => find.text('核对 RDP 证书').evaluate().isNotEmpty,
         timeout: const Duration(seconds: 15),
@@ -420,7 +424,7 @@ void main() {
           final tab = tabWhere((candidate) => candidate.desktop != null);
           if (tab == null) return false;
           final session = tab.desktop as RdpSession;
-          return session.status == 'RDP · TLS' && session.connected;
+          return session.phase == VncPhase.connected && session.connected;
         },
         timeout: const Duration(seconds: 15),
         reason: 'RDP did not connect',
@@ -694,7 +698,7 @@ void main() {
       expect(rdp.closed, true);
       expect(rdp.connected, false);
       expect(rdp.frame, isNull);
-      expect(rdp.status, '已关闭');
+      expect(rdp.phase, VncPhase.closed);
       expect(find.byType(VncView), findsNothing);
       expect(tabWhere((tab) => tab.terminal != null)?.terminal, same(local));
       expect(local.connected, true);

@@ -32,6 +32,7 @@ import 'package:salp/core/sftp_session.dart';
 import 'package:salp/ui/app_theme.dart';
 import 'package:salp/ui/sftp_view.dart';
 import 'package:salp/ui/workbench.dart';
+import 'package:salp/l10n/localization.dart';
 
 const desktopSize = Size(1280, 844);
 const mediumSize = Size(1024, 768);
@@ -232,7 +233,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('设置'));
+      await tester.tap(find.byKey(const Key('settings-open-button')));
       await tester.pumpAndSettle();
       for (final size in [
         const Size(1440, 900),
@@ -353,7 +354,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await _settingsSection(tester, 'appearance');
     final field = find.byKey(const Key('ui-font-family'));
@@ -451,7 +452,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await _shot(tester, root, '04-desktop-scripts.png', desktopSize);
 
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await _settingsSection(tester, 'appearance');
     expect(find.text('深岩天青'), findsOneWidget);
@@ -491,7 +492,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const Key('session-tab-strip')),
-        matching: find.byTooltip('设置'),
+        matching: find.byKey(const Key('settings-open-button')),
       ),
       findsOneWidget,
     );
@@ -641,6 +642,9 @@ void main() {
             key: root,
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
+              locale: const Locale('zh'),
+              localizationsDelegates: salpLocalizationDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               theme: salpTheme(),
               home: _SftpFixture(session: session),
             ),

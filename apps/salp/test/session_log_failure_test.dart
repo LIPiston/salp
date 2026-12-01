@@ -9,6 +9,7 @@ import 'package:salp/core/host.dart';
 import 'package:salp/core/log_policy.dart';
 import 'package:salp/core/session_log.dart';
 import 'package:salp/core/tunnels.dart';
+import 'package:salp/l10n/localization.dart';
 
 // Only the OS failure boundary is substituted. Encryption, record writing,
 // TerminalSession, sockets, and transport subscriptions stay real.
@@ -156,8 +157,11 @@ void main() {
             reason: 'one close must tear down the socket despite a log failure',
           );
           expect(connection.session.connected, false);
-          expect(connection.session.status, '已关闭');
-          expect(connection.session.error, contains('日志'));
+          expect(connection.session.phase, TerminalConnectionPhase.closed);
+          expect(
+            connection.session.error,
+            contains(appStrings.transportErrorLogCloseFailed),
+          );
           expect(
             closeError,
             isNull,
@@ -182,11 +186,22 @@ void main() {
     final port = listener.port;
     connection.session.tunnels.add(
       Tunnel(
-        'failed',
-        () async => throw const SocketException('failed tunnel'),
+        kind: TunnelKind.local,
+        listenPort: 1,
+        target: 'failed',
+        targetPort: 1,
+        stop: () async => throw const SocketException('failed tunnel'),
       ),
     );
-    connection.session.tunnels.add(Tunnel('listener', listener.close));
+    connection.session.tunnels.add(
+      Tunnel(
+        kind: TunnelKind.local,
+        listenPort: 2,
+        target: 'listener',
+        targetPort: 2,
+        stop: listener.close,
+      ),
+    );
     try {
       try {
         await connection.session.close();
@@ -245,7 +260,10 @@ void main() {
         );
         expect(connection.session.log, isNull);
         expect(connection.session.connected, true);
-        expect(connection.session.error, contains('日志'));
+        expect(
+          connection.session.error,
+          contains(appStrings.transportErrorLogWriteFailed),
+        );
       } finally {
         await connection.session.close();
         connection.peer.destroy();

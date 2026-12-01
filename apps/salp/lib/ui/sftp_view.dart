@@ -67,11 +67,17 @@ class _SftpViewState extends State<SftpView> {
   bool get _canBrowse =>
       session.available && !session.loading && !session.connecting;
   bool get _canAct => _canBrowse && session.directoryReady;
+  bool get _canLocalBrowse =>
+      _desktopLocal && _local.available && !_local.loading;
+  SftpPane get _pane => _desktopLocal ? _browser.pane : SftpPane.remote;
   List<SftpName> get _selectedFiles => _visible
       .where(
         (entry) =>
             selected.contains(sftpEntryKey(entry)) && canDownloadEntry(entry),
       )
+      .toList();
+  List<LocalEntry> get _selectedLocalFiles => _localVisible
+      .where((entry) => entry.isFile && _local.selected.contains(entry.path))
       .toList();
 
   @override
@@ -571,8 +577,8 @@ class _SftpViewState extends State<SftpView> {
       await showDialog<ConflictChoice>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('目标文件已存在'),
-          content: Text('$name\n现有文件将被保留。'),
+          title: Text(context.l10n.filesConflictTitle),
+          content: Text(context.l10n.filesConflictBody(name)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, ConflictChoice.skip),
@@ -711,11 +717,29 @@ class _SftpViewState extends State<SftpView> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _toolbar(
-                  context,
-                  compact,
-                  narrow,
-                  short: constraints.maxHeight < 360,
+                if (_desktopLocal && !dual && constraints.maxHeight >= 360)
+                  _paneSwitch(context, compact, narrow),
+                toolbar,
+                Expanded(
+                  child: queuePanelOpen
+                      ? _transferQueuePanel(context, compact)
+                      : dual
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(child: localPane),
+                            VerticalDivider(
+                              width: 1,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .outlineVariant,
+                            ),
+                            Expanded(child: remotePane),
+                          ],
+                        )
+                      : localActive
+                      ? localPane
+                      : remotePane,
                 ),
                 if (session.jobs.isNotEmpty && !queuePanelOpen)
                   _transferQueue(
@@ -731,6 +755,915 @@ class _SftpViewState extends State<SftpView> {
       ),
     ),
   );
+
+  Widget _paneSwitch(BuildContext context, bool compact, bool narrow) {
+    final colors = Theme.of(context).colorScheme;
+    final height = compact
+        ? SalpTokens.controlTouch
+        : SalpTokens.controlDesktop;
+    Widget tab(SftpPane pane, String label, IconData icon) {
+      final active = _browser.pane == pane;
+      return Expanded(
+        child: Material(
+          color: active
+              ? colors.primaryContainer.withValues(
+                  alpha: SalpTokens.selectionAlpha,
+                )
+              : Colors.transparent,
+          child: InkWell(
+            key: Key(
+              pane == SftpPane.local
+                  ? 'sftp-pane-local-tab'
+                  : 'sftp-pane-remote-tab',
+            ),
+            onTap: () => _setPane(pane),
+            child: SizedBox(
+              height: height,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 18,
+                    color: active
+                        ? colors.onPrimaryContainer
+                        : colors.onSurfaceVariant,
+                  ),
+                  if (!narrow || active) ...[
+                    const SizedBox(width: SalpTokens.space2),
+                    Text(
+                      label,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: active
+                            ? colors.onPrimaryContainer
+                            : colors.onSurfaceVariant,
+                        fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      key: const Key('sftp-pane-switch'),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+      ),
+      padding: EdgeInsets.symmetric(
+        horizontal: narrow ? SalpTokens.space1 : SalpTokens.space2,
+        vertical: SalpTokens.space1,
+      ),
+      child: Row(
+        children: [
+          tab(
+            SftpPane.local,
+            context.l10n.filesLocalTab,
+            Icons.computer_outlined,
+          ),
+          tab(
+            SftpPane.remote,
+            context.l10n.filesRemoteTab,
+            Icons.cloud_outlined,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _paneHeader(BuildContext context, SftpPane pane) {
+    final colors = Theme.of(context).colorScheme;
+    final active = _browser.pane == pane;
+    final label = pane == SftpPane.local
+        ? context.l10n.filesLocalPaneTitle
+        : context.l10n.filesRemotePaneTitle;
+    final icon = pane == SftpPane.local
+        ? Icons.computer_outlined
+        : Icons.cloud_outlined;
+    return Material(
+      color: active
+          ? colors.primaryContainer.withValues(alpha: SalpTokens.selectionAlpha)
+          : colors.surfaceContainer,
+      child: InkWell(
+        key: Key(
+          pane == SftpPane.local
+              ? 'sftp-local-pane-header'
+              : 'sftp-remote-pane-header',
+        ),
+        onTap: () => _setPane(pane),
+        child: Container(
+          height: SalpTokens.space8,
+          padding: const EdgeInsets.symmetric(horizontal: SalpTokens.space3),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: active ? colors.primary : colors.outlineVariant,
+                width: active ? 2 : 1,
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: active ? colors.primary : colors.onSurfaceVariant,
+              ),
+              const SizedBox(width: SalpTokens.space2),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: active ? colors.primary : colors.onSurfaceVariant,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _remotePane(
+    BuildContext context, {
+    required bool compact,
+    required bool dual,
+    required bool showFilter,
+    required double availableHeight,
+  }) => Listener(
+    key: const Key('sftp-remote-pane'),
+    onPointerDown: (_) {
+      if (_browser.pane != SftpPane.remote) _setPane(SftpPane.remote);
+    },
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (dual) _paneHeader(context, SftpPane.remote),
+        if (session.loading || session.connecting)
+          const LinearProgressIndicator(),
+        if (session.error != null || session.phase == SftpPhase.reconnecting)
+          _errorBanner(context, compact, condensed: availableHeight < 420),
+        Expanded(child: _fileArea(context, compact, showFilter: showFilter)),
+      ],
+    ),
+  );
+
+  Widget _localPane(
+    BuildContext context, {
+    required bool compact,
+    required bool dual,
+    required bool showFilter,
+    required double availableHeight,
+  }) => Listener(
+    key: const Key('sftp-local-pane'),
+    onPointerDown: (_) {
+      if (_browser.pane != SftpPane.local) _setPane(SftpPane.local);
+    },
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (dual) _paneHeader(context, SftpPane.local),
+        if (_local.error != null && _local.entries.isNotEmpty)
+          _localErrorBanner(context, compact, condensed: availableHeight < 420),
+        Expanded(
+          child: _localFileArea(context, compact, showFilter: showFilter),
+        ),
+      ],
+    ),
+  );
+
+  Widget _localToolbar(
+    BuildContext context,
+    bool compact,
+    bool narrow, {
+    bool short = false,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    final controlSize = narrow
+        ? 40.0
+        : compact
+        ? SalpTokens.controlTouch
+        : SalpTokens.controlDesktop;
+    final horizontalPadding = narrow
+        ? SalpTokens.space2
+        : compact
+        ? SalpTokens.space3
+        : SalpTokens.space4;
+    final pathGap = narrow ? SalpTokens.space1 : SalpTokens.space2;
+    final canBrowse = _canLocalBrowse;
+    final path = _PathField(
+      path: _local.path ?? '',
+      height: controlSize,
+      narrow: narrow,
+      onOpen: _local.available ? _goToLocal : null,
+      emptyLabel: context.l10n.filesChooseLocalFolder,
+      copyTooltip: context.l10n.filesCopyLocalPath,
+      openTooltip: context.l10n.filesGoToLocalDirectory,
+      canCopy: _local.path != null,
+    );
+    final back = IconButton(
+      tooltip: context.l10n.filesBack,
+      onPressed: _local.canGoBack ? () => act(_local.goBack) : null,
+      icon: const Icon(Icons.arrow_back),
+      style: IconButton.styleFrom(minimumSize: Size.square(controlSize)),
+    );
+    final forward = IconButton(
+      tooltip: context.l10n.filesForward,
+      onPressed: _local.canGoForward ? () => act(_local.goForward) : null,
+      icon: const Icon(Icons.arrow_forward),
+      style: IconButton.styleFrom(minimumSize: Size.square(controlSize)),
+    );
+    final up = IconButton(
+      tooltip: context.l10n.filesParent,
+      onPressed: !canBrowse || _local.path == null
+          ? null
+          : () => act(_local.parent),
+      icon: const Icon(Icons.arrow_upward),
+      style: IconButton.styleFrom(minimumSize: Size.square(controlSize)),
+    );
+    final refresh = IconButton(
+      tooltip: context.l10n.filesRefreshLocal,
+      onPressed: !canBrowse ? null : () => act(_local.refresh),
+      icon: const Icon(Icons.refresh),
+      style: IconButton.styleFrom(minimumSize: Size.square(controlSize)),
+    );
+    final VoidCallback? chooseFolder = _local.available
+        ? () => unawaited(_chooseLocalFolder())
+        : null;
+    final VoidCallback? uploadSelected =
+        _canAct && _selectedLocalFiles.isNotEmpty
+        ? () => unawaited(act(_uploadLocalSelection))
+        : null;
+    final VoidCallback filter = _localFilterVisible
+        ? () {
+            _localFilterFocus.requestFocus();
+            _localFilter.selection = TextSelection(
+              baseOffset: 0,
+              extentOffset: _localFilter.text.length,
+            );
+          }
+        : () => unawaited(_localFilterDialog());
+    final options = _localViewOptions(
+      compact: compact,
+      chooseFolder: chooseFolder,
+      uploadSelected: uploadSelected,
+    );
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        horizontalPadding,
+        SalpTokens.space2,
+        horizontalPadding,
+        SalpTokens.space2,
+      ),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainer,
+        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: compact
+          ? Column(
+              children: [
+                Row(
+                  children: [
+                    if (short)
+                      SizedBox.square(
+                        dimension: controlSize,
+                        child: _localViewOptions(
+                          compact: true,
+                          chooseFolder: chooseFolder,
+                          uploadSelected: uploadSelected,
+                        ),
+                      )
+                    else
+                      back,
+                    SizedBox(width: pathGap),
+                    Expanded(child: path),
+                    SizedBox(width: pathGap),
+                    refresh,
+                    if (widget.workspaceActions != null)
+                      widget.workspaceActions!,
+                  ],
+                ),
+                if (!short) const SizedBox(height: SalpTokens.space1),
+                if (!short)
+                  Row(
+                    children: [
+                      _compactAction(
+                        icon: Icons.arrow_upward,
+                        tooltip: context.l10n.filesParent,
+                        controlSize: controlSize,
+                        onPressed: !canBrowse || _local.path == null
+                            ? null
+                            : () => act(_local.parent),
+                      ),
+                      _compactAction(
+                        icon: Icons.folder_open_outlined,
+                        tooltip: context.l10n.filesChooseLocalFolder,
+                        controlSize: controlSize,
+                        onPressed: chooseFolder,
+                      ),
+                      _compactAction(
+                        icon: Icons.upload,
+                        tooltip: context.l10n.filesUploadSelected,
+                        controlSize: controlSize,
+                        onPressed: uploadSelected,
+                      ),
+                      _compactAction(
+                        icon: _localFilter.text.isEmpty
+                            ? Icons.search
+                            : Icons.filter_alt,
+                        tooltip: context.l10n.filesFilterLocalTitle,
+                        controlSize: controlSize,
+                        onPressed: filter,
+                      ),
+                      SizedBox.square(dimension: controlSize, child: options),
+                    ],
+                  ),
+              ],
+            )
+          : Row(
+              children: [
+                back,
+                forward,
+                up,
+                const SizedBox(width: SalpTokens.space2),
+                Expanded(child: path),
+                const SizedBox(width: SalpTokens.space2),
+                refresh,
+                const SizedBox(width: SalpTokens.space1),
+                _toolbarAction(
+                  icon: Icons.folder_open_outlined,
+                  label: context.l10n.filesChooseFolder,
+                  tooltip: context.l10n.filesChooseLocalFolder,
+                  onPressed: chooseFolder,
+                ),
+                _toolbarAction(
+                  icon: Icons.upload,
+                  label: context.l10n.filesUploadSelected,
+                  tooltip: context.l10n.filesUploadSelected,
+                  tonal: true,
+                  onPressed: uploadSelected,
+                ),
+                _toolbarAction(
+                  icon: Icons.search,
+                  label: context.l10n.filesFilter,
+                  tooltip: context.l10n.filesFilterLocalTitle,
+                  onPressed: filter,
+                ),
+                options,
+                if (widget.workspaceActions != null) widget.workspaceActions!,
+              ],
+            ),
+    );
+  }
+
+  Widget _localViewOptions({
+    required bool compact,
+    required VoidCallback? chooseFolder,
+    required VoidCallback? uploadSelected,
+  }) => PopupMenuButton<String>(
+    tooltip: context.l10n.filesLocalBrowserOptions,
+    icon: const Icon(Icons.tune, size: 20),
+    onSelected: (action) {
+      switch (action) {
+        case 'choose':
+          chooseFolder?.call();
+        case 'upload':
+          uploadSelected?.call();
+        case 'filter':
+          _localFilterDialog();
+        case 'parent':
+          act(_local.parent);
+        case 'back':
+          act(_local.goBack);
+        case 'forward':
+          act(_local.goForward);
+        case 'home':
+          act(_local.goHome);
+        case 'path':
+          _goToLocal();
+        case 'hidden':
+          _changeLocalView(() => _local.showHidden = !_local.showHidden);
+        case 'direction':
+          _changeLocalView(() => _local.ascending = !_local.ascending);
+        case 'select':
+          setState(
+            () => _local.selected.addAll(
+              _localVisible
+                  .where((entry) => entry.isFile)
+                  .map((entry) => entry.path),
+            ),
+          );
+        case 'clear':
+          setState(_local.selected.clear);
+        case 'switchPane':
+          _setPane(SftpPane.remote);
+        case 'keyboard':
+          _keyboardHelp();
+        default:
+          final sort = SftpSort.values
+              .where((value) => value.name == action)
+              .firstOrNull;
+          if (sort != null) _changeLocalView(() => _local.sort = sort);
+      }
+    },
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        value: 'upload',
+        enabled: uploadSelected != null,
+        child: Text(context.l10n.filesUploadSelected),
+      ),
+      PopupMenuItem(
+        value: 'choose',
+        enabled: chooseFolder != null,
+        child: Text(context.l10n.filesChooseLocalFolder),
+      ),
+      PopupMenuItem(
+        value: 'filter',
+        child: Text(context.l10n.filesFilterLocalTitle),
+      ),
+      PopupMenuItem(
+        value: 'parent',
+        enabled: _local.available && _local.path != null,
+        child: Text(context.l10n.filesParent),
+      ),
+      if (compact) ...[
+        PopupMenuItem(
+          value: 'back',
+          enabled: _local.canGoBack,
+          child: Text(context.l10n.filesBack),
+        ),
+        PopupMenuItem(
+          value: 'forward',
+          enabled: _local.canGoForward,
+          child: Text(context.l10n.filesForward),
+        ),
+      ],
+      const PopupMenuDivider(),
+      PopupMenuItem(
+        value: 'home',
+        enabled: _local.available && _local.home != null,
+        child: Text(context.l10n.filesInitialDirectory),
+      ),
+      PopupMenuItem(
+        value: 'path',
+        enabled: _local.available,
+        child: Text(context.l10n.filesGoToLocalDirectory),
+      ),
+      const PopupMenuDivider(),
+      for (final sort in SftpSort.values)
+        CheckedPopupMenuItem(
+          value: sort.name,
+          checked: _local.sort == sort,
+          child: Text(_sortLabel(sort)),
+        ),
+      CheckedPopupMenuItem(
+        value: 'direction',
+        checked: !_local.ascending,
+        child: Text(context.l10n.filesSortDescending),
+      ),
+      CheckedPopupMenuItem(
+        value: 'hidden',
+        checked: _local.showHidden,
+        child: Text(context.l10n.filesShowHidden),
+      ),
+      const PopupMenuDivider(),
+      PopupMenuItem(
+        value: 'select',
+        enabled: _localVisible.any((entry) => entry.isFile),
+        child: Text(context.l10n.filesSelectAllFiles),
+      ),
+      PopupMenuItem(
+        value: 'clear',
+        enabled: _local.selected.isNotEmpty,
+        child: Text(context.l10n.filesClearSelection),
+      ),
+      if (_desktopLocal) ...[
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: 'switchPane',
+          child: Text(context.l10n.filesSwitchToRemote),
+        ),
+      ],
+      const PopupMenuDivider(),
+      PopupMenuItem(
+        value: 'keyboard',
+        child: Text(context.l10n.filesKeyboardShortcuts),
+      ),
+    ],
+  );
+
+  String _sortLabel(SftpSort sort) => switch (sort) {
+    SftpSort.name => context.l10n.filesSortName,
+    SftpSort.size => context.l10n.filesSortSize,
+    SftpSort.modified => context.l10n.filesSortModified,
+  };
+
+  Widget _localFileArea(
+    BuildContext context,
+    bool compact, {
+    required bool showFilter,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    final Widget body;
+    if (_local.path == null) {
+      body = _SftpState(
+        icon: Icons.folder_off_outlined,
+        title: context.l10n.filesChooseLocalFolder,
+        message: _local.errorText ?? context.l10n.filesNoLocalHome,
+        action: FilledButton.tonalIcon(
+          onPressed: _local.available ? _chooseLocalFolder : null,
+          icon: const Icon(Icons.folder_open_outlined, size: 18),
+          label: Text(context.l10n.filesChooseLocalFolder),
+        ),
+      );
+    } else if (_localVisible.isEmpty && _local.entries.isNotEmpty) {
+      body = _SftpState(
+        icon: Icons.search_off,
+        title: context.l10n.filesNoMatches,
+        message: _localFilter.text.isEmpty
+            ? context.l10n.filesShowHiddenHint
+            : context.l10n.filesTryOtherName,
+      );
+    } else if (_local.entries.isEmpty) {
+      if (_local.error != null) {
+        body = _SftpState(
+          icon: Icons.error_outline,
+          title: context.l10n.filesLocalReadFailed,
+          message: _local.errorText,
+        );
+      } else if (_local.loading) {
+        body = _SftpState(
+          title: context.l10n.filesReadingLocal,
+          message: context.l10n.filesLocalListHint,
+        );
+      } else {
+        body = _SftpState(
+          icon: Icons.folder_open_outlined,
+          title: context.l10n.filesFolderEmpty,
+          message: context.l10n.filesLocalEmptyHint,
+        );
+      }
+    } else {
+      body = ListView.builder(
+        key: const Key('sftp-local-file-list'),
+        controller: _localScroll,
+        itemCount: _localVisible.length,
+        itemBuilder: (context, index) =>
+            _localRow(context, _localVisible[index], compact),
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        compact ? SalpTokens.space3 : SalpTokens.space5,
+        showFilter ? SalpTokens.space3 : SalpTokens.space2,
+        compact ? SalpTokens.space3 : SalpTokens.space5,
+        showFilter ? SalpTokens.space3 : SalpTokens.space2,
+      ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(SalpTokens.radiusPanel),
+          border: Border.all(color: colors.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            if (showFilter)
+              Padding(
+                padding: const EdgeInsets.all(SalpTokens.space3),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('sftp-local-filter'),
+                        controller: _localFilter,
+                        focusNode: _localFilterFocus,
+                        onChanged: (_) => _changeLocalView(() {}),
+                        decoration: InputDecoration(
+                          hintText: context.l10n.filesFilterLocalTitle,
+                          prefixIcon: const Icon(Icons.search, size: 20),
+                          suffixIcon: _localFilter.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: context.l10n.filesClearLocalFilter,
+                                  onPressed: () =>
+                                      _changeLocalView(_localFilter.clear),
+                                  icon: const Icon(Icons.close, size: 18),
+                                ),
+                        ),
+                      ),
+                    ),
+                    if (!compact) ...[
+                      const SizedBox(width: SalpTokens.space4),
+                      Text(
+                        '${context.l10n.filesItemsCount(_localVisible.length, _local.entries.length)}'
+                        '${_local.selected.isEmpty ? '' : context.l10n.filesSelectedSuffix(_local.selected.length)}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            if (showFilter && compact)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  SalpTokens.space3,
+                  0,
+                  SalpTokens.space3,
+                  SalpTokens.space2,
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '${context.l10n.filesItemsCount(_localVisible.length, _local.entries.length)}'
+                    '${_local.selected.isEmpty ? '' : context.l10n.filesSelectedSuffix(_local.selected.length)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.onSurfaceVariant),
+                  ),
+                ),
+              ),
+            if (_local.notice != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  SalpTokens.space3,
+                  0,
+                  SalpTokens.space3,
+                  SalpTokens.space2,
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _local.noticeText!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.tertiary),
+                  ),
+                ),
+              ),
+            Expanded(child: body),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _localErrorBanner(
+    BuildContext context,
+    bool compact, {
+    bool condensed = false,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    final message = _local.errorText ?? context.l10n.filesLocalReadFailed;
+    return Container(
+      margin: EdgeInsets.fromLTRB(
+        compact ? SalpTokens.space3 : SalpTokens.space5,
+        SalpTokens.space2,
+        compact ? SalpTokens.space3 : SalpTokens.space5,
+        0,
+      ),
+      padding: EdgeInsets.symmetric(
+        horizontal: SalpTokens.space3,
+        vertical: condensed ? SalpTokens.space1 : SalpTokens.space3,
+      ),
+      decoration: BoxDecoration(
+        color: colors.errorContainer,
+        borderRadius: BorderRadius.circular(SalpTokens.radiusGroup),
+        border: Border.all(color: colors.error.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        crossAxisAlignment: condensed
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error_outline, size: 20, color: colors.onErrorContainer),
+          const SizedBox(width: SalpTokens.space2),
+          Expanded(
+            child: Text(
+              condensed ? context.l10n.filesLocalReadFailed : message,
+              maxLines: condensed ? 1 : null,
+              overflow: condensed ? TextOverflow.ellipsis : null,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.onErrorContainer),
+            ),
+          ),
+          if (condensed)
+            IconButton(
+              tooltip: context.l10n.filesViewLocalError,
+              icon: const Icon(Icons.info_outline, size: 20),
+              color: colors.onErrorContainer,
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text(context.l10n.filesLocalReadFailed),
+                  content: SingleChildScrollView(child: Text(message)),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(context.l10n.filesClose),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _localRow(BuildContext context, LocalEntry entry, bool compact) {
+    final colors = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final entryKey = entry.path;
+    final isSelected = _local.selected.contains(entryKey);
+    final isFocused = _local.focused == entryKey;
+    return Focus(
+      onFocusChange: (hasFocus) {
+        if (hasFocus) _focusEntry(SftpPane.local, entryKey);
+      },
+      onKeyEvent: (_, event) => _rowKey(
+        event,
+        open: () => unawaited(act(() => _openLocalEntry(entry))),
+        toggle: () {
+          if (!entry.isFile) return;
+          setState(() {
+            if (!_local.selected.remove(entryKey)) {
+              _local.selected.add(entryKey);
+            }
+          });
+        },
+      ),
+      child: Builder(
+        builder: (rowContext) => Material(
+          color: isSelected
+              ? colors.primaryContainer.withValues(
+                  alpha: SalpTokens.selectionAlpha,
+                )
+              : Colors.transparent,
+          child: InkWell(
+            key: ValueKey('sftp-local-entry-$entryKey'),
+            canRequestFocus: false,
+            onTap: !_canLocalBrowse
+                ? null
+                : () {
+                    Focus.of(rowContext).requestFocus();
+                    _selectLocal(entry);
+                  },
+            onDoubleTap: !_canLocalBrowse
+                ? null
+                : () => unawaited(act(() => _openLocalEntry(entry))),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: compact ? 56 : SalpTokens.rowDesktop,
+              ),
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(
+                      color: isFocused ? colors.primary : Colors.transparent,
+                      width: 2,
+                    ),
+                  ),
+                ),
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? SalpTokens.space1 : SalpTokens.space2,
+                  vertical: SalpTokens.space1,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width = constraints.maxWidth;
+                    final showType = width >= 520;
+                    final showTime = width >= 420;
+                    final showSize = width >= 300;
+                    return Row(
+                      children: [
+                        Checkbox(
+                          value: isSelected,
+                          onChanged: !entry.isFile
+                              ? null
+                              : (checked) => setState(() {
+                                  if (checked == true) {
+                                    _local.selected.add(entryKey);
+                                  } else {
+                                    _local.selected.remove(entryKey);
+                                  }
+                                }),
+                        ),
+                        Container(
+                          width: SalpTokens.controlDesktop,
+                          height: SalpTokens.controlDesktop,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? colors.primaryContainer
+                                : colors.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(
+                              SalpTokens.radiusControl,
+                            ),
+                          ),
+                          child: Icon(
+                            entry.isDirectory
+                                ? Icons.folder_outlined
+                                : entry.isLink
+                                ? Icons.link
+                                : entry.isFile
+                                ? Icons.insert_drive_file_outlined
+                                : Icons.device_unknown_outlined,
+                            size: 19,
+                            color: isSelected
+                                ? colors.onPrimaryContainer
+                                : colors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: SalpTokens.space3),
+                        Expanded(
+                          child: Text(
+                            entry.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodyMedium?.copyWith(
+                              color: colors.onSurface,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        if (showType)
+                          SizedBox(
+                            width: 72,
+                            child: Text(
+                              entry.typeLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        if (showTime)
+                          SizedBox(
+                            width: 128,
+                            child: Text(
+                              _localModifiedLabel(entry.modified),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        if (showSize)
+                          SizedBox(
+                            width: 80,
+                            child: Text(
+                              entry.isFile ? fileSizeLabel(entry.size) : '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: text.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        PopupMenuButton<String>(
+                          tooltip: context.l10n.filesLocalFileActions,
+                          enabled: _canLocalBrowse,
+                          onSelected: (action) => act(() async {
+                            if (action == 'open') await _openLocalEntry(entry);
+                            if (action == 'upload') {
+                              setState(() => _local.selected.add(entryKey));
+                              await _uploadLocalSelection();
+                            }
+                          }),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'open',
+                              child: Text(context.l10n.filesOpen),
+                            ),
+                            if (entry.isFile)
+                              PopupMenuItem(
+                                value: 'upload',
+                                enabled: _canAct,
+                                child: Text(context.l10n.filesUpload),
+                              ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   /// Reserves the toolbar, status banners, a usable file area and the queue
   /// header before letting the inline queue grow. Below this budget the queue
@@ -1330,8 +2263,8 @@ class _SftpViewState extends State<SftpView> {
                     if (!compact) ...[
                       const SizedBox(width: SalpTokens.space4),
                       Text(
-                        '${_visible.length} / ${session.entries.length} 项'
-                        '${selected.isEmpty ? '' : ' · 已选 ${selected.length}'}',
+                        '${context.l10n.filesItemsCount(_visible.length, session.entries.length)}'
+                        '${selected.isEmpty ? '' : context.l10n.filesSelectedSuffix(selected.length)}',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -1349,8 +2282,8 @@ class _SftpViewState extends State<SftpView> {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '${_visible.length} / ${session.entries.length} 项'
-                    '${selected.isEmpty ? '' : ' · 已选 ${selected.length}'}',
+                    '${context.l10n.filesItemsCount(_visible.length, session.entries.length)}'
+                    '${selected.isEmpty ? '' : context.l10n.filesSelectedSuffix(selected.length)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall
@@ -1411,111 +2344,134 @@ class _SftpViewState extends State<SftpView> {
                 ? null
                 : () => unawaited(act(() => _openRemoteEntry(entry))),
             child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: compact ? 56 : SalpTokens.rowDesktop,
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? SalpTokens.space1 : SalpTokens.space2,
-              vertical: SalpTokens.space1,
-            ),
-            child: Row(
-              children: [
-                Checkbox(
-                  value: isSelected,
-                  onChanged: !canDownloadEntry(entry)
-                      ? null
-                      : (checked) => setState(() {
-                          if (checked == true) {
-                            selected.add(entryKey);
-                          } else {
-                            selected.remove(entryKey);
-                          }
-                        }),
+              constraints: BoxConstraints(
+                minHeight: compact ? 56 : SalpTokens.rowDesktop,
+              ),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? SalpTokens.space1 : SalpTokens.space2,
+                  vertical: SalpTokens.space1,
                 ),
-                Container(
-                  width: SalpTokens.controlDesktop,
-                  height: SalpTokens.controlDesktop,
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? colors.primaryContainer
-                        : colors.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(
-                      SalpTokens.radiusControl,
+                child: Row(
+                  children: [
+                    Checkbox(
+                      value: isSelected,
+                      onChanged: !canDownloadEntry(entry)
+                          ? null
+                          : (checked) => setState(() {
+                              if (checked == true) {
+                                selected.add(entryKey);
+                              } else {
+                                selected.remove(entryKey);
+                              }
+                            }),
                     ),
-                  ),
-                  child: Icon(
-                    entry.attr.isDirectory
-                        ? Icons.folder_outlined
-                        : entry.attr.isSymbolicLink
-                        ? Icons.link
-                        : Icons.insert_drive_file_outlined,
-                    size: 19,
-                    color: isSelected
-                        ? colors.onPrimaryContainer
-                        : colors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(width: SalpTokens.space3),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodyMedium?.copyWith(
-                          color: colors.onSurface,
-                          fontWeight: FontWeight.w500,
+                    Container(
+                      width: SalpTokens.controlDesktop,
+                      height: SalpTokens.controlDesktop,
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? colors.primaryContainer
+                            : colors.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(
+                          SalpTokens.radiusControl,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$subtitle${!compact && modified.isNotEmpty ? ' · $modified' : ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                      child: Icon(
+                        entry.attr.isDirectory
+                            ? Icons.folder_outlined
+                            : entry.attr.isSymbolicLink
+                            ? Icons.link
+                            : Icons.insert_drive_file_outlined,
+                        size: 19,
+                        color: isSelected
+                            ? colors.onPrimaryContainer
+                            : colors.onSurfaceVariant,
                       ),
-                    ],
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: '文件操作',
-                  enabled: _canAct,
-                  onSelected: (action) => act(() async {
-                    final check = session.captureAction();
-                    if (action == 'download') await download([entry]);
-                    if (action == 'rename' && context.mounted) {
-                      final name = await textDialog(
-                        context,
-                        '重命名',
-                        initial: label,
-                      );
-                      if (name != null && mounted) {
-                        check();
-                        await session.rename(entry, name);
-                      }
-                    }
-                    if (action == 'delete' &&
-                        context.mounted &&
-                        await confirmDialog(context, '删除远端条目？', label)) {
-                      if (!mounted) return;
-                      check();
-                      await session.remove(entry);
-                    }
-                  }),
-                  itemBuilder: (_) => [
-                    if (canDownloadEntry(entry))
-                      const PopupMenuItem(value: 'download', child: Text('下载')),
-                    const PopupMenuItem(value: 'rename', child: Text('重命名')),
-                    const PopupMenuItem(value: 'delete', child: Text('删除')),
+                    ),
+                    const SizedBox(width: SalpTokens.space3),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodyMedium?.copyWith(
+                              color: colors.onSurface,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '$subtitle${!compact && modified.isNotEmpty ? ' · $modified' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: context.l10n.filesFileActions,
+                      enabled: _canAct,
+                      onSelected: (action) => act(() async {
+                        if (action == 'open') {
+                          await _openRemoteEntry(entry);
+                          return;
+                        }
+                        final check = session.captureAction();
+                        if (action == 'download') await download([entry]);
+                        if (action == 'rename' && context.mounted) {
+                          final name = await textDialog(
+                            context,
+                            context.l10n.filesRename,
+                            initial: label,
+                          );
+                          if (name != null && mounted) {
+                            check();
+                            await session.rename(entry, name);
+                          }
+                        }
+                        if (action == 'delete' &&
+                            context.mounted &&
+                            await confirmDialog(
+                              context,
+                              context.l10n.filesDeleteConfirmTitle,
+                              label,
+                            )) {
+                          if (!mounted) return;
+                          check();
+                          await session.remove(entry);
+                        }
+                      }),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'open',
+                          child: Text(context.l10n.filesOpen),
+                        ),
+                        if (canDownloadEntry(entry))
+                          PopupMenuItem(
+                            value: 'download',
+                            child: Text(context.l10n.filesDownload),
+                          ),
+                        PopupMenuItem(
+                          value: 'rename',
+                          child: Text(context.l10n.filesRename),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(context.l10n.filesDelete),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -1744,10 +2700,16 @@ class _SftpViewState extends State<SftpView> {
                   style: text.bodyMedium?.copyWith(color: colors.onSurface),
                 ),
                 Tooltip(
-                  message: job.error ?? '${job.bytes} / ${job.total ?? '?'} B',
+                  message:
+                      job.errorText ?? '${job.bytes} / ${job.total ?? '?'} B',
                   child: Text(
-                    '${_jobState(job.state)} · ${fileSizeLabel(job.bytes)} / '
-                    '${job.total == null ? '未知' : fileSizeLabel(job.total)}',
+                    context.l10n.filesTransferProgress(
+                      _jobState(job.state),
+                      fileSizeLabel(job.bytes),
+                      job.total == null
+                          ? context.l10n.filesUnknown
+                          : fileSizeLabel(job.total),
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: text.bodySmall?.copyWith(
@@ -1778,7 +2740,10 @@ class _SftpViewState extends State<SftpView> {
                 builder: (context) => AlertDialog(
                   title: Text(context.l10n.filesTransferIncomplete),
                   content: Text(
-                    '${job.name}\n\n${job.error ?? '请检查连接与文件权限后重试。'}',
+                    context.l10n.filesTransferFailureDetail(
+                      job.name,
+                      job.errorText ?? context.l10n.filesRetryHint,
+                    ),
                   ),
                   actions: [
                     TextButton(

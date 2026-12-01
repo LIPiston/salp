@@ -83,27 +83,45 @@ void main() {
     });
   }
 
-  testWidgets('footer fills the rail and no-password lock is disabled', (
+  testWidgets('fixed tabs never open pages and host tap selects detail', (
     tester,
   ) async {
-    final repo = await showWorkbench(tester);
-    expect(find.byIcon(Icons.shield_outlined), findsNothing);
-    final footer = find.byKey(const Key('rail-footer'));
-    expect(tester.getSize(footer).width, 80);
-    expect(find.byTooltip('未设置主密码，无法锁定'), findsOneWidget);
-    final lock = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, Icons.lock_outline),
-    );
-    expect(lock.onPressed, isNull);
-    final epoch = repo.epoch;
-    final dynamic state = tester.state(find.byType(Workbench));
-    state.lock();
-    await tester.pump();
-    expect(repo.locked, false);
-    expect(repo.epoch, epoch);
+    await showWorkbench(tester);
+    expect(find.byKey(const Key('library-tab')), findsOneWidget);
+    expect(find.byKey(const Key('home-tab')), findsOneWidget);
+    expect(find.byKey(const Key('page-tab-hosts')), findsNothing);
+    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('home-page')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('library-tab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('host-card-docs')));
+    await tester.pumpAndSettle();
+    final dynamic state = tester.state(find.byType(Workbench));
+    expect(state.tabs, isEmpty);
+    expect(find.byKey(const Key('host-detail')), findsOneWidget);
+    expect(find.byKey(const Key('host-selected-docs')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'library navigation keeps settings and unavailable lock at bottom',
+    (tester) async {
+      final repo = await showWorkbench(tester);
+      expect(find.byIcon(Icons.shield_outlined), findsNothing);
+      expect(find.byKey(const Key('library-nav')), findsOneWidget);
+      expect(find.byKey(const Key('library-nav-settings')), findsOneWidget);
+      expect(find.byTooltip('未设置主密码，无法锁定'), findsOneWidget);
+      final epoch = repo.epoch;
+      final dynamic state = tester.state(find.byType(Workbench));
+      state.lock();
+      await tester.pump();
+      expect(repo.locked, false);
+      expect(repo.epoch, epoch);
+      expect(find.byKey(const Key('library-tab')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   for (final reduced in [false, true]) {
     testWidgets(
@@ -201,4 +219,57 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'host card selects on tap and opens once on double click or Enter',
+    (tester) async {
+      var selects = 0;
+      var opens = 0;
+      final host = Host(
+        id: 'solo',
+        name: 'Solo',
+        address: 'solo.example',
+        username: 'deploy',
+      );
+      await tester.pumpWidget(
+        localizedTestApp(
+          home: Scaffold(
+            body: HostOverview(
+              hosts: [host],
+              selectedId: null,
+              onSelect: (_) => selects++,
+              onOpen: (_) => opens++,
+              onCreate: () {},
+              onImport: () {},
+              menuBuilder: (_) => const SizedBox(width: 36),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final card = find.byKey(const Key('host-card-solo'));
+
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(selects, 1);
+      expect(opens, 0);
+
+      opens = 0;
+      await tester.tap(card);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(card);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        opens,
+        1,
+        reason: 'a double click must open exactly one connection',
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(opens, 2, reason: 'Enter on the focused card opens once');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

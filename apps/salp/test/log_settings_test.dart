@@ -26,6 +26,9 @@ void main() {
       await tester.runAsync(() async {
         await tester.pumpWidget(
           MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: salpLocalizationDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(body: LogsDialog(repository: repo)),
           ),
         );
@@ -63,6 +66,9 @@ void main() {
       ))!;
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: salpLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: LogsDialog(repository: repo, audit: true)),
         ),
       );
@@ -90,6 +96,9 @@ void main() {
     ))!;
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: salpLocalizationDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(body: LogsDialog(repository: repo)),
       ),
     );

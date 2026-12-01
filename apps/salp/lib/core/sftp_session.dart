@@ -38,7 +38,7 @@ Uint8List remoteChild(Uint8List directory, List<int> name) {
       name.contains(47) ||
       listEquals(name, [46]) ||
       listEquals(name, [46, 46])) {
-    throw const FormatException('无效远端文件名');
+    throw LocalizedFormatException((l10n) => l10n.filesErrorInvalidRemoteName);
   }
   return Uint8List.fromList([
     ...directory,
@@ -400,7 +400,11 @@ class SftpSession extends ChangeNotifier {
                 !listEquals(e.filenameBytes, [46, 46]),
           ),
         );
-        if (found.length > 10000) throw StateError('目录超过 10000 项上限，请进入较小的子目录');
+        if (found.length > 10000) {
+          throw LocalizedStateError(
+            (l10n) => l10n.filesErrorDirectoryTooLarge(10000),
+          );
+        }
       }
       found.sort((a, b) {
         if (a.attr.isDirectory != b.attr.isDirectory) {
@@ -425,7 +429,9 @@ class SftpSession extends ChangeNotifier {
       }
     } catch (_) {
       if (request == _listing && !closed && !locked) {
-        error = '无法读取目标目录，请检查路径与权限（最多 10000 项）。已保留当前列表。';
+        error = LocalizedException(
+          (l10n) => l10n.filesErrorReadDirectory(10000),
+        );
       }
     } finally {
       if (request == _listing) {

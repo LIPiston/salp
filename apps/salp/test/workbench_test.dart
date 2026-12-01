@@ -30,7 +30,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final repo = Repository(Directory.systemTemp, Uint8List(32));
-    await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+    await tester.pumpWidget(
+      localizedTestApp(home: Workbench(repository: repo)),
+    );
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
@@ -48,7 +50,9 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final repo = Repository(Directory.systemTemp, Uint8List(32));
-      await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+      await tester.pumpWidget(
+        localizedTestApp(home: Workbench(repository: repo)),
+      );
       final before = repo.epoch;
       await osNotification(tester, 'lock');
       expect(repo.locked, true);
@@ -75,7 +79,9 @@ void main() {
       repo.masterPassword = await tester.runAsync(
         () => MasterPassword.create('test-master-password'),
       );
-      await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+      await tester.pumpWidget(
+        localizedTestApp(home: Workbench(repository: repo)),
+      );
       await osNotification(tester, 'lock');
       expect(repo.locked, true);
       await osNotification(tester, 'unlock');
@@ -93,9 +99,10 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final repo = Repository(Directory.systemTemp, Uint8List(32));
-      await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        localizedTestApp(home: Workbench(repository: repo)),
+      );
+      await openLocal(tester);
       final before = repo.epoch;
       final dynamic state = tester.state(find.byType(Workbench));
       state.lock();
@@ -131,9 +138,11 @@ void main() {
       repo.masterPassword = await tester.runAsync(
         () => MasterPassword.create('existing-master-password'),
       );
-      await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
-      await tester.ensureVisible(find.byTooltip('锁定应用'));
-      await tester.tap(find.byTooltip('锁定应用'));
+      await tester.pumpWidget(
+        localizedTestApp(home: Workbench(repository: repo)),
+      );
+      await tester.ensureVisible(find.byKey(const Key('library-nav-lock')));
+      await tester.tap(find.byKey(const Key('library-nav-lock')));
       await tester.pumpAndSettle();
       expect(repo.locked, true);
       await osNotification(tester, 'lock');
@@ -156,9 +165,11 @@ void main() {
       repo.masterPassword = await tester.runAsync(
         () => MasterPassword.create('existing-master-password'),
       );
-      await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
-      await tester.ensureVisible(find.byTooltip('锁定应用'));
-      await tester.tap(find.byTooltip('锁定应用'));
+      await tester.pumpWidget(
+        localizedTestApp(home: Workbench(repository: repo)),
+      );
+      await tester.ensureVisible(find.byKey(const Key('library-nav-lock')));
+      await tester.tap(find.byKey(const Key('library-nav-lock')));
       await tester.pumpAndSettle();
       expect(repo.locked, true);
       expect(find.text('设置主密码并解锁'), findsNothing);
@@ -201,7 +212,9 @@ void main() {
       repo.hosts.add(
         Host(id: 'probe', name: 'Local probe', address: '127.0.0.1', port: 1),
       );
-      await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+      await tester.pumpWidget(
+        localizedTestApp(home: Workbench(repository: repo)),
+      );
       await navigate(tester, '主机');
       await tester.tap(find.byKey(const Key('host-card-probe')));
       await tester.pump(const Duration(milliseconds: 400));
@@ -248,7 +261,9 @@ void main() {
         privateKey: 'test-private-key-value',
         passphrase: 'test-passphrase-value',
       );
-      await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+      await tester.pumpWidget(
+        localizedTestApp(home: Workbench(repository: repo)),
+      );
       await navigate(tester, '密钥');
       expect(find.text('Key host'), findsWidgets);
       expect(find.textContaining('deploy@key.example'), findsWidgets);
@@ -269,7 +284,9 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final repo = Repository(Directory.systemTemp, Uint8List(32));
       repo.snippets['ops/health'] = 'uptime';
-      await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+      await tester.pumpWidget(
+        localizedTestApp(home: Workbench(repository: repo)),
+      );
       await navigate(tester, '脚本');
       expect(find.text('ops/health'), findsWidgets);
       await tester.tap(find.widgetWithText(ActionChip, 'ops/health'));
@@ -327,8 +344,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final repo = Repository(Directory.systemTemp, Uint8List(32));
     repo.snippets['ops/health'] = 'uptime';
-    await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
-    await tester.tap(find.byTooltip('导航菜单'));
+    await tester.pumpWidget(
+      localizedTestApp(home: Workbench(repository: repo)),
+    );
+    await tester.tap(find.byKey(const Key('library-nav-button')));
     await tester.pumpAndSettle();
     expect(find.byType(Drawer), findsOneWidget);
     expect(find.byIcon(Icons.shield_outlined), findsNothing);
@@ -372,7 +391,9 @@ void main() {
           privateKey: 'test-private-key-value',
         );
         repo.snippets['ops/health'] = 'uptime';
-        await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+        await tester.pumpWidget(
+          localizedTestApp(home: Workbench(repository: repo)),
+        );
         await navigate(tester, '主机');
         expect(find.text('Key host'), findsWidgets);
         await tester.pumpWidget(const SizedBox());
@@ -409,7 +430,9 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final repo = Repository(Directory.systemTemp, Uint8List(32));
-      await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
+      await tester.pumpWidget(
+        localizedTestApp(home: Workbench(repository: repo)),
+      );
       await navigate(tester, '主机');
       expect(find.byKey(const Key('host-overview')), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, '新建主机').first);

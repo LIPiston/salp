@@ -204,8 +204,8 @@ void main() {
 
       // Create the application master password through the real settings UI.
       const masterPassword = 'salp-vnc-fixture-master-password';
-      await tester.ensureVisible(find.byTooltip('设置'));
-      await tester.tap(find.byTooltip('设置'));
+      await tester.ensureVisible(find.byKey(const Key('settings-open-button')));
+      await tester.tap(find.byKey(const Key('settings-open-button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('settings-section-security')));
       await tester.pumpAndSettle();
@@ -274,6 +274,8 @@ void main() {
 
       // The real plaintext warning must precede the live VNC session.
       await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('host-detail-connect')));
       await tester.pump();
       await until(
         () => find.text('连接未加密的 VNC？').evaluate().isNotEmpty,
@@ -300,7 +302,7 @@ void main() {
       expect(vnc.connected, true);
       expect(vnc.closed, false);
       expect(vnc.locked, false);
-      expect(vnc.status, 'VNC · 直连未加密');
+      expect(vnc.phase, VncPhase.connected);
       expect(vnc.width, width);
       expect(vnc.height, height);
       expect(vncTab.title, '$name · VNC');
@@ -565,7 +567,7 @@ void main() {
       expect(vnc.closed, true);
       expect(vnc.connected, false);
       expect(vnc.frame, isNull);
-      expect(vnc.status, '已关闭');
+      expect(vnc.phase, VncPhase.closed);
       expect(find.byType(VncView), findsNothing);
       expect(tabWhere((tab) => tab.terminal != null)?.terminal, same(local));
       expect(local.connected, true);

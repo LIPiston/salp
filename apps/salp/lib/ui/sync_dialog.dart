@@ -244,9 +244,12 @@ class SyncPanelState extends State<SyncPanel> {
       if (mounted && !_invalidated) {
         setState(() {
           quotaExceeded = e is SyncQuotaExceeded;
-          message = e is SyncException || e is FormatException
-              ? e.toString()
-              : '无法完成同步预览；请检查连接和授权状态';
+          message =
+              e is SyncException ||
+                  e is FormatException ||
+                  e is LocalizedException
+              ? e
+              : LocalizedException((l10n) => l10n.auxSyncPreviewFailed);
         });
       }
     } finally {
@@ -398,7 +401,11 @@ class SyncPanelState extends State<SyncPanel> {
         reveal = true;
       });
     } catch (_) {
-      if (mounted) setState(() => message = '预览授权已失效，请重新打开同步');
+      if (mounted) {
+        setState(
+          () => message = LocalizedException((l10n) => l10n.auxSyncAuthExpired),
+        );
+      }
     }
   }
 

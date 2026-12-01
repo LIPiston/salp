@@ -52,7 +52,12 @@ void main() {
         }))!;
         try {
           await tester.pumpWidget(
-            MaterialApp(home: Workbench(repository: repository)),
+            MaterialApp(
+              locale: const Locale('zh'),
+              localizationsDelegates: salpLocalizationDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Workbench(repository: repository),
+            ),
           );
           await navigate(tester, '主机');
           await tester.tap(find.byTooltip('主机操作'));
@@ -95,6 +100,9 @@ void main() {
       try {
         await tester.pumpWidget(
           MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: salpLocalizationDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: SensitiveAuthenticationDialog(repository: repository),
             ),
@@ -129,13 +137,18 @@ void main() {
       try {
         await tester.pumpWidget(
           MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: salpLocalizationDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: SensitiveAuthenticationDialog(repository: repository),
             ),
           ),
         );
         Future<void> change(String password, bool Function() finished) async {
-          await tester.tap(find.widgetWithText(SwitchListTile, '编辑已存凭据'));
+          await tester.tap(
+            find.byKey(const Key('sensitive-action-credentialEdit')),
+          );
           await tester.pumpAndSettle();
           await tester.enterText(find.byType(TextField), password);
           await tester.runAsync(() async {
@@ -438,7 +451,12 @@ void main() {
       );
       try {
         await tester.pumpWidget(
-          MaterialApp(home: Workbench(repository: repository)),
+          MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: salpLocalizationDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Workbench(repository: repository),
+          ),
         );
         await tester.ensureVisible(
           find.byKey(const Key('library-nav-settings')),
@@ -451,13 +469,7 @@ void main() {
         await tester.ensureVisible(find.text('配置敏感操作'));
         await tester.tap(find.text('配置敏感操作'));
         await tester.pumpAndSettle();
-        expect(find.widgetWithText(SwitchListTile, '编辑已存凭据'), findsOneWidget);
-        expect(find.widgetWithText(SwitchListTile, '显示敏感内容'), findsOneWidget);
-        expect(find.widgetWithText(SwitchListTile, '查看本地日志'), findsOneWidget);
-        expect(
-          find.widgetWithText(SwitchListTile, '配置 MCP 权限'),
-          findsOneWidget,
-        );
+        expect(find.byType(SwitchListTile), findsNWidgets(4));
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       } finally {

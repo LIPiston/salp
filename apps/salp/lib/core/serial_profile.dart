@@ -1,3 +1,5 @@
+import '../l10n/localization.dart';
+
 class SerialSettings {
   const SerialSettings(
     this.path,
@@ -24,7 +26,9 @@ class SerialSettings {
         parity > 4 ||
         flow < 0 ||
         flow > 2) {
-      throw const FormatException('串口参数无效');
+      throw LocalizedFormatException(
+        (l10n) => l10n.transportErrorSerialInvalid,
+      );
     }
   }
 

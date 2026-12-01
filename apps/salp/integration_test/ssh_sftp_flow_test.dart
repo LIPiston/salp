@@ -158,6 +158,8 @@ void main() {
       // session.  A read-only terminal pane may already be mounted while the
       // handshake is stopped at verification.
       await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('host-detail-connect')));
       await tester.pump();
       await until(
         () => find.text('确认首次连接的主机密钥').evaluate().isNotEmpty,
@@ -209,6 +211,10 @@ void main() {
       expect(find.byType(TerminalView), findsNothing);
 
       await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('host-detail-connect')));
       await tester.pump();
       await until(
         () => find
@@ -254,7 +260,7 @@ void main() {
       expect(sftpTab.title, '$name · SFTP');
       final files = sftpTab.files as SftpSession;
       await until(
-        () => files.status == '已连接' && !files.loading,
+        () => files.phase == SftpPhase.connected && !files.loading,
         reason: files.errorText ?? 'SFTP did not connect',
       );
       expect(files.error, isNull);
@@ -313,7 +319,7 @@ void main() {
         false,
       );
       expect(sshTerminal.connected, true);
-      expect(files.status, '已连接');
+      expect(files.phase, SftpPhase.connected);
 
       // Close SFTP through its own tab close button, not by closing the app or
       // the SSH terminal.  The SSH session must remain usable for a new command.

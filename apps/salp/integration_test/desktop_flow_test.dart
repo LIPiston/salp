@@ -244,7 +244,7 @@ void main() {
       draft.snippets['current'] = 'current fixture secret';
       draft.syncBackup = {'local': backup, 'remote': backup};
     });
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-section-security')));
     await tester.pumpAndSettle();
@@ -330,12 +330,7 @@ void main() {
     );
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('主机'),
-      ),
-    );
+    await tester.tap(find.byKey(const Key('library-tab')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('主机操作'));
     await tester.pumpAndSettle();

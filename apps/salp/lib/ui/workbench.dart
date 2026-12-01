@@ -560,6 +560,13 @@ class _WorkbenchState extends State<Workbench>
       context: context,
       builder: (_) => ImportDialog(repository: repo),
     );
+    if (imported == true &&
+        mounted &&
+        !repo.locked &&
+        repo.epoch == authority) {
+      reconcileProbes();
+      setState(() {});
+    }
   }
 
   final _settingsKey = GlobalKey<SettingsPageState>();
@@ -814,6 +821,16 @@ class _WorkbenchState extends State<Workbench>
     requestPaneFocus(tab);
   }
 
+  int get _currentTabIndex {
+    if (settingsSelected) return _tabCount - 1;
+    if (view == _View.library) return 0;
+    if (view == _View.home) return 1;
+    final index = _workspace == null ? -1 : workspaces.indexOf(_workspace!);
+    return index < 0 ? 0 : 2 + index;
+  }
+
+  int get _tabCount => 2 + workspaces.length + (settingsOpen ? 1 : 0);
+
   void cycleTabs(int delta) {
     final count = _tabCount;
     if (count <= 0) return;
@@ -977,7 +994,9 @@ class _WorkbenchState extends State<Workbench>
               onError: (Object _) {
                 if (mounted && !repo.locked) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('连接成功，但近期记录未保存')),
+                    SnackBar(
+                      content: Text(context.l10n.workspaceRecentRecordFailed),
+                    ),
                   );
                 }
               },
@@ -1033,8 +1052,11 @@ class _WorkbenchState extends State<Workbench>
       entries.add(
         HomeEntry(
           title: host.label,
-          subtitle:
-              '${recent.kind == 'files' ? 'SFTP' : host.protocol.name.toUpperCase()} · ${recent.lastConnectedAt.toLocal().toString().substring(0, 16)} · ${recent.count} 次',
+          subtitle: l10n.workspaceRecentSubtitle(
+            recent.kind == 'files' ? 'SFTP' : host.protocol.name.toUpperCase(),
+            recent.lastConnectedAt.toLocal().toString().substring(0, 16),
+            recent.count,
+          ),
           onOpen: () => recent.kind == 'files' ? files(host) : terminal(host),
           onRemove: () => removeRecent(recent.id),
         ),
@@ -1397,345 +1419,79 @@ class _WorkbenchState extends State<Workbench>
     }
   }
 
-  bool get showDrawerActions =>
-      Platform.isAndroid || MediaQuery.sizeOf(context).width < 760;
-
-  void choose(_Section value) {
-    setState(() {
-      if (value != _Section.hosts) _pendingSplit = null;
-      section = value;
-      if (value != _Section.home) _pageTabs.add(value);
-      showHostOverview = true;
-      settingsSelected = false;
-      query = '';
-    });
-    closeDrawerIfNarrow();
-  }
-
-  void openScript(String name) {
-    setState(() {
-      section = _Section.scripts;
-      _pageTabs.add(_Section.scripts);
-      settingsSelected = false;
-      scriptSelection = name;
-      query = '';
-    });
-    closeDrawerIfNarrow();
-  }
-
-  int get keyHostCount => repo.hosts.where((host) {
-    final credential = repo.credentials[host.id];
-    return credential != null &&
-        (credential.privateKey.isNotEmpty || credential.useAgent);
-  }).length;
-
-  String get sectionLabel => switch (section) {
-    _Section.home => '主页',
-    _Section.hosts => '主机  ${repo.hosts.length}',
-    _Section.keys => '密钥主机  $keyHostCount',
-    _Section.scripts => '脚本  ${repo.snippets.length}',
-  };
-
-  String get searchHint => switch (section) {
-    _Section.home => '搜索近期连接',
-    _Section.hosts => '搜索主机、地址或分组',
-    _Section.keys => '搜索密钥主机',
-    _Section.scripts => '搜索脚本',
-  };
-
-  Widget sidebarContent() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 24, 12, 16),
-        child: Row(
-          children: [
-            Icon(
-              Icons.terminal,
-              color: Theme.of(context).colorScheme.primary,
-              size: 25,
-            ),
-            const SizedBox(width: 10),
-            Text(
-              'salp',
-              key: const Key('workbench-brand'),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '工作区',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (showDrawerActions)
-              IconButton(
-                tooltip: '新建主机',
-                onPressed: edit,
-                icon: const Icon(Icons.add),
-              ),
-          ],
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: TextField(
-          onChanged: (v) => setState(() => query = v.toLowerCase()),
-          decoration: InputDecoration(
-            hintText: searchHint,
-            prefixIcon: const Icon(Icons.search, size: 20),
-          ),
-        ),
-      ),
-      const SizedBox(height: 20),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Text(
-          sectionLabel,
-          key: const Key('tree-section-label'),
-          style: Theme.of(context).textTheme.labelMedium
-              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-        ),
-      ),
-      const SizedBox(height: 8),
-      Expanded(child: treeList()),
-      if (showDrawerActions) ...[
-        const Divider(height: 1),
-        sidebarAction(Icons.search, '快速切换', quickSwitch),
-        if (!Platform.isAndroid)
-          sidebarAction(Icons.terminal_outlined, '本地终端', local),
-        if (!Platform.isAndroid) sidebarAction(Icons.usb, '串口终端', serial),
-        sidebarAction(Icons.add_circle_outline, '新建主机', edit),
-        sidebarAction(Icons.file_open_outlined, '导入配置', importHosts),
-        if (!Platform.isAndroid)
-          sidebarAction(Icons.smart_toy_outlined, 'MCP 代理', mcpSettings),
-        sidebarAction(Icons.settings_outlined, '设置', settings),
-        sidebarAction(
-          Icons.lock_outline,
-          lockTooltip,
-          repo.masterPassword == null ? null : () => lock(),
-        ),
-        const SizedBox(height: 12),
-      ],
-    ],
-  );
-
-  Widget sidebarAction(IconData icon, String label, VoidCallback? onTap) =>
-      ListTile(
-        leading: Icon(icon, size: 20),
-        title: Text(label),
-        minVerticalPadding: 4,
-        enabled: onTap != null,
-        onTap: onTap == null
-            ? null
-            : () {
-                closeDrawerIfNarrow();
-                onTap();
-              },
-      );
-
-  Widget treeList() {
-    if (section == _Section.keys) {
-      final hosts = repo.hosts.where((host) {
-        final credential = repo.credentials[host.id];
-        if (credential == null ||
-            (credential.privateKey.isEmpty && !credential.useAgent)) {
-          return false;
+  Widget hostMenu(Host host) {
+    final l10n = context.l10n;
+    return PopupMenuButton<String>(
+      tooltip: l10n.workspaceHostActions,
+      onSelected: (v) async {
+        if (v == 'ssh') terminal(host);
+        if (v == 'sftp') files(host);
+        if (v == 'edit') await edit(host);
+        if (v == 'duplicate') await edit(host, true);
+        if (v == 'highlight') await highlightHost(host);
+        if (v == 'delete' &&
+            mounted &&
+            await confirmDialog(
+              context,
+              l10n.workspaceDeleteHostTitle,
+              l10n.workspaceDeleteHostBody(host.label),
+            )) {
+          if (repo.hosts.any((h) => h.jumpIds.contains(host.id))) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(l10n.workspaceJumpHostInUse)),
+              );
+            }
+            return;
+          }
+          final authority = repo.epoch;
+          try {
+            await repo.update((draft) {
+              if (draft.hosts.any((h) => h.jumpIds.contains(host.id))) {
+                throw StateError(l10n.workspaceJumpHostInUse);
+              }
+              draft.hosts.removeWhere((h) => h.id == host.id);
+              draft.credentials.remove(host.id);
+              draft.hostHighlight.remove(host.id);
+            }, authority: authority);
+          } catch (_) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(l10n.workspaceDeleteIncomplete)),
+              );
+            }
+          }
+          if (mounted) setState(() {});
         }
-        return '${host.label} ${host.address} ${host.username}'
-            .toLowerCase()
-            .contains(query);
-      }).toList()..sort((a, b) => a.label.compareTo(b.label));
-      if (hosts.isEmpty) {
-        return ListView(
-          children: const [
-            Padding(
-              padding: EdgeInsets.all(20),
-              child: Text('尚未配置密钥认证主机。可在主机编辑中选择 SSH Agent 或导入私钥。'),
-            ),
-          ],
-        );
-      }
-      return ListView(
-        children: [
-          for (final host in hosts)
-            ListTile(
-              leading: const Icon(Icons.vpn_key_outlined, size: 20),
-              title: Text(
-                host.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                '${host.username}@${host.address}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: IconButton(
-                tooltip: '编辑密钥主机',
-                onPressed: () => edit(host),
-                icon: const Icon(Icons.edit_outlined, size: 18),
-              ),
-              onTap: () => edit(host),
-            ),
-        ],
-      );
-    }
-    if (section == _Section.scripts) {
-      final names =
-          repo.snippets.keys
-              .where((name) => name.toLowerCase().contains(query))
-              .toList()
-            ..sort();
-      if (names.isEmpty) {
-        return ListView(
-          children: const [
-            Padding(
-              padding: EdgeInsets.all(20),
-              child: Text('还没有脚本。打开脚本管理新建并预览命令。'),
-            ),
-          ],
-        );
-      }
-      return ListView(
-        children: [
-          for (final name in names)
-            ListTile(
-              leading: const Icon(Icons.article_outlined, size: 20),
-              title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: const Text('打开预览与编辑'),
-              onTap: () => openScript(name),
-            ),
-        ],
-      );
-    }
-    if (repo.hosts.isEmpty) {
-      return ListView(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-            child: Text(
-              '还没有保存的主机。',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'ssh',
+          child: Text(
+            host.protocol == Protocol.rdp || host.protocol == Protocol.vnc
+                ? l10n.workspaceConnectDesktop
+                : l10n.workspaceConnectTerminal,
           ),
-          if (showDrawerActions)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: edit,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('新建主机'),
-                ),
-              ),
-            ),
-          if (showDrawerActions && !Platform.isAndroid)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: local,
-                  icon: const Icon(Icons.terminal_outlined, size: 18),
-                  label: const Text('本地终端'),
-                ),
-              ),
-            ),
-        ],
-      );
-    }
-    return ListView(
-      children: [
-        for (final host in repo.hosts.where(
-          (h) => matchesWords(hostSearchText(h), query),
-        ))
-          ListTile(
-            leading: const Icon(Icons.dns_outlined, size: 20),
-            title: Text(
-              host.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              '${host.group.isEmpty ? '' : '${host.group} · '}${host.username}@${host.address}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            onTap: () {
-              closeDrawerIfNarrow();
-              terminal(host);
-            },
-            trailing: hostMenu(host),
+        ),
+        if (host.protocol == Protocol.ssh || host.protocol == Protocol.mosh)
+          PopupMenuItem(
+            value: 'sftp',
+            child: Text(l10n.workspaceOpenFileTransfer),
           ),
+        PopupMenuItem(value: 'edit', child: Text(l10n.workspaceEdit)),
+        PopupMenuItem(
+          value: 'duplicate',
+          child: Text(l10n.workspaceDuplicateConfig),
+        ),
+        if (host.protocol != Protocol.rdp && host.protocol != Protocol.vnc)
+          PopupMenuItem(
+            value: 'highlight',
+            child: Text(l10n.workspaceHostHighlight),
+          ),
+        PopupMenuItem(value: 'delete', child: Text(l10n.workspaceDelete)),
       ],
     );
   }
-
-  Widget hostMenu(Host host) => PopupMenuButton<String>(
-    tooltip: '主机操作',
-    onSelected: (v) async {
-      if (v == 'ssh') terminal(host);
-      if (v == 'sftp') files(host);
-      if (v == 'edit') await edit(host);
-      if (v == 'duplicate') await edit(host, true);
-      if (v == 'highlight') await highlightHost(host);
-      if (v == 'delete' &&
-          mounted &&
-          await confirmDialog(
-            context,
-            '删除主机？',
-            '${host.label}\n会移除主机配置和保存的凭据，不会删除远端数据。',
-          )) {
-        if (repo.hosts.any((h) => h.jumpIds.contains(host.id))) {
-          if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('此主机仍被用作跳板，请先修改相关路径')));
-          }
-          return;
-        }
-        final authority = repo.epoch;
-        try {
-          await repo.update((draft) {
-            if (draft.hosts.any((h) => h.jumpIds.contains(host.id))) {
-              throw StateError('此主机仍被用作跳板');
-            }
-            draft.hosts.removeWhere((h) => h.id == host.id);
-            draft.credentials.remove(host.id);
-            draft.hostHighlight.remove(host.id);
-          }, authority: authority);
-        } catch (_) {
-          if (mounted) {
-          }
-        }
-        if (mounted) setState(() {});
-      }
-    },
-    itemBuilder: (_) => [
-      PopupMenuItem(
-        value: 'ssh',
-        child: Text(
-          host.protocol == Protocol.rdp || host.protocol == Protocol.vnc
-              ? '连接桌面'
-              : '连接终端',
-        ),
-      ),
-      if (host.protocol == Protocol.ssh || host.protocol == Protocol.mosh)
-        const PopupMenuItem(value: 'sftp', child: Text('打开文件传输')),
-      const PopupMenuItem(value: 'edit', child: Text('编辑')),
-      const PopupMenuItem(value: 'duplicate', child: Text('复制配置')),
-      if (host.protocol != Protocol.rdp && host.protocol != Protocol.vnc)
-        const PopupMenuItem(value: 'highlight', child: Text('此主机着色规则')),
-      const PopupMenuItem(value: 'delete', child: Text('删除')),
-    ],
-  );
 
   Widget workspaceActions(_Tab tab) {
     final l10n = context.l10n;
@@ -1763,6 +1519,9 @@ class _WorkbenchState extends State<Workbench>
                 : l10n.workspaceSplitChoose,
           ),
         ),
+        if (workspaceFor(tab)?.divided == true)
+          PopupMenuItem(value: 'axis', child: Text(l10n.workspaceSplitAxis)),
+        PopupMenuItem(value: 'close', child: Text(l10n.workspaceClosePane)),
       ],
     );
   }
@@ -1802,341 +1561,368 @@ class _WorkbenchState extends State<Workbench>
         final selectShortcut =
             tab.terminalPane.currentState?.selectShortcut ?? 'Ctrl+Shift+A';
         return Column(
-        children: [
-          Container(
-            key: const Key('session-toolbar'),
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerLow,
-              border: Border(
-                bottom: BorderSide(
-                  color: Theme.of(context).colorScheme.outlineVariant,
+          children: [
+            Container(
+              key: const Key('session-toolbar'),
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                border: Border(
+                  bottom: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
                 ),
               ),
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final compact = constraints.maxWidth < 440;
-                final tiny = constraints.maxWidth < 150;
-                return Row(
-                  children: [
-                    Icon(
-                      Icons.circle,
-                      size: 8,
-                      color: session.connected
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          focusPane(tab);
-                          requestPaneFocus(tab);
-                        },
-                        child: Text(
-                          '${session.host == null ? '本机' : '${session.host!.username}@${session.host!.endpoint}'} · ${session.status}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact = constraints.maxWidth < 440;
+                  final tiny = constraints.maxWidth < 150;
+                  return Row(
+                    children: [
+                      Icon(
+                        Icons.circle,
+                        size: 8,
+                        color: session.connected
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
-                    ),
-                    if (!compact && session.connected && session.ssh != null)
-                      IconButton(
-                        tooltip: 'SSH 隧道',
-                        onPressed: () => showDialog<void>(
-                          context: context,
-                          builder: (_) => TunnelDialog(session: session),
-                        ),
-                        icon: const Icon(Icons.route_outlined, size: 18),
-                      ),
-                    if (!tiny)
-                      IconButton(
-                        tooltip: '查找终端（Ctrl+Shift+F）',
-                        onPressed: () =>
-                            tab.terminalPane.currentState?.toggleSearch(),
-                        icon: const Icon(Icons.search, size: 18),
-                      ),
-                    if (!compact &&
-                        (session.host?.protocol == Protocol.ssh ||
-                            session.host?.protocol == Protocol.mosh))
-                      IconButton(
-                        tooltip: '打开独立 SFTP 标签',
-                        onPressed: () => files(session.host!),
-                        icon: const Icon(Icons.folder_outlined, size: 18),
-                      ),
-                    if (!tiny)
-                      IconButton(
-                        tooltip: '切换分屏',
-                        onPressed: () {
-                          focusPane(tab);
-                          unawaited(chooseSplit());
-                        },
-                        icon: const Icon(
-                          Icons.vertical_split_outlined,
-                          size: 18,
-                        ),
-                      ),
-                    PopupMenuButton<String>(
-                      tooltip: '会话工具',
-                      icon: const Icon(Icons.more_vert, size: 18),
-                      itemBuilder: (_) => [
-                        if (tiny)
-                          const PopupMenuItem(
-                            value: 'split',
-                            child: Text('分屏'),
-                          ),
-                        if (_workspace?.divided == true) ...[
-                          const PopupMenuItem(
-                            value: 'split-axis',
-                            child: Text('切换分屏方向'),
-                          ),
-                          const PopupMenuItem(
-                            value: 'split-close-pane',
-                            child: Text('关闭当前窗格'),
-                          ),
-                        ],
-                        PopupMenuItem(
-                          value: 'copy',
-                          enabled:
-                              tab.terminalPane.currentState?.canCopy == true,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            focusPane(tab);
+                            requestPaneFocus(tab);
+                          },
                           child: Text(
-                            '复制所选（${tab.terminalPane.currentState?.copyShortcut ?? 'Ctrl+Shift+C'}）',
+                            '${session.host == null ? l10n.workspaceLocalHost : '${session.host!.username}@${session.host!.endpoint}'} · ${session.status}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ),
-                        PopupMenuItem(
-                          value: 'paste',
-                          enabled: session.connected,
-                          child: Text(
-                            '粘贴（${tab.terminalPane.currentState?.pasteShortcut ?? 'Ctrl+Shift+V'}）',
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'all',
-                          child: Text(
-                            '全选输出（${tab.terminalPane.currentState?.selectShortcut ?? 'Ctrl+Shift+A'}）',
-                          ),
-                        ),
-                        if (tiny)
-                          const PopupMenuItem(
-                            value: 'search',
-                            child: Text('查找终端'),
-                          ),
-                        const PopupMenuDivider(),
-                        if (compact) ...[
-                          if (session.host?.protocol == Protocol.ssh ||
-                              session.host?.protocol == Protocol.mosh)
-                            const PopupMenuItem(
-                              value: 'files',
-                              child: Text('打开独立 SFTP 标签'),
-                            ),
-                          if (session.connected && session.ssh != null)
-                            const PopupMenuItem(
-                              value: 'tunnels',
-                              child: Text('SSH 隧道'),
-                            ),
-                        ],
-                        const PopupMenuItem(
-                          value: 'snippets',
-                          child: Text('命令片段'),
-                        ),
-                        PopupMenuItem(
-                          value: 'log',
-                          child: Text(
-                            session.log == null ? '开始本地加密日志' : '停止记录日志',
-                          ),
-                        ),
-                        const PopupMenuItem(
-                          value: 'logs',
-                          child: Text('查看本地日志'),
-                        ),
-                        if (session.host != null)
-                          const PopupMenuItem(
-                            value: 'highlight',
-                            child: Text('此主机着色规则'),
-                          ),
-                      ],
-                      onSelected: (action) async {
-                        if (action == 'split') {
-                          await chooseSplit();
-                        } else if (action == 'split-axis') {
-                          setState(
-                            () => splitAxis = splitAxis == Axis.horizontal
-                                ? Axis.vertical
-                                : Axis.horizontal,
-                          );
-                        } else if (action == 'split-close-pane') {
-                          await close(tabs.indexOf(tab));
-                        } else if (action == 'search') {
-                          tab.terminalPane.currentState?.toggleSearch();
-                        } else if (action == 'copy') {
-                          await tab.terminalPane.currentState?.copySelection();
-                        } else if (action == 'all') {
-                          tab.terminalPane.currentState?.selectAllOutput();
-                        } else if (action == 'paste') {
-                          await tab.terminalPane.currentState?.pasteClipboard();
-                        } else if (action == 'files') {
-                          files(session.host!);
-                        } else if (action == 'tunnels') {
-                          await showDialog<void>(
+                      ),
+                      if (!compact && session.connected && session.ssh != null)
+                        IconButton(
+                          tooltip: l10n.workspaceSshTunnel,
+                          onPressed: () => showDialog<void>(
                             context: context,
                             builder: (_) => TunnelDialog(session: session),
-                          );
-                        } else if (action == 'snippets') {
-                          await showDialog<void>(
-                            context: context,
-                            builder: (_) => SnippetsDialog(
-                              repository: repo,
-                              session: session,
+                          ),
+                          icon: const Icon(Icons.route_outlined, size: 18),
+                        ),
+                      if (!tiny)
+                        IconButton(
+                          tooltip: l10n.workspaceFindTerminalShortcut,
+                          onPressed: () =>
+                              tab.terminalPane.currentState?.toggleSearch(),
+                          icon: const Icon(Icons.search, size: 18),
+                        ),
+                      if (!compact &&
+                          (session.host?.protocol == Protocol.ssh ||
+                              session.host?.protocol == Protocol.mosh))
+                        IconButton(
+                          tooltip: l10n.workspaceOpenSftpTab,
+                          onPressed: () => files(session.host!),
+                          icon: const Icon(Icons.folder_outlined, size: 18),
+                        ),
+                      if (!tiny)
+                        IconButton(
+                          tooltip: l10n.workspaceToggleSplit,
+                          onPressed: () {
+                            focusPane(tab);
+                            unawaited(chooseSplit());
+                          },
+                          icon: const Icon(
+                            Icons.vertical_split_outlined,
+                            size: 18,
+                          ),
+                        ),
+                      if (canShowServerPanel)
+                        IconButton(
+                          key: const Key('session-server-panel-toggle'),
+                          tooltip: l10n.workspaceSectionStatus,
+                          isSelected: showServerPanel,
+                          onPressed: () => toggleServerInspector(tab),
+                          icon: const Icon(
+                            Icons.monitor_heart_outlined,
+                            size: 18,
+                          ),
+                        ),
+                      PopupMenuButton<String>(
+                        tooltip: l10n.workspaceSessionTools,
+                        icon: const Icon(Icons.more_vert, size: 18),
+                        itemBuilder: (_) => [
+                          if (tiny)
+                            PopupMenuItem(
+                              value: 'split',
+                              child: Text(l10n.workspaceSplit),
                             ),
-                          );
-                        } else if (action == 'highlight') {
-                          await highlightHost(session.host!);
-                        } else if (action == 'logs') {
-                          final check = await authorizeSensitiveDialog(
-                            context,
-                            repo,
-                            SensitiveAction.logView,
-                          );
-                          if (check == null || !context.mounted) return;
-                          check();
-                          await showDialog<void>(
-                            context: context,
-                            builder: (_) => LogsDialog(repository: repo),
-                          );
-                        } else if (session.log != null) {
-                          await session.stopLog();
-                        } else {
-                          final authority = repo.epoch;
-                          final accepted = await confirmDialog(
-                            context,
-                            '记录此会话的输出？',
-                            '${repo.logPolicy.description} 可在“查看本地日志 → 日志设置”修改。',
-                          );
-                          if (!accepted ||
-                              !context.mounted ||
-                              repo.locked ||
-                              repo.epoch != authority) {
-                            return;
-                          }
-                          try {
-                            await session.startLog(repo);
-                          } catch (_) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('日志创建失败')),
-                              );
+                          if (_workspace?.divided == true) ...[
+                            PopupMenuItem(
+                              value: 'split-axis',
+                              child: Text(l10n.workspaceSplitAxis),
+                            ),
+                            PopupMenuItem(
+                              value: 'split-close-pane',
+                              child: Text(l10n.workspaceCloseCurrentPane),
+                            ),
+                          ],
+                          PopupMenuItem(
+                            value: 'copy',
+                            enabled:
+                                tab.terminalPane.currentState?.canCopy == true,
+                            child: Text(
+                              l10n.workspaceCopySelectionShortcut(copyShortcut),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'paste',
+                            enabled: session.connected,
+                            child: Text(
+                              l10n.workspacePasteShortcut(pasteShortcut),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'all',
+                            child: Text(
+                              l10n.workspaceSelectAllShortcut(selectShortcut),
+                            ),
+                          ),
+                          if (tiny)
+                            PopupMenuItem(
+                              value: 'search',
+                              child: Text(l10n.workspaceFindTerminal),
+                            ),
+                          const PopupMenuDivider(),
+                          if (compact) ...[
+                            if (session.host?.protocol == Protocol.ssh ||
+                                session.host?.protocol == Protocol.mosh)
+                              PopupMenuItem(
+                                value: 'files',
+                                child: Text(l10n.workspaceOpenSftpTab),
+                              ),
+                            if (session.connected && session.ssh != null)
+                              PopupMenuItem(
+                                value: 'tunnels',
+                                child: Text(l10n.workspaceSshTunnel),
+                              ),
+                          ],
+                          PopupMenuItem(
+                            value: 'snippets',
+                            child: Text(l10n.workspaceCommandSnippets),
+                          ),
+                          PopupMenuItem(
+                            value: 'log',
+                            child: Text(
+                              session.log == null
+                                  ? l10n.workspaceStartEncryptedLog
+                                  : l10n.workspaceStopLogging,
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'logs',
+                            child: Text(l10n.workspaceViewLocalLogs),
+                          ),
+                          if (session.host != null)
+                            PopupMenuItem(
+                              value: 'highlight',
+                              child: Text(l10n.workspaceHostHighlight),
+                            ),
+                        ],
+                        onSelected: (action) async {
+                          if (action == 'split') {
+                            await chooseSplit();
+                          } else if (action == 'split-axis') {
+                            setState(
+                              () => splitAxis = splitAxis == Axis.horizontal
+                                  ? Axis.vertical
+                                  : Axis.horizontal,
+                            );
+                          } else if (action == 'split-close-pane') {
+                            await close(tabs.indexOf(tab));
+                          } else if (action == 'search') {
+                            tab.terminalPane.currentState?.toggleSearch();
+                          } else if (action == 'copy') {
+                            await tab.terminalPane.currentState
+                                ?.copySelection();
+                          } else if (action == 'all') {
+                            tab.terminalPane.currentState?.selectAllOutput();
+                          } else if (action == 'paste') {
+                            await tab.terminalPane.currentState
+                                ?.pasteClipboard();
+                          } else if (action == 'files') {
+                            files(session.host!);
+                          } else if (action == 'tunnels') {
+                            await showDialog<void>(
+                              context: context,
+                              builder: (_) => TunnelDialog(session: session),
+                            );
+                          } else if (action == 'snippets') {
+                            await showDialog<void>(
+                              context: context,
+                              builder: (_) => SnippetsDialog(
+                                repository: repo,
+                                session: session,
+                              ),
+                            );
+                          } else if (action == 'highlight') {
+                            await highlightHost(session.host!);
+                          } else if (action == 'logs') {
+                            final check = await authorizeSensitiveDialog(
+                              context,
+                              repo,
+                              SensitiveAction.logView,
+                            );
+                            if (check == null || !context.mounted) return;
+                            check();
+                            await showDialog<void>(
+                              context: context,
+                              builder: (_) => LogsDialog(repository: repo),
+                            );
+                          } else if (session.log != null) {
+                            await session.stopLog();
+                          } else {
+                            final authority = repo.epoch;
+                            final accepted = await confirmDialog(
+                              context,
+                              l10n.workspaceLogRecordTitle,
+                              l10n.workspaceLogRecordBody(
+                                repo.logPolicy.description,
+                              ),
+                            );
+                            if (!accepted ||
+                                !context.mounted ||
+                                repo.locked ||
+                                repo.epoch != authority) {
+                              return;
+                            }
+                            try {
+                              await session.startLog(repo);
+                            } catch (_) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      l10n.workspaceLogCreateFailed,
+                                    ),
+                                  ),
+                                );
+                              }
                             }
                           }
+                        },
+                      ),
+                      if (!compact)
+                        IconButton(
+                          tooltip: l10n.workspacePasteShortcut(pasteShortcut),
+                          onPressed: session.connected
+                              ? () => tab.terminalPane.currentState
+                                    ?.pasteClipboard()
+                              : null,
+                          icon: const Icon(Icons.content_paste, size: 18),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            if (session.error != null ||
+                (!session.connected &&
+                    session.phase != TerminalConnectionPhase.connecting))
+              MaterialBanner(
+                content: Text(
+                  session.error ??
+                      l10n.workspaceTerminalOutputKept(session.status),
+                ),
+                forceActionsBelow: true,
+                actions: [
+                  if (!session.connected && session.host != null)
+                    TextButton(
+                      onPressed:
+                          _reconnectingTabs.contains(tab) ||
+                              _closingTabs.contains(tab)
+                          ? null
+                          : () => reconnect(tab),
+                      child: Text(
+                        _reconnectingTabs.contains(tab)
+                            ? l10n.workspaceReconnecting
+                            : l10n.workspaceReconnect,
+                      ),
+                    ),
+                  if (session.error != null)
+                    TextButton(
+                      onPressed: () => setState(() => session.error = null),
+                      child: Text(l10n.workspaceCloseBanner),
+                    ),
+                  if (!session.connected)
+                    TextButton(
+                      onPressed: () => close(tabs.indexOf(tab)),
+                      child: Text(l10n.workspaceCloseSession),
+                    ),
+                ],
+              ),
+            Expanded(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: BackgroundSurface(
+                      repository: repo,
+                      terminal: true,
+                      child: McpExecutionView(
+                        session: session,
+                        child: TerminalPane(
+                          key: tab.terminalPane,
+                          autofocus: tab == currentTab,
+                          session: session,
+                          appearance: repo.appearance,
+                          onWorkspaceKey: workspaceKey,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (showServerPanel)
+                    ServerStatusPanel(
+                      session: session,
+                      enabled: _sessionsVisible && identical(_workspace, group),
+                      authorize: () {
+                        if (repo.locked ||
+                            session.closed ||
+                            !session.connected) {
+                          throw LocalizedStateError(
+                            (l10n) => l10n.workspaceSessionUnavailable,
+                          );
                         }
                       },
-                    ),
-                    if (!compact)
-                      IconButton(
-                        tooltip:
-                            '粘贴（${tab.terminalPane.currentState?.pasteShortcut ?? 'Ctrl+Shift+V'}）',
-                        onPressed: session.connected
-                            ? () => tab.terminalPane.currentState
-                                  ?.pasteClipboard()
-                            : null,
-                        icon: const Icon(Icons.content_paste, size: 18),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ),
-          if (session.error != null ||
-              (!session.connected && session.status != '连接中'))
-            MaterialBanner(
-              content: Text(session.error ?? '${session.status}，终端输出已保留。'),
-              forceActionsBelow: true,
-              actions: [
-                if (!session.connected && session.host != null)
-                  TextButton(
-                    onPressed:
-                        _reconnectingTabs.contains(tab) ||
-                            _closingTabs.contains(tab)
-                        ? null
-                        : () => reconnect(tab),
-                    child: Text(
-                      _reconnectingTabs.contains(tab) ? '正在重连…' : '重新连接',
-                    ),
-                  ),
-                if (session.error != null)
-                  TextButton(
-                    onPressed: () => setState(() => session.error = null),
-                    child: const Text('关闭提示'),
-                  ),
-                if (!session.connected)
-                  TextButton(
-                    onPressed: () => close(tabs.indexOf(tab)),
-                    child: const Text('关闭此会话'),
-                  ),
-              ],
-            ),
-          Expanded(
-            child: Row(
-              children: [
-                Expanded(
-                  child: BackgroundSurface(
-                    repository: repo,
-                    terminal: true,
-                    child: McpExecutionView(
-                      session: session,
-                      child: TerminalPane(
-                        key: tab.terminalPane,
-                        autofocus: tab == currentTab,
-                        session: session,
-                        appearance: repo.appearance,
-                        onWorkspaceKey: workspaceKey,
-                      ),
-                    ),
-                  ),
-                ),
-                if (showServerPanel)
-                  ServerStatusPanel(
-                    session: session,
-                    enabled:
-                        _sessionsVisible && identical(_workspace, group),
-                    authorize: () {
-                      if (repo.locked ||
-                          session.closed ||
-                          !session.connected) {
-                        throw StateError('会话不可用');
-                      }
-                    },
-                  ),
-              ],
-            ),
-          ),
-          if (Platform.isAndroid)
-            SizedBox(
-              height: 44,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final key in {
-                    'Esc': '\x1b',
-                    'Tab': '\t',
-                    'Ctrl-C': '\x03',
-                    'Ctrl-D': '\x04',
-                    '↑': '\x1b[A',
-                    '↓': '\x1b[B',
-                    '←': '\x1b[D',
-                    '→': '\x1b[C',
-                  }.entries)
-                    TextButton(
-                      onPressed: () => session.send(key.value),
-                      child: Text(key.key),
                     ),
                 ],
               ),
             ),
-        ],
+            if (Platform.isAndroid)
+              SizedBox(
+                height: 44,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (final key in {
+                      'Esc': '\x1b',
+                      'Tab': '\t',
+                      'Ctrl-C': '\x03',
+                      'Ctrl-D': '\x04',
+                      '↑': '\x1b[A',
+                      '↓': '\x1b[B',
+                      '←': '\x1b[D',
+                      '→': '\x1b[C',
+                    }.entries)
+                      TextButton(
+                        onPressed: () => session.send(key.value),
+                        child: Text(key.key),
+                      ),
+                  ],
+                ),
+              ),
+          ],
         );
       },
     );
@@ -2642,7 +2428,9 @@ class _WorkbenchState extends State<Workbench>
           return workspaceKey(event);
         },
         child: PopScope(
-          canPop: section == _Section.home && !settingsSelected,
+          canPop:
+              (_libraryVisible && section == LibrarySection.hosts) ||
+              _homeVisible,
           onPopInvokedWithResult: (didPop, result) {
             if (!didPop) unawaited(navigateBack());
           },

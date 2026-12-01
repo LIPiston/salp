@@ -195,8 +195,47 @@ class TerminalSession extends ChangeNotifier {
   late final InputGate input;
   final tunnels = <Tunnel>[];
   int interactionEpoch = 0;
-  String status = '连接中';
-  String? error;
+  TerminalConnectionPhase _phase = TerminalConnectionPhase.connecting;
+  TerminalTransportKind? _transport;
+  int _serialBaud = 0, _serialBits = 0, _serialStopBits = 0;
+  String? _statusOverride;
+  Object? _error;
+  TerminalConnectionPhase get phase => _phase;
+  String get status => _statusOverride ?? _statusLabel;
+  String get _statusLabel => switch (_phase) {
+    TerminalConnectionPhase.connecting => appStrings.transportStatusConnecting,
+    TerminalConnectionPhase.connected => switch (_transport) {
+      TerminalTransportKind.telnet => appStrings.transportStatusTelnetInsecure,
+      TerminalTransportKind.mosh => appStrings.transportStatusMoshConnected,
+      TerminalTransportKind.serial => appStrings.transportStatusSerial(
+        _serialBaud,
+        _serialBits,
+        _serialStopBits,
+      ),
+      _ => appStrings.transportStatusConnected,
+    },
+    TerminalConnectionPhase.disconnected =>
+      _transport == TerminalTransportKind.local
+          ? appStrings.transportStatusExited
+          : appStrings.transportStatusDisconnected,
+    TerminalConnectionPhase.failed =>
+      _transport == TerminalTransportKind.local
+          ? appStrings.transportStatusStartFailed
+          : appStrings.transportStatusConnectFailed,
+    TerminalConnectionPhase.closed => appStrings.transportStatusClosed,
+  };
+  set status(String value) => _statusOverride = value;
+  String? get error => _error?.toString();
+  set error(String? value) => _error = value;
+  void _setPhase(TerminalConnectionPhase phase) {
+    _phase = phase;
+    _statusOverride = null;
+  }
+
+  @visibleForTesting
+  void setPhaseForTesting(TerminalConnectionPhase phase) => _setPhase(phase);
+
+  void _setError(Object value) => _error = value;
   bool connected = false, closed = false;
   SshConnection? ssh;
   SSHSession? shell;
@@ -315,7 +354,7 @@ class TerminalSession extends ChangeNotifier {
     try {
       await input.send(Uint8List.fromList(utf8.encode(text)), input.generation);
     } catch (_) {
-      error = '输入未接受或状态未知，请检查终端后重新输入';
+      _setError(LocalizedException((l10n) => l10n.transportErrorInputRejected));
       notifyListeners();
     }
   }
@@ -330,7 +369,7 @@ class TerminalSession extends ChangeNotifier {
       _hidden.clear();
       _hiddenLength = 0;
       if (_hiddenOverflow) {
-        terminal.write('\r\n[锁定期间输出超过缓冲上限]\r\n');
+        terminal.write('\r\n${appStrings.transportErrorHiddenOverflow}\r\n');
         _hiddenOverflow = false;
       }
       input.unlock();
@@ -340,7 +379,7 @@ class TerminalSession extends ChangeNotifier {
 
   void _checkOpening(int generation) {
     if (closed || input.locked || input.generation != generation) {
-      throw StateError('连接上下文已失效，请重新连接');
+      throw LocalizedStateError((l10n) => l10n.transportErrorContextExpired);
     }
   }
 
@@ -445,8 +484,8 @@ class TerminalSession extends ChangeNotifier {
       _setPhase(TerminalConnectionPhase.connected);
     } catch (_) {
       openingSocket?.destroy();
-      status = '连接失败';
-      error = 'Telnet 连接失败';
+      _setPhase(TerminalConnectionPhase.failed);
+      _setError(LocalizedException((l10n) => l10n.transportErrorTelnetConnect));
     }
     notifyListeners();
   }
@@ -584,7 +623,9 @@ class TerminalSession extends ChangeNotifier {
       _transport = TerminalTransportKind.local;
       _setPhase(TerminalConnectionPhase.connecting);
       _checkOpening(input.generation);
-      if (Platform.isAndroid) throw UnsupportedError('Android 不提供本地 shell');
+      if (Platform.isAndroid) {
+        throw UnsupportedError(appStrings.transportErrorLocalShellUnsupported);
+      }
       final pty = Pty.start(
         Platform.isWindows
             ? 'powershell.exe'

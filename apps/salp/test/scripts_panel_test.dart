@@ -32,6 +32,9 @@ class _ObservingRepository extends Repository {
 }
 
 Widget panel(Repository repo, List<ScriptTarget> targets) => MaterialApp(
+  locale: const Locale('zh'),
+  localizationsDelegates: salpLocalizationDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(
     body: ScriptsPanel(repository: repo, targets: targets),
   ),

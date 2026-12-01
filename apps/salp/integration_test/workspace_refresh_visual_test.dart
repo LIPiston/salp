@@ -29,6 +29,9 @@ void main() {
           jsonDecode(await File('$fixture/public.json').readAsString()) as Map;
       final dir = await Directory.systemTemp.createTemp('salp-refresh-ui-');
       final repo = Repository(dir, Uint8List(32));
+      repo.appearance.value = const AppearanceSettings(
+        showStatusBarHints: true,
+      );
       final host = Host(
         id: 'fixture',
         name: '开发主机',
@@ -276,7 +279,7 @@ void main() {
         await recording?.capture();
         tester.view.physicalSize = const Size(1440, 900);
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('设置'));
+        await tester.tap(find.byKey(const Key('settings-open-button')));
         await tester.pumpAndSettle();
         await shot(tester, root, 'settings');
         await tester.tap(find.byKey(const Key('ui-font-select')));

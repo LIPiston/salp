@@ -2,15 +2,26 @@ import '../l10n/localization.dart';
 
 /// Local reauthentication policy. These switches never alter vault encryption,
 /// connection authentication, application locking or synchronization passwords.
-enum SensitiveAction {
-  credentialEdit('编辑已存凭据', '编辑凭据前验证主密码'),
-  secretReveal('显示敏感内容', '显示敏感内容前验证主密码'),
-  logView('查看本地日志', '查看日志前验证主密码'),
-  mcpConfigure('配置 MCP 权限', '配置 MCP 前验证主密码');
+enum SensitiveAction { credentialEdit, secretReveal, logView, mcpConfigure }
 
-  const SensitiveAction(this.label, this.prompt);
-  final String label;
-  final String prompt;
+/// User-visible names resolve at read time so the persisted enum id and the
+/// stored switch map never depend on translated prose.
+extension SensitiveActionLocalization on SensitiveAction {
+  String get label => switch (this) {
+    SensitiveAction.credentialEdit =>
+      appStrings.toolsSensitiveCredentialEditLabel,
+    SensitiveAction.secretReveal => appStrings.toolsSensitiveSecretRevealLabel,
+    SensitiveAction.logView => appStrings.toolsSensitiveLogViewLabel,
+    SensitiveAction.mcpConfigure => appStrings.toolsSensitiveMcpConfigureLabel,
+  };
+
+  String get prompt => switch (this) {
+    SensitiveAction.credentialEdit =>
+      appStrings.toolsSensitiveCredentialEditPrompt,
+    SensitiveAction.secretReveal => appStrings.toolsSensitiveSecretRevealPrompt,
+    SensitiveAction.logView => appStrings.toolsSensitiveLogViewPrompt,
+    SensitiveAction.mcpConfigure => appStrings.toolsSensitiveMcpConfigurePrompt,
+  };
 }
 
 class SensitiveAuthentication {

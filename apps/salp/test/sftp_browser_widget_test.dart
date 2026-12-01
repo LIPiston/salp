@@ -6,6 +6,7 @@ import 'package:salp/core/local_browser.dart';
 import 'package:salp/core/sftp_session.dart';
 import 'package:salp/ui/app_theme.dart';
 import 'package:salp/ui/sftp_view.dart';
+import 'package:salp/l10n/localization.dart';
 
 SftpName entry(
   String name, {
@@ -40,6 +41,9 @@ Future<SftpSession> mount(WidgetTester tester) async {
   addTearDown(files.dispose);
   await tester.pumpWidget(
     MaterialApp(
+      locale: const Locale('zh'),
+      localizationsDelegates: salpLocalizationDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: salpTheme(),
       home: Scaffold(body: SftpView(session: files)),
     ),
@@ -48,6 +52,7 @@ Future<SftpSession> mount(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(() => LocaleController.synchronize('zh'));
   testWidgets(
     'sorting remains directory-first and hidden filtering clears hidden selection',
     (tester) async {

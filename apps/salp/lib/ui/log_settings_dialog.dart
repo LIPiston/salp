@@ -74,63 +74,69 @@ class _LogSettingsDialogState extends State<LogSettingsDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('终端日志设置'),
-    content: SizedBox(
-      width: 560,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              '只在主动开启的会话中记录。设置和敏感词仅在本机加密保存，不同步。脱敏设置用于下次开启的日志，不会修改已有日志。保留期和总量清理会立即应用，活动日志停止后可清理。',
-            ),
-            DropdownButtonFormField<int>(
-              initialValue: days,
-              decoration: const InputDecoration(labelText: '保留期限'),
-              items: [
-                for (final value in LogPolicy.retentionChoices)
-                  DropdownMenuItem(value: value, child: Text('$value 天')),
-              ],
-              onChanged: busy ? null : (value) => setState(() => days = value!),
-            ),
-            DropdownButtonFormField<int>(
-              initialValue: total,
-              decoration: const InputDecoration(labelText: '日志总量上限'),
-              items: [
-                for (final value in LogPolicy.sizeChoices)
-                  DropdownMenuItem(
-                    value: value,
-                    child: Text('${value ~/ (1024 * 1024)} MiB'),
-                  ),
-              ],
-              onChanged: busy
-                  ? null
-                  : (value) => setState(() => total = value!),
-            ),
-            SwitchListTile(
-              title: const Text('脱敏敏感词'),
-              value: redact,
-              onChanged: busy
-                  ? null
-                  : (value) => setState(() => redact = value),
-            ),
-            TextField(
-              controller: words,
-              enabled: !busy,
-              minLines: 3,
-              maxLines: 6,
-              maxLength: 8224,
-              decoration: const InputDecoration(
-                labelText: '字面敏感词（每行一个）',
-                helperText: '最多32个，每词最多256字符；区分大小写，保留空格，不使用正则',
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.auxLogsTitle),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.auxLogsIntro),
+              DropdownButtonFormField<int>(
+                initialValue: days,
+                decoration: InputDecoration(labelText: l10n.auxLogsRetention),
+                items: [
+                  for (final value in LogPolicy.retentionChoices)
+                    DropdownMenuItem(
+                      value: value,
+                      child: Text(l10n.auxLogsDays(value)),
+                    ),
+                ],
+                onChanged: busy
+                    ? null
+                    : (value) => setState(() => days = value!),
               ),
-            ),
-            const Text('仅替换完全匹配的敏感词；未配置的机密仍可能被记录。脱敏仅影响日志，不改变终端显示。'),
-            if (error != null) Text(error!),
-            if (busy) const LinearProgressIndicator(),
-          ],
+              DropdownButtonFormField<int>(
+                initialValue: total,
+                decoration: InputDecoration(labelText: l10n.auxLogsMaxTotal),
+                items: [
+                  for (final value in LogPolicy.sizeChoices)
+                    DropdownMenuItem(
+                      value: value,
+                      child: Text('${value ~/ (1024 * 1024)} MiB'),
+                    ),
+                ],
+                onChanged: busy
+                    ? null
+                    : (value) => setState(() => total = value!),
+              ),
+              SwitchListTile(
+                title: Text(l10n.auxLogsRedact),
+                value: redact,
+                onChanged: busy
+                    ? null
+                    : (value) => setState(() => redact = value),
+              ),
+              TextField(
+                controller: words,
+                enabled: !busy,
+                minLines: 3,
+                maxLines: 6,
+                maxLength: 8224,
+                decoration: InputDecoration(
+                  labelText: l10n.auxLogsSecretsLabel,
+                  helperText: l10n.auxLogsSecretsHelp,
+                ),
+              ),
+              Text(l10n.auxLogsRedactNote),
+              if (error != null) Text('$error'),
+              if (busy) const LinearProgressIndicator(),
+            ],
+          ),
         ),
       ),
       actions: [

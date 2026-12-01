@@ -233,7 +233,7 @@ class TerminalPaneState extends State<TerminalPane> {
           ),
           _menuItem('all', context.l10n.auxTerminalSelectAll, selectShortcut),
           const PopupMenuDivider(),
-          _menuItem('search', '查找输出', 'Ctrl+Shift+F'),
+          _menuItem('search', context.l10n.auxTerminalSearch, 'Ctrl+Shift+F'),
         ],
       );
       if (!_available ||

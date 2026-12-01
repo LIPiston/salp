@@ -48,7 +48,7 @@ void main() {
       });
       try {
         await tester.pumpWidget(
-          MaterialApp(
+          localizedTestApp(
             home: Scaffold(body: SyncDialog(repository: repo)),
           ),
         );
@@ -116,7 +116,7 @@ void main() {
     });
     try {
       await tester.pumpWidget(
-        MaterialApp(
+        localizedTestApp(
           home: Scaffold(body: SyncRestoreDialog(repository: repo)),
         ),
       );
@@ -180,7 +180,7 @@ void main() {
 
       try {
         await tester.pumpWidget(
-          MaterialApp(
+          localizedTestApp(
             home: Scaffold(body: SyncDialog(repository: repo)),
           ),
         );

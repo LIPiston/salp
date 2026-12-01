@@ -273,8 +273,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final repo = Repository(Directory.systemTemp, Uint8List(32));
-    await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
-    await tester.tap(find.byKey(const Key('status-bar-local')));
+    await tester.pumpWidget(
+      localizedTestApp(home: Workbench(repository: repo)),
+    );
+    await tester.tap(find.byKey(const Key('home-tab')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('home-local-terminal')));
     await tester.pumpAndSettle();
@@ -308,8 +310,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final repo = Repository(Directory.systemTemp, Uint8List(32));
-    await tester.pumpWidget(MaterialApp(home: Workbench(repository: repo)));
-    await tester.tap(find.byKey(const Key('status-bar-local')));
+    await tester.pumpWidget(
+      localizedTestApp(home: Workbench(repository: repo)),
+    );
+    await tester.tap(find.byKey(const Key('home-tab')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('home-local-terminal')));
     await tester.pumpAndSettle();

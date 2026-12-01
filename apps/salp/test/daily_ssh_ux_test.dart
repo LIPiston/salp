@@ -52,8 +52,7 @@ void main() {
     tester,
   ) async {
     await setup(tester);
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
     var view = tester.widget<TerminalView>(find.byType(TerminalView));
     for (var i = 0; i < 150; i++) {
       view.terminal.write(
@@ -106,8 +105,7 @@ void main() {
   ) async {
     await setup(tester);
     for (var i = 0; i < 2; i++) {
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
     }
     final dynamic state = tester.state(find.byType(Workbench));
     await chord(tester, LogicalKeyboardKey.pageUp, shift: false);
@@ -160,8 +158,7 @@ void main() {
   ) async {
     await setup(tester);
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
     }
     final dynamic state = tester.state(find.byType(Workbench));
     await tester.tap(find.byKey(const Key('session-tab-1')));
@@ -189,8 +186,7 @@ void main() {
     tester,
   ) async {
     await setup(tester);
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
     final terminal = tester
         .widget<TerminalView>(find.byType(TerminalView))
         .terminal;
@@ -220,8 +216,7 @@ void main() {
     tester,
   ) async {
     await setup(tester);
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
     final dynamic state = tester.state(find.byType(Workbench));
     state.tabs.first.terminal.status = '已断开';
     state.tabs.first.terminal.connected = false;
@@ -241,8 +236,7 @@ void main() {
   ) async {
     await setup(tester);
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
     }
     await tester.tap(find.byKey(const Key('session-tab-1')));
     await tester.pumpAndSettle();
@@ -286,8 +280,7 @@ void main() {
     'quick switch keyboard opens an existing session without duplicates',
     (tester) async {
       await setup(tester);
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
       final dynamic workbench = tester.state(find.byType(Workbench));
       final session = workbench.tabs.first.terminal;
       final output = <String>[];
@@ -313,8 +306,7 @@ void main() {
     tester,
   ) async {
     await setup(tester);
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
     final terminal = tester
         .widget<TerminalView>(find.byType(TerminalView))
         .terminal;

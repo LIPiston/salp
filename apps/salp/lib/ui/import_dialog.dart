@@ -142,43 +142,42 @@ class _ImportDialogState extends State<ImportDialog> {
       }, authority: epoch);
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
-      if (mounted) setState(() => error = '导入失败，现有配置已保留');
+      if (mounted) {
+        setState(
+          () =>
+              error = LocalizedException((l10n) => l10n.auxImportCommitFailed),
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => FormSurface(
-    embedded: widget.embedded,
-    backLabel: '返回主机',
-    title: const Text('导入主机配置'),
-    content: SizedBox(
-      width: 620,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: format,
-              items: [
-                'OpenSSH',
-                'WindTerm',
-                'NyaTerm',
-              ].map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(),
-              onChanged: busy
-                  ? null
-                  : (f) => setState(() {
-                      format = f!;
-                      preview = null;
-                    }),
-            ),
-            const SizedBox(height: 12),
-            if (format == 'OpenSSH' && !Platform.isAndroid) ...[
-              OutlinedButton(
-                onPressed: busy ? null : chooseScope,
-                child: const Text('选择 Include 允许目录（可选）'),
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return FormSurface(
+      embedded: widget.embedded,
+      backLabel: l10n.auxImportBackToHosts,
+      title: Text(l10n.auxImportTitle),
+      content: SizedBox(
+        width: 620,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: format,
+                items: ['OpenSSH', 'WindTerm', 'NyaTerm']
+                    .map((f) => DropdownMenuItem(value: f, child: Text(f)))
+                    .toList(),
+                onChanged: busy
+                    ? null
+                    : (f) => setState(() {
+                        format = f!;
+                        preview = null;
+                      }),
               ),
               const SizedBox(height: 12),
               if (format == 'OpenSSH' && !Platform.isAndroid) ...[
@@ -238,16 +237,16 @@ class _ImportDialogState extends State<ImportDialog> {
           ),
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: busy ? null : () => Navigator.pop(context),
-        child: const Text('取消'),
-      ),
-      FilledButton(
-        onPressed: busy || preview?.hosts.isNotEmpty != true ? null : commit,
-        child: Text(busy ? '导入中…' : '导入预览中的主机'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.pop(context),
+          child: Text(l10n.auxCommonCancel),
+        ),
+        FilledButton(
+          onPressed: busy || preview?.hosts.isNotEmpty != true ? null : commit,
+          child: Text(busy ? l10n.auxImportImporting : l10n.auxImportCommit),
+        ),
+      ],
+    );
+  }
 }

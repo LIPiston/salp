@@ -15,6 +15,7 @@ import 'package:salp/ui/app_theme.dart';
 import 'package:salp/ui/sftp_view.dart';
 import 'package:salp/main.dart';
 import 'package:salp/ui/workbench.dart';
+import 'package:salp/l10n/localization.dart';
 
 import 'daily_ssh_visual_test.dart' show shot, until, UiRecording;
 
@@ -56,6 +57,9 @@ void main() {
         key: root,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
+          locale: const Locale('zh'),
+          localizationsDelegates: salpLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: salpTheme(
             touch: true,
             appearance: const AppearanceSettings(uiFontSize: 18),
@@ -90,6 +94,14 @@ void main() {
     await File('${directory.path}/release.tar')
         .writeAsBytes(List.filled(2048, 0));
     await File('${directory.path}/.env.example').writeAsString('MODE=test');
+    final localDirectory = Directory('$fixture/browser-local');
+    if (await localDirectory.exists()) {
+      await localDirectory.delete(recursive: true);
+    }
+    await localDirectory.create();
+    await File('${localDirectory.path}/local-upload.txt')
+        .writeAsString('local fixture\n');
+    await Directory('${localDirectory.path}/本地资料').create();
     final repo = Repository(Directory('$fixture/repository'), Uint8List(32));
     await repo.directory.create(recursive: true);
     final host = Host(
@@ -112,13 +124,14 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final root = GlobalKey();
-    await tester.pumpWidget(
-      RepaintBoundary(
-        key: root,
-        child: MaterialApp(
-          theme: salpTheme(),
-          home: Scaffold(body: SftpView(session: files)),
-        ),
+    Widget surface(Locale locale) => RepaintBoundary(
+      key: root,
+      child: MaterialApp(
+        locale: locale,
+        localizationsDelegates: salpLocalizationDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: salpTheme(),
+        home: Scaffold(body: SftpView(session: files)),
       ),
     );
     await tester.pumpWidget(surface(const Locale('zh')));
@@ -165,7 +178,7 @@ void main() {
     addTearDown(activeFiles.close);
     await until(
       tester,
-      () => activeFiles.status == '已连接' && !activeFiles.loading,
+      () => activeFiles.phase == SftpPhase.connected && !activeFiles.loading,
     );
     await tester.pumpAndSettle();
 
@@ -238,12 +251,16 @@ void main() {
     final downloadDirectory = await Directory('$fixture/downloaded').create();
     final upload = File('${uploadDirectory.path}/upload.txt');
     await upload.writeAsString(content);
-    final local = await Directory('$fixture/downloaded').create();
-    final picker = _Picker(upload, local);
-    final previousPicker = FilePickerPlatform.instance;
-    FilePickerPlatform.instance = picker;
-    addTearDown(() => FilePickerPlatform.instance = previousPicker);
-    await tester.tap(find.byTooltip('上传文件'));
+    await activeFiles.local.open(uploadDirectory.path);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sftp-local-pane-header')));
+    await tester.pump();
+    final localRow = find.byKey(ValueKey('sftp-local-entry-${upload.path}'));
+    await tester.tap(
+      find.descendant(of: localRow, matching: find.byType(Checkbox)),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('上传所选'));
     await until(
       tester,
       () =>
@@ -276,7 +293,8 @@ void main() {
     );
 
     // The same download prompts for a collision and keeps both files.
-    await File('${local.path}/upload.txt').writeAsString('keep-original');
+    await File('${downloadDirectory.path}/upload.txt')
+        .writeAsString('keep-original');
     await tester.tap(find.byTooltip('下载所选'));
     await until(tester, () => find.text('目标文件已存在').evaluate().isNotEmpty);
     await tester.pumpAndSettle();
@@ -298,7 +316,10 @@ void main() {
     );
     expect(await copy.readAsString(), content);
 
-    picker.destination = Directory('$fixture/missing-local');
+    final failureDirectory = await Directory('$fixture/missing-local').create();
+    await activeFiles.local.open(failureDirectory.path);
+    await tester.pumpAndSettle();
+    await failureDirectory.delete(recursive: true);
     await tester.tap(find.byTooltip('下载所选'));
     await until(
       tester,

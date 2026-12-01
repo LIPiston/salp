@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import '../l10n/localization.dart';
 import 'connection.dart';
 import 'host.dart';
 import 'repository.dart';
@@ -104,7 +105,8 @@ typedef RdpCertificatePrompt = Future<bool> Function(String details);
 
 /// Shares the framebuffer/input view contract with VNC, never its protocol.
 class RdpSession extends VncSession {
-  RdpSession(super.host, {required this.verifyCertificate});
+  RdpSession(Host host, {required this.verifyCertificate})
+    : super(host, transport: DesktopTransport.rdp);
   final RdpCertificatePrompt verifyCertificate;
   _RdpApi? _api;
   Pointer<Void> _handle = nullptr;
@@ -127,7 +129,9 @@ class RdpSession extends VncSession {
     void check() {
       repo.checkAuthority(authority);
       if (closed || locked || generation != _generation) {
-        throw StateError('RDP 连接上下文失效');
+        throw LocalizedStateError(
+          (l10n) => l10n.transportRdpContextExpired,
+        );
       }
     }
 
@@ -157,9 +161,7 @@ class RdpSession extends VncSession {
         _tunnel = await Tunnel.local(_jump!.client, 0, host.address, host.port);
         check();
         address = '127.0.0.1';
-        port = int.parse(
-          _tunnel!.description.split(' → ').first.split(':').last,
-        );
+        port = _tunnel!.listenPort;
       }
       final credentials = repo.credentials[host.id];
       var user = host.username, domain = '';
@@ -200,16 +202,20 @@ class RdpSession extends VncSession {
           calloc.free(s);
         }
       }
-      if (_handle == nullptr) throw StateError('FreeRDP 初始化失败');
+      if (_handle == nullptr) {
+        throw LocalizedStateError((l10n) => l10n.transportErrorRdpInit);
+      }
       _poller = Timer.periodic(
         const Duration(milliseconds: 33),
         (_) => _poll(repo),
       );
     } catch (e) {
-      error = e is TrustSaved
-          ? e.toString()
-          : 'RDP 无法启动：请检查本机 FreeRDP 库、跳板和连接设置';
-      status = '连接失败';
+      recordError(
+        e is TrustSaved || e is LocalizedException
+            ? e
+            : LocalizedException((l10n) => l10n.transportErrorRdpStart),
+      );
+      transitionTo(VncPhase.failed);
       await _tunnel?.close();
       await _jump?.close();
     }
@@ -249,7 +255,7 @@ class RdpSession extends VncSession {
     }
     if (state == 1) {
       connected = true;
-      status = 'RDP · TLS';
+      transitionTo(VncPhase.connected);
       if (!locked) {
         var size = _api!.frame(_handle, _buffer, _capacity, _width, _height);
         if (size < 0) {
@@ -271,10 +277,14 @@ class RdpSession extends VncSession {
       }
     } else if (state == -1 || state == 3) {
       connected = false;
-      status = state == -1 ? '连接失败' : '已断开';
+      transitionTo(state == -1 ? VncPhase.failed : VncPhase.disconnected);
       if (state == -1) {
-        error =
-            'RDP 连接失败（FreeRDP ${_api!.error(_handle).toRadixString(16)}），请检查认证、证书与服务器设置';
+        final code = _api!.error(_handle).toRadixString(16);
+        recordError(
+          LocalizedException(
+            (l10n) => l10n.transportErrorRdpConnect(code),
+          ),
+        );
       }
       _poller?.cancel();
     }
@@ -479,7 +489,7 @@ class RdpSession extends VncSession {
     frame = null;
     await _tunnel?.close();
     await _jump?.close();
-    status = '已关闭';
+    transitionTo(VncPhase.closed);
     notifyListeners();
   }
 }

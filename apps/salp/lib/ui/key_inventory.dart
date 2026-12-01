@@ -285,7 +285,8 @@ class _HostMetadataTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final group = host.group.trim().isEmpty ? '未分组' : host.group;
+    final l10n = context.l10n;
+    final group = host.group.trim().isEmpty ? l10n.toolsUngrouped : host.group;
     return Container(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
@@ -398,6 +399,41 @@ class _MethodBadge extends StatelessWidget {
           ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),
   );
+}
+
+class _NoInventoryMatches extends StatelessWidget {
+  const _NoInventoryMatches({required this.query});
+  final String query;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(SalpTokens.space8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.search_off, size: 28, color: colors.onSurfaceVariant),
+            const SizedBox(height: SalpTokens.space3),
+            Text(
+              context.l10n.toolsKeysNoMatchTitle,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(color: colors.onSurface),
+            ),
+            const SizedBox(height: SalpTokens.space2),
+            Text(
+              context.l10n.toolsKeysNoMatchBody(query),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _EmptyInventory extends StatelessWidget {

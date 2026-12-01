@@ -164,7 +164,7 @@ class _SyncRestoreDialogState extends State<SyncRestoreDialog> {
         ),
         FilledButton(
           onPressed: busy ? null : restore,
-          child: Text(busy ? '恢复中…' : '替换本地记录'),
+          child: Text(busy ? l10n.auxRestoreBusy : l10n.auxRestoreCommit),
         ),
       ],
     );

@@ -148,22 +148,22 @@ class McpServer extends ChangeNotifier {
       throw UnsupportedError(appStrings.mcpErrorAndroidUnsupported);
     }
     if (_server != null || _starting || _closing != null) {
-      throw StateError('MCP 已启动或正在切换状态');
+      throw LocalizedStateError((l10n) => l10n.mcpErrorAlreadyRunning);
     }
     final bind = InternetAddress.tryParse(address);
     if (bind == null || port < 0 || port > 65535) {
-      throw const FormatException('请输入有效监听IP与端口');
+      throw LocalizedFormatException((l10n) => l10n.mcpErrorInvalidListen);
     }
     if (!bind.isLoopback && !confirmedNonLoopback) {
-      throw StateError('非回环监听需要确认明文传输风险');
+      throw LocalizedStateError((l10n) => l10n.mcpErrorNonLoopbackConfirmation);
     }
     final hosts = allowedHosts.isEmpty ? [bind.address] : [...allowedHosts];
     if (hosts.length > 16 || hosts.any((h) => !_validHost(h))) {
-      throw const FormatException('允许的主机必须为明确IP或域名，不含端口、通配符或路径');
+      throw LocalizedFormatException((l10n) => l10n.mcpErrorAllowedHosts);
     }
     if (allowedOrigins.length > 16 ||
         allowedOrigins.any((o) => !_validOrigin(o))) {
-      throw const FormatException('允许的Origin必须为完整http(s)来源，不含路径或通配符');
+      throw LocalizedFormatException((l10n) => l10n.mcpErrorAllowedOrigins);
     }
     final epoch = ++_epoch, authority = repository.epoch;
     repository.checkAuthority(authority);
@@ -172,7 +172,7 @@ class McpServer extends ChangeNotifier {
     HttpServer? listener;
     void check() {
       repository.checkAuthority(authority);
-      if (_epoch != epoch) throw StateError('MCP 启动已取消');
+      if (_epoch != epoch) throw LocalizedStateError((l10n) => l10n.mcpErrorStartCancelled);
     }
 
     try {
@@ -287,11 +287,13 @@ class McpServer extends ChangeNotifier {
 
   void _check(McpAgent agent, int authority, int serverEpoch) {
     if (repository.locked || repository.epoch != authority) {
-      throw StateError('需要解锁 salp');
+      throw LocalizedStateError((l10n) => l10n.mcpErrorLocked);
     }
-    if (!running || serverEpoch != _epoch) throw StateError('MCP 服务已停止');
+    if (!running || serverEpoch != _epoch) {
+      throw LocalizedStateError((l10n) => l10n.mcpErrorStopped);
+    }
     if (_authenticate('Bearer ${agent.token}')?.id != agent.id) {
-      throw StateError('agent 授权已撤销');
+      throw LocalizedStateError((l10n) => l10n.mcpErrorAgentRevoked);
     }
   }
 
@@ -339,7 +341,7 @@ class McpServer extends ChangeNotifier {
       final bytes = BytesBuilder(copy: false);
       await for (final chunk in request.timeout(const Duration(seconds: 10))) {
         if (bytes.length + chunk.length > 128 * 1024) {
-          throw const FormatException('请求超过 128 KiB 上限');
+          throw LocalizedFormatException((l10n) => l10n.mcpErrorRequestTooLarge);
         }
         bytes.add(chunk);
       }
@@ -348,7 +350,7 @@ class McpServer extends ChangeNotifier {
       id = body['id'];
       if (body['jsonrpc'] != '2.0' ||
           (id != null && id is! String && id is! num)) {
-        throw const FormatException('JSON-RPC 格式无效');
+        throw LocalizedFormatException((l10n) => l10n.mcpErrorInvalidJsonRpc);
       }
       _check(agent, authority, serverEpoch);
       final method = body['method'];
@@ -363,7 +365,7 @@ class McpServer extends ChangeNotifier {
             client.identity.agentId != agent.id ||
             client.token != agent.token ||
             client.authority != authority) {
-          throw StateError('MCP 客户端上下文已失效，请重新初始化');
+          throw LocalizedStateError((l10n) => l10n.mcpErrorClientContextExpired);
         }
         identity = client.identity;
       }
@@ -375,7 +377,9 @@ class McpServer extends ChangeNotifier {
       Object result;
       if (method == 'initialize') {
         _clients.removeWhere((_, c) => c.authority != authority);
-        if (_clients.length >= 256) throw StateError('客户端上下文已达上限，请重启服务');
+        if (_clients.length >= 256) {
+          throw LocalizedStateError((l10n) => l10n.mcpErrorClientContextLimit);
+        }
         final params = body['params'];
         final info = params is Map ? params['clientInfo'] : null;
         final name = McpClientIdentity.clean(info is Map ? info['name'] : null);
@@ -422,7 +426,7 @@ class McpServer extends ChangeNotifier {
           ],
         };
       } else {
-        throw StateError('不支持的 MCP 方法');
+        throw LocalizedStateError((l10n) => l10n.mcpErrorUnsupportedMethod);
       }
       _check(agent, authority, serverEpoch);
       _reply(request, 200, {'jsonrpc': '2.0', 'id': id, 'result': result});
@@ -480,7 +484,7 @@ class McpServer extends ChangeNotifier {
     // No input, output, remote paths, credentials or caller-supplied names.
     final audit = _audit;
     if (audit?.append(row('started')) != true) {
-      throw StateError('MCP审计已达容量或不可写，请重新启动MCP');
+      throw LocalizedStateError((l10n) => l10n.mcpErrorAuditUnavailable);
     }
     var outcome = 'failed_or_unknown';
     try {
@@ -530,11 +534,11 @@ class McpServer extends ChangeNotifier {
     if (hostId == null ||
         !agent.hostIds.contains(hostId) ||
         (id != null && owned?.owner != agent.id)) {
-      throw StateError('目标不在当前 agent 授权范围');
+      throw LocalizedStateError((l10n) => l10n.mcpErrorScope);
     }
     final host = repository.host(hostId);
     if (host.protocol != Protocol.ssh && host.protocol != Protocol.mosh) {
-      throw StateError('MCP 仅支持 SSH/Mosh 专用会话');
+      throw LocalizedStateError((l10n) => l10n.mcpErrorProtocol);
     }
     final session = owned?.session;
     final generation = session?.input.generation;
@@ -545,7 +549,7 @@ class McpServer extends ChangeNotifier {
           (session.closed ||
               session.input.generation != generation ||
               session.interactionEpoch != interaction)) {
-        throw StateError('会话上下文已变化，请重新申请操作');
+        throw LocalizedStateError((l10n) => l10n.mcpErrorSessionChanged);
       }
     }
 
@@ -553,7 +557,7 @@ class McpServer extends ChangeNotifier {
     Uint8List? payload;
     if (structured) {
       if (host.protocol != Protocol.ssh || owned == null) {
-        throw StateError('结构化工具需要SSH专用会话');
+        throw LocalizedStateError((l10n) => l10n.mcpErrorStructuredNeedsSsh);
       }
       final allowed = <String>{
         'sessionId',
@@ -589,7 +593,7 @@ class McpServer extends ChangeNotifier {
         },
       };
       if (args.keys.any((k) => !allowed.contains(k))) {
-        throw const FormatException('包含不支持的参数，不允许本地文件路径');
+        throw LocalizedFormatException((l10n) => l10n.mcpErrorUnsupportedArgs);
       }
       if (tool == 'sftp_batch') {
         McpOperations.batchOperations(args);
@@ -610,7 +614,7 @@ class McpServer extends ChangeNotifier {
     if (tool == 'terminal_write') {
       payload = base64.decode(args['base64'] as String);
       if (payload.isEmpty || payload.length > 65536) {
-        throw const FormatException('输入必须为 1–65536 字节');
+        throw LocalizedFormatException((l10n) => l10n.mcpErrorInputSize);
       }
     }
     if (![
@@ -620,7 +624,7 @@ class McpServer extends ChangeNotifier {
           'terminal_close',
         ].contains(tool) &&
         !structured) {
-      throw StateError('工具不存在');
+      throw LocalizedStateError((l10n) => l10n.mcpErrorToolMissing);
     }
     final needsApproval =
         agent.mode == McpMode.approve ||
@@ -635,7 +639,7 @@ class McpServer extends ChangeNotifier {
     if (needsApproval &&
         !await approve(McpApproval(agent, host, tool, id, payload))
             .timeout(const Duration(minutes: 2), onTimeout: () => false)) {
-      throw StateError('操作未获批准');
+      throw LocalizedStateError((l10n) => l10n.mcpErrorNotApproved);
     }
     audit.approver = needsApproval
         ? 'human'
@@ -644,7 +648,7 @@ class McpServer extends ChangeNotifier {
         : 'read_rule';
     checkSession();
     if (structured) {
-      if (owned!.busy) throw StateError('此代理会话有操作进行中，请等待结果');
+      if (owned!.busy) throw LocalizedStateError((l10n) => l10n.mcpErrorSessionBusy);
       owned.busy = true;
       try {
         return await owned.operations.call(
@@ -665,7 +669,9 @@ class McpServer extends ChangeNotifier {
         value.operations.close();
         return true;
       });
-      if (_sessions.length + _opening >= 16) throw StateError('代理会话已达 16 个上限');
+      if (_sessions.length + _opening >= 16) {
+        throw LocalizedStateError((l10n) => l10n.mcpErrorSessionLimit);
+      }
       _opening++;
       try {
         final opened = await openSession(
@@ -703,7 +709,7 @@ class McpServer extends ChangeNotifier {
       };
     }
     if (tool == 'terminal_write') {
-      if (!session!.connected) throw StateError('会话尚未连接');
+      if (!session!.connected) throw LocalizedStateError((l10n) => l10n.mcpErrorNotConnected);
       final inputEpoch = ++session.interactionEpoch;
       final record = session.executions.beginInteractive(
         utf8.decode(payload!, allowMalformed: true),
@@ -716,7 +722,7 @@ class McpServer extends ChangeNotifier {
           authorize: () {
             check();
             if (session.interactionEpoch != inputEpoch) {
-              throw StateError('审批上下文已变化');
+              throw LocalizedStateError((l10n) => l10n.mcpErrorApprovalChanged);
             }
           },
         );

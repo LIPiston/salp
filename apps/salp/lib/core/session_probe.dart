@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../l10n/localization.dart';
 import 'server_metrics.dart';
 
 /// Result of one non-interactive command executed on the session transport.
@@ -145,28 +146,52 @@ List<DockerContainer> parseDockerContainers(String text, {int limit = 50}) {
   return result;
 }
 
+enum ProbeTarget { process, docker }
+
 /// Turns a non-zero command result into a short, user-facing reason. Docker
 /// absence or permission problems are common on remote servers, so they get
 /// specific messages instead of a generic exit code.
-String describeProbeFailure(String label, ProbeCommandResult result) {
+LocalizedException describeProbeFailure(
+  ProbeTarget target,
+  ProbeCommandResult result,
+) {
   final error = result.stderr.trim();
   final lower = error.toLowerCase();
+  String label(AppLocalizations l10n) => switch (target) {
+    ProbeTarget.process => l10n.transportProbeProcessLabel,
+    ProbeTarget.docker => l10n.transportProbeDockerLabel,
+  };
   if (lower.contains('permission denied')) {
-    return '$label 不可用：权限不足';
+    return LocalizedException(
+      (l10n) => l10n.transportProbeUnavailablePermission(label(l10n)),
+    );
   }
   if (lower.contains('cannot connect to the docker daemon') ||
       lower.contains('docker daemon')) {
-    return '$label 不可用：Docker 服务未运行';
+    return LocalizedException(
+      (l10n) => l10n.transportProbeUnavailableDocker(label(l10n)),
+    );
   }
   if (lower.contains('command not found') || lower.contains('not found')) {
-    return '$label 不可用：未安装或不在 PATH';
+    return LocalizedException(
+      (l10n) => l10n.transportProbeUnavailableMissing(label(l10n)),
+    );
   }
   if (error.isNotEmpty) {
     final firstLine = error.split('\n').first.trim();
-    return '$label 不可用：$firstLine';
+    return LocalizedException(
+      (l10n) => l10n.transportProbeUnavailableDetail(label(l10n), firstLine),
+    );
   }
-  return '$label 不可用（退出码 ${result.exitCode ?? '未知'}）';
+  return LocalizedException(
+    (l10n) => l10n.transportProbeUnavailableExit(
+      label(l10n),
+      '${result.exitCode ?? l10n.transportProbeExitUnknown}',
+    ),
+  );
 }
+
+enum SessionProbePhase { waiting, sampling, updated, waitingSample, paused }
 
 /// Samples CPU/memory on demand and loads the process/Docker lists only when
 /// asked. The controller never opens, closes or writes to the interactive
@@ -193,19 +218,39 @@ class SessionProbeController extends ChangeNotifier {
 
   ServerSample? _previous;
   ServerMetrics? metrics;
-  String status = '等待采样';
+  SessionProbePhase _phase = SessionProbePhase.waiting;
+  Object? _statusOverride;
   bool running = false;
   bool disposed = false;
 
   List<ProcessInfo>? processes;
-  String? processError;
+  Object? _processError;
+  String? get processError => _processError?.toString();
+  set processError(String? value) => _processError = value;
   bool processesLoaded = false;
   bool loadingProcesses = false;
 
   List<DockerContainer>? docker;
-  String? dockerError;
+  Object? _dockerError;
+  String? get dockerError => _dockerError?.toString();
+  set dockerError(String? value) => _dockerError = value;
   bool dockerLoaded = false;
   bool loadingDocker = false;
+
+  SessionProbePhase get phase => _phase;
+  String get status => _statusOverride?.toString() ?? statusLabel;
+  String get statusLabel => switch (_phase) {
+    SessionProbePhase.waiting => appStrings.transportProbeWaiting,
+    SessionProbePhase.sampling => appStrings.transportProbeSampling,
+    SessionProbePhase.updated => appStrings.transportProbeUpdated,
+    SessionProbePhase.waitingSample => appStrings.transportProbeWaitingSample,
+    SessionProbePhase.paused => appStrings.transportProbePaused,
+  };
+  set status(String value) => _statusOverride = value;
+  void _setPhase(SessionProbePhase phase) {
+    _phase = phase;
+    _statusOverride = null;
+  }
 
   Timer? _timer;
   int _generation = 0;
@@ -221,8 +266,14 @@ class SessionProbeController extends ChangeNotifier {
   }
 
   void _ensureUsable() {
-    if (disposed) throw StateError('状态面板已关闭');
-    if (canRun != null && !canRun!()) throw StateError('会话不可用');
+    if (disposed) {
+      throw LocalizedStateError((l10n) => l10n.transportProbeSessionClosed);
+    }
+    if (canRun != null && !canRun!()) {
+      throw LocalizedStateError(
+        (l10n) => l10n.transportProbeSessionUnavailable,
+      );
+    }
     authorize();
   }
 
@@ -246,7 +297,7 @@ class SessionProbeController extends ChangeNotifier {
     _previous = null;
     metrics = null;
     running = true;
-    status = '正在采样…';
+    _setPhase(SessionProbePhase.sampling);
     _notify();
     _begin(generation);
   }
@@ -262,9 +313,11 @@ class SessionProbeController extends ChangeNotifier {
       ).timeout(commandTimeout);
       if (!_isCurrent(generation)) return;
       if (!result.ok) {
-        throw FormatException(
-          result.stderr.trim().isEmpty
-              ? '采样命令失败（退出码 ${result.exitCode ?? '未知'}）'
+        throw LocalizedFormatException(
+          (l10n) => result.stderr.trim().isEmpty
+              ? l10n.transportProbeCommandFailed(
+                  '${result.exitCode ?? l10n.transportProbeExitUnknown}',
+                )
               : result.stderr.trim(),
         );
       }
@@ -276,7 +329,11 @@ class SessionProbeController extends ChangeNotifier {
         metrics = ServerMetrics.between(previous, sample);
       }
       _previous = sample;
-      status = metrics == null ? '等待下一样本' : '已更新';
+      _setPhase(
+        metrics == null
+            ? SessionProbePhase.waitingSample
+            : SessionProbePhase.updated,
+      );
       sampleDone = true;
     } catch (error) {
       if (_isCurrent(generation)) {
@@ -303,15 +360,20 @@ class SessionProbeController extends ChangeNotifier {
 
   /// Stops the timer and invalidates any in-flight sample. The transport is
   /// owned by the session and is deliberately left open.
-  void pause([String message = '采样已暂停']) {
+  void pause([Object? message]) {
     _generation++;
     _timer?.cancel();
     _timer = null;
     _previous = null;
-    final changed = running || status != message;
-    running = false;
-    status = message;
-    if (changed) _notify();
+    final next = message ?? LocalizedException((l10n) => l10n.transportProbePaused);
+    if (running || _phase != SessionProbePhase.paused || _statusOverride != next) {
+      running = false;
+      _phase = SessionProbePhase.paused;
+      _statusOverride = next;
+      _notify();
+    } else {
+      running = false;
+    }
   }
 
   Future<void> loadProcesses({bool retry = false}) async {
@@ -329,17 +391,21 @@ class SessionProbeController extends ChangeNotifier {
       ).timeout(commandTimeout);
       if (disposed) return;
       if (!result.ok) {
-        processError = describeProbeFailure('进程', result);
+        _processError = describeProbeFailure(ProbeTarget.process, result);
       } else {
         processes = parseProcesses(
           boundedProbeOutput(result.stdout, maxBytes: maxOutputBytes),
         );
-        if (processes!.isEmpty) processError = '没有可显示的进程';
+        if (processes!.isEmpty) {
+          _processError = LocalizedException(
+            (l10n) => l10n.transportProbeProcessEmpty,
+          );
+        }
       }
       processesLoaded = true;
     } catch (error) {
       if (!disposed) {
-        processError = _failureMessage(error);
+        _processError = _failureMessage(error);
         processesLoaded = true;
       }
     } finally {
@@ -363,17 +429,21 @@ class SessionProbeController extends ChangeNotifier {
       ).timeout(commandTimeout);
       if (disposed) return;
       if (!result.ok) {
-        dockerError = describeProbeFailure('Docker', result);
+        _dockerError = describeProbeFailure(ProbeTarget.docker, result);
       } else {
         docker = parseDockerContainers(
           boundedProbeOutput(result.stdout, maxBytes: maxOutputBytes),
         );
-        if (docker!.isEmpty) dockerError = '没有运行中的容器';
+        if (docker!.isEmpty) {
+          _dockerError = LocalizedException(
+            (l10n) => l10n.transportProbeDockerEmpty,
+          );
+        }
       }
       dockerLoaded = true;
     } catch (error) {
       if (!disposed) {
-        dockerError = _failureMessage(error);
+        _dockerError = _failureMessage(error);
         dockerLoaded = true;
       }
     } finally {
@@ -382,16 +452,34 @@ class SessionProbeController extends ChangeNotifier {
     }
   }
 
-  String _failureMessage(Object error) {
-    if (error is TimeoutException) return '采样超时，已暂停';
-    if (error is UnsupportedError) return '资源采集不支持此系统';
+  LocalizedException _failureMessage(Object error) {
+    if (error is TimeoutException) {
+      return LocalizedException((l10n) => l10n.transportProbeTimeout);
+    }
+    if (error is UnsupportedError) {
+      return LocalizedException((l10n) => l10n.transportProbeUnsupported);
+    }
     if (error is FormatException) {
-      return error.message.isEmpty ? '采样数据不可用，已暂停' : '${error.message}，已暂停';
+      return LocalizedException((l10n) {
+        final message = error is LocalizedException
+            ? error.toString()
+            : error.message;
+        return message.isEmpty
+            ? l10n.transportProbeDataUnavailable
+            : l10n.transportProbePausedWith(message);
+      });
     }
     if (error is StateError) {
-      return error.message.isEmpty ? '采样已暂停' : '${error.message}，已暂停';
+      return LocalizedException((l10n) {
+        final message = error is LocalizedException
+            ? error.toString()
+            : error.message;
+        return message.isEmpty
+            ? l10n.transportProbePaused
+            : l10n.transportProbePausedWith(message);
+      });
     }
-    return '采样失败，已暂停';
+    return LocalizedException((l10n) => l10n.transportProbeFailed);
   }
 
   @override

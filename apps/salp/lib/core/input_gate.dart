@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:typed_data';
 
+import '../l10n/localization.dart';
+
 /// Bounded, ordered input accepted under a specific lock generation.
 /// Completion means handed to the local transport, never remote execution.
 class InputGate {
@@ -19,10 +21,16 @@ class InputGate {
 
   Future<void> send(Uint8List bytes, int epoch, {void Function()? authorize}) {
     if (_closed || locked || epoch != generation) {
-      return Future.error(StateError('输入上下文已失效，请重新输入'));
+      return Future.error(
+        LocalizedStateError(
+          (l10n) => l10n.transportInputContextExpired,
+        ),
+      );
     }
     if (_bytes + bytes.length > capacity || _pending.length >= 1024) {
-      return Future.error(StateError('输入队列已满，此次输入未接受'));
+      return Future.error(
+        LocalizedStateError((l10n) => l10n.transportInputQueueFull),
+      );
     }
     final item = _Input(Uint8List.fromList(bytes), epoch, authorize);
     _bytes += bytes.length;
@@ -40,7 +48,9 @@ class InputGate {
         try {
           void check() {
             if (_closed || locked || item.epoch != generation) {
-              throw StateError('输入上下文已失效，请重新输入');
+              throw LocalizedStateError(
+                (l10n) => l10n.transportInputContextExpired,
+              );
             }
             item.authorize?.call();
           }
@@ -49,7 +59,11 @@ class InputGate {
           await write(item.bytes, check).timeout(const Duration(seconds: 10));
           item.done.complete();
         } catch (_) {
-          item.done.completeError(StateError('输入状态未知或已失效，请检查终端后重新输入'));
+          item.done.completeError(
+            LocalizedStateError(
+              (l10n) => l10n.transportInputStateUnknown,
+            ),
+          );
           invalidate();
         } finally {
           _bytes -= item.bytes.length;
@@ -65,7 +79,9 @@ class InputGate {
     while (_pending.isNotEmpty) {
       final item = _pending.removeFirst();
       _bytes -= item.bytes.length;
-      item.done.completeError(StateError('排队输入已作废，不会重放'));
+      item.done.completeError(
+        LocalizedStateError((l10n) => l10n.transportInputDiscarded),
+      );
     }
   }
 

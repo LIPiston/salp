@@ -136,7 +136,9 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
             ),
             DropdownButtonFormField<BackgroundScope>(
               initialValue: settings.scope,
-              decoration: const InputDecoration(labelText: '应用范围'),
+              decoration: InputDecoration(
+                labelText: l10n.auxBackgroundScopeLabel,
+              ),
               items: BackgroundScope.values
                   .map(
                     (s) => DropdownMenuItem(
@@ -159,7 +161,9 @@ class _BackgroundSettingsPanelState extends State<BackgroundSettingsPanel> {
             ),
             DropdownButtonFormField<BackgroundFit>(
               initialValue: settings.fit,
-              decoration: const InputDecoration(labelText: '显示方式'),
+              decoration: InputDecoration(
+                labelText: l10n.auxBackgroundFitLabel,
+              ),
               items: BackgroundFit.values
                   .map(
                     (s) => DropdownMenuItem(

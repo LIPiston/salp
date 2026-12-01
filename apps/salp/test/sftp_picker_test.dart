@@ -12,6 +12,7 @@ import 'package:salp/core/repository.dart';
 import 'package:salp/core/sftp_session.dart';
 import 'package:salp/core/sftp_browser.dart';
 import 'package:salp/ui/sftp_view.dart';
+import 'package:salp/l10n/localization.dart';
 
 class DeferredDirectoryPicker extends FilePickerPlatform {
   final result = Completer<Uri?>();
@@ -31,6 +32,7 @@ class DeferredDirectoryPicker extends FilePickerPlatform {
 }
 
 void main() {
+  setUpAll(() => LocaleController.synchronize('zh'));
   final fixture = Platform.environment['SALP_SSH_FIXTURE'];
   group(
     'SFTP picker authorization',
@@ -86,6 +88,9 @@ void main() {
             });
             await tester.pumpWidget(
               MaterialApp(
+                locale: const Locale('zh'),
+                localizationsDelegates: salpLocalizationDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
                 home: Scaffold(body: SftpView(session: files)),
               ),
             );

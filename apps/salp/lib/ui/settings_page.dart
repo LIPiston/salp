@@ -384,9 +384,7 @@ class SettingsPageState extends State<SettingsPage> {
 
   void _setStatusBarHints(bool value) {
     if (_appearance.showStatusBarHints == value) return;
-    unawaited(
-      _saveAppearance(_appearance.copyWith(showStatusBarHints: value)),
-    );
+    unawaited(_saveAppearance(_appearance.copyWith(showStatusBarHints: value)));
   }
 
   Future<void> _resetAppearance() async {
@@ -420,8 +418,9 @@ class SettingsPageState extends State<SettingsPage> {
     if (section == SettingsSection.terminal &&
         _appearance.terminalFontFamily != null &&
         !SystemFontService.instance.isLoaded(_appearance.terminalFontFamily!)) {
-      final family = _appearance.terminalFontFamily!;
-      notes.add('终端字体“$family”：无法确认系统能否解析；如果不可用，将回退到系统等宽字体。');
+      notes.add(
+        l10n.themeTerminalFontFallback(_appearance.terminalFontFamily!),
+      );
     }
     return notes.isEmpty ? null : notes.join('\n');
   }
@@ -472,7 +471,10 @@ class SettingsPageState extends State<SettingsPage> {
       final l10n = context.l10n;
       final theme = Theme.of(context);
       final colors = theme.colorScheme;
-      final minimum = compact ? 48.0 : 40.0;
+      final touch = theme.materialTapTargetSize == MaterialTapTargetSize.padded;
+      final minimum = touch
+          ? SalpTokens.controlTouch
+          : SalpTokens.controlDesktop;
       final target = WidgetStatePropertyAll(Size(0, minimum));
       final syncState = _syncKey.currentState;
       final status = section == SettingsSection.sync
@@ -611,7 +613,9 @@ class SettingsPageState extends State<SettingsPage> {
                           key: const Key('settings-save-status'),
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
-                                color: _saveState == _SaveState.error
+                                color:
+                                    _error != null ||
+                                        _saveState == _SaveState.error
                                     ? colors.error
                                     : colors.onSurfaceVariant,
                               ),
@@ -746,24 +750,39 @@ class SettingsPageState extends State<SettingsPage> {
   Widget _settingsContent() => SingleChildScrollView(
     key: const Key('settings-content'),
     controller: _scroll[section],
-    padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-    child: Align(
-      alignment: Alignment.topLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 940),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ...switch (section) {
-              SettingsSection.general => _general(),
-              SettingsSection.appearance => _appearanceSection(),
-              SettingsSection.terminal => _terminalSection(),
-              SettingsSection.security => _securitySection(),
-              SettingsSection.sync || SettingsSection.mcp => const <Widget>[],
-            },
-          ],
-        ),
-      ),
+    padding: const EdgeInsets.symmetric(
+      horizontal: _settingsContentPadding,
+      vertical: 16,
+    ),
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final twoColumnAppearance =
+            section == SettingsSection.appearance &&
+            constraints.maxWidth >= _settingsContentInnerWidth;
+        return Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: _settingsContentInnerWidth,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...switch (section) {
+                  SettingsSection.general => _general(),
+                  SettingsSection.appearance => _appearanceSection(
+                    twoColumns: twoColumnAppearance,
+                  ),
+                  SettingsSection.terminal => _terminalSection(),
+                  SettingsSection.security => _securitySection(),
+                  SettingsSection.sync ||
+                  SettingsSection.mcp => const <Widget>[],
+                },
+              ],
+            ),
+          ),
+        );
+      },
     ),
   );
 
@@ -881,138 +900,218 @@ class SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  List<Widget> _appearanceSection() => [
-    SettingsGroup(
-      key: _anchors.putIfAbsent('颜色预设', GlobalKey.new),
-      title: '颜色预设',
-      description: '外观偏好仅保存在本机。',
-      children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final preset in AppearancePreset.values)
-              ChoiceChip(
-                key: ValueKey('appearance-preset-${preset.name}'),
-                showCheckmark: false,
-                label: SizedBox(
-                  width: 144,
+  List<Widget> _appearanceSection({required bool twoColumns}) {
+    final l10n = context.l10n;
+    final presetWidth = twoColumns ? 84.0 : 144.0;
+    final left = <Widget>[
+      SettingsGroup(
+        key: _anchors.putIfAbsent('appearance.presets', GlobalKey.new),
+        title: l10n.themeColorPresets,
+        description: l10n.themeColorPresetsDescription,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final preset in AppearancePreset.values)
+                ChoiceChip(
+                  key: ValueKey('appearance-preset-${preset.name}'),
+                  showCheckmark: false,
+                  label: SizedBox(
+                    width: presetWidth,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          height: 52,
+                          margin: const EdgeInsets.only(top: 8, bottom: 8),
+                          decoration: BoxDecoration(
+                            color: SalpPalette.forPreset(preset).background,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          padding: const EdgeInsets.all(8),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 20,
+                                decoration: BoxDecoration(
+                                  color: SalpPalette.forPreset(preset)
+                                      .surfaceRaised,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Container(
+                                      height: 6,
+                                      color: SalpPalette.forPreset(preset)
+                                          .accent,
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Container(
+                                      height: 6,
+                                      color: SalpPalette.forPreset(preset)
+                                          .surfaceHigh,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(switch (preset) {
+                          AppearancePreset.graphiteTeal =>
+                            l10n.themePresetGraphiteTeal,
+                          AppearancePreset.termiusBlueGray =>
+                            l10n.themePresetTermiusBlueGray,
+                          AppearancePreset.nocturneAmber =>
+                            l10n.themePresetNocturneAmber,
+                          AppearancePreset.slateAzure =>
+                            l10n.themePresetSlateAzure,
+                        }),
+                        const SizedBox(height: 4),
+                      ],
+                    ),
+                  ),
+                  selected: _appearance.preset == preset,
+                  onSelected: (_) => _selectPreset(preset),
+                ),
+            ],
+          ),
+        ],
+      ),
+      SettingsGroup(
+        key: _anchors.putIfAbsent('appearance.text', GlobalKey.new),
+        title: l10n.themeInterfaceText,
+        children: [
+          SettingsRow(
+            label: l10n.themeInterfaceFont,
+            description: l10n.themeInterfaceFontDescription,
+            control: _fontField(terminal: false),
+          ),
+          _SizeControl(
+            label: l10n.themeInterfaceFontSize,
+            valueKey: const Key('ui-font-size-value'),
+            decreaseKey: const Key('ui-font-size-decrease'),
+            increaseKey: const Key('ui-font-size-increase'),
+            value: _appearance.uiFontSize,
+            minimum: AppearanceSettings.minUiFontSize,
+            maximum: AppearanceSettings.maxUiFontSize,
+            onDecrease: () => _setUiSize(-1),
+            onIncrease: () => _setUiSize(1),
+          ),
+          Text(
+            l10n.themeUiFontPreview,
+            key: const Key('ui-font-preview'),
+            style: TextStyle(
+              fontFamily: _appearance.uiFontFamily,
+              fontSize: _appearance.uiFontSize,
+            ),
+          ),
+        ],
+      ),
+      SettingsGroup(
+        key: _anchors.putIfAbsent('appearance.statusBar', GlobalKey.new),
+        title: l10n.themeStatusBar,
+        description: l10n.themeStatusBarDescription,
+        children: [
+          SettingsRow(
+            label: l10n.themeShowStatusBarHints,
+            description: l10n.themeShowStatusBarHintsDescription,
+            controlWidth: 64,
+            control: Switch(
+              key: const Key('status-bar-hints'),
+              value: _appearance.showStatusBarHints,
+              onChanged: busy ? null : _setStatusBarHints,
+            ),
+          ),
+        ],
+      ),
+      SettingsGroup(
+        key: _anchors.putIfAbsent('appearance.language', GlobalKey.new),
+        title: l10n.themeLanguageTitle,
+        description: l10n.themeLanguageDescription,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              OutlinedButton(
+                key: const Key('settings-language'),
+                onPressed: busy
+                    ? null
+                    : () => setState(
+                        () => _languageMenuOpen = !_languageMenuOpen,
+                      ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          _languageLabel(
+                            l10n,
+                            AppLanguage.fromId(_appearance.language),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.arrow_drop_down),
+                  ],
+                ),
+              ),
+              if (_languageMenuOpen)
+                Material(
+                  color: Theme.of(context).colorScheme.surfaceContainer,
+                  elevation: 2,
+                  borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Container(
-                        height: 52,
-                        margin: const EdgeInsets.only(top: 8, bottom: 8),
-                        decoration: BoxDecoration(
-                          color: SalpPalette.forPreset(preset).background,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        padding: const EdgeInsets.all(8),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 20,
-                              decoration: BoxDecoration(
-                                color: SalpPalette.forPreset(preset)
-                                    .surfaceRaised,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
+                      for (final language in AppLanguage.values)
+                        InkWell(
+                          key: ValueKey('settings-language-${language.id}'),
+                          onTap: busy
+                              ? null
+                              : () {
+                                  setState(() => _languageMenuOpen = false);
+                                  _setLanguage(language.id);
+                                },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Container(
-                                    height: 6,
-                                    color: SalpPalette.forPreset(preset).accent,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Container(
-                                    height: 6,
-                                    color: SalpPalette.forPreset(preset)
-                                        .surfaceHigh,
-                                  ),
-                                ],
-                              ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(_languageLabel(l10n, language)),
+                                ),
+                                if (language.id == _appearance.language)
+                                  const Icon(Icons.check),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                      Text(switch (preset) {
-                        AppearancePreset.graphiteTeal => '石墨青绿',
-                        AppearancePreset.slateAzure => '深岩天青',
-                        AppearancePreset.nocturneAmber => '暗夜琥珀',
-                      }),
-                      const SizedBox(height: 4),
                     ],
                   ),
                 ),
-                selected: _appearance.preset == preset,
-                onSelected: (_) => _selectPreset(preset),
-              ),
-          ],
-        ),
-      ],
-    ),
-    SettingsGroup(
-      key: _anchors.putIfAbsent('界面文字', GlobalKey.new),
-      title: '界面文字',
-      children: [
-        SettingsRow(
-          label: '界面字体',
-          description: '从系统列表选择并预览，也可输入旧字体名称。',
-          control: _fontField(terminal: false),
-        ),
-        _SizeControl(
-          label: '界面字号',
-          valueKey: const Key('ui-font-size-value'),
-          decreaseKey: const Key('ui-font-size-decrease'),
-          increaseKey: const Key('ui-font-size-increase'),
-          value: _appearance.uiFontSize,
-          minimum: AppearanceSettings.minUiFontSize,
-          maximum: AppearanceSettings.maxUiFontSize,
-          onDecrease: () => _setUiSize(-1),
-          onIncrease: () => _setUiSize(1),
-        ),
-        Text(
-          '连接你的工作空间 The quick brown fox jumps over the lazy dog '
-          '我可以吞下玻璃而不伤身体 Aa 0123456789',
-          key: const Key('ui-font-preview'),
-          style: TextStyle(
-            fontFamily: _appearance.uiFontFamily,
-            fontSize: _appearance.uiFontSize,
+            ],
           ),
-        ),
-      ],
-    ),
-    SettingsGroup(
-      key: _anchors.putIfAbsent('状态栏', GlobalKey.new),
-      title: '状态栏',
-      description: '控制工作台底部状态栏的信息密度。',
-      children: [
-        SettingsRow(
-          label: '显示详细提示',
-          description:
-              '开启后显示资源探测指标、重试与主机/脚本计数，并为本地终端和串口入口显示文字。',
-          controlWidth: 64,
-          control: Switch(
-            key: const Key('status-bar-hints'),
-            value: _appearance.showStatusBarHints,
-            onChanged: busy ? null : _setStatusBarHints,
-          ),
-        ),
-      ],
-    ),
-    Align(
-      alignment: Alignment.centerLeft,
-      child: OutlinedButton.icon(
-        key: const Key('appearance-reset'),
-        onPressed: _resetAppearance,
-        icon: const Icon(Icons.restart_alt),
-        label: const Text('重置外观与终端'),
+        ],
       ),
-    ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: OutlinedButton.icon(
+          key: const Key('appearance-reset'),
+          onPressed: _resetAppearance,
+          icon: const Icon(Icons.restart_alt),
+          label: Text(l10n.themeResetAppearanceButton),
+        ),
+      ),
     ];
     final right = <Widget>[
       BackgroundSettingsPanel(
@@ -1239,7 +1338,11 @@ class SettingsPageState extends State<SettingsPage> {
                 for (final m in [0, 5, 15, 30, 60])
                   DropdownMenuItem(
                     value: m,
-                    child: Text(m == 0 ? '关闭' : '$m 分钟'),
+                    child: Text(
+                      m == 0
+                          ? l10n.themeAutoLockOff
+                          : l10n.themeAutoLockMinutes(m),
+                    ),
                   ),
               ],
               onChanged: busy || !hasMaster

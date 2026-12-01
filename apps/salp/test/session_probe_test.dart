@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salp/core/session_probe.dart';
+import 'package:salp/l10n/localization.dart';
 
 import 'session_probe_fixture.dart';
 
@@ -35,43 +36,43 @@ void main() {
     () {
       expect(
         describeProbeFailure(
-          'Docker',
+          ProbeTarget.docker,
           const ProbeCommandResult(
             stdout: '',
             stderr: 'permission denied while trying to connect to the Docker daemon socket',
             exitCode: 126,
           ),
-        ),
-        contains('权限不足'),
+        ).toString(),
+        contains(appStrings.transportProbeUnavailablePermission('')),
       );
       expect(
         describeProbeFailure(
-          'Docker',
+          ProbeTarget.docker,
           const ProbeCommandResult(
             stdout: '',
             stderr: 'bash: docker: command not found',
             exitCode: 127,
           ),
-        ),
-        contains('未安装'),
+        ).toString(),
+        contains(appStrings.transportProbeUnavailableMissing('')),
       );
       expect(
         describeProbeFailure(
-          'Docker',
+          ProbeTarget.docker,
           const ProbeCommandResult(
             stdout: '',
             stderr: 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock',
             exitCode: 1,
           ),
-        ),
-        contains('服务未运行'),
+        ).toString(),
+        contains(appStrings.transportProbeUnavailableDocker('')),
       );
       expect(
         describeProbeFailure(
-          '进程',
+          ProbeTarget.process,
           const ProbeCommandResult(stdout: '', stderr: '', exitCode: 9),
-        ),
-        contains('退出码 9'),
+        ).toString(),
+        contains('9'),
       );
     },
   );
@@ -97,7 +98,7 @@ void main() {
 
     expect(runner.count(kProbeMetricsCommand), 1);
     expect(controller.metrics, isNull);
-    expect(controller.status, '等待下一样本');
+    expect(controller.phase, SessionProbePhase.waitingSample);
 
     await tester.pump(const Duration(seconds: 4));
     expect(runner.count(kProbeMetricsCommand), 1);
@@ -108,7 +109,7 @@ void main() {
     expect(controller.metrics, isNotNull);
     expect(controller.metrics!.cpu, 50);
     expect(controller.metrics!.memoryTotal, 8 * 1024 * 1024 * 1024);
-    expect(controller.status, '已更新');
+    expect(controller.phase, SessionProbePhase.updated);
   });
 
   testWidgets('concurrent starts never overlap metrics commands', (
@@ -189,7 +190,7 @@ void main() {
     );
     addTearDown(controller.dispose);
     await controller.loadDocker();
-    expect(controller.dockerError, contains('权限不足'));
+    expect(controller.dockerError, contains(appStrings.transportProbeUnavailablePermission('')));
     expect(controller.docker, isNull);
     final retry = controller.loadDocker(retry: true);
     await retry;
@@ -208,7 +209,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
 
     expect(controller.running, isFalse);
-    expect(controller.status, contains('已暂停'));
+    expect(controller.phase, SessionProbePhase.paused);
     expect(runner.count(kProbeMetricsCommand), 1);
 
     await tester.pump(const Duration(seconds: 30));

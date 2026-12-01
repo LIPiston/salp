@@ -1,3 +1,5 @@
+import '../l10n/localization.dart';
+
 class ServerSample {
   const ServerSample({
     required this.total,
@@ -13,7 +15,9 @@ class ServerSample {
   final int? uptimeSeconds;
   final DateTime at;
   factory ServerSample.parse(String text, DateTime at) {
-    if (!text.startsWith('Linux\n')) throw UnsupportedError('资源采集仅支持 Linux 远端');
+    if (!text.startsWith('Linux\n')) {
+      throw UnsupportedError(appStrings.transportSampleLinuxOnly);
+    }
     final cpu = RegExp(r'^cpu\s+(.+)$', multiLine: true).firstMatch(text);
     int memory(String name) =>
         int.parse(
@@ -23,14 +27,22 @@ class ServerSample {
           ).firstMatch(text)!.group(1)!,
         ) *
         1024;
-    if (cpu == null) throw const FormatException('缺少 CPU 样本');
+    if (cpu == null) {
+      throw LocalizedFormatException(
+        (l10n) => l10n.transportSampleMissingCpu,
+      );
+    }
     final values = cpu
         .group(1)!
         .trim()
         .split(RegExp(r'\s+'))
         .map(int.parse)
         .toList();
-    if (values.length < 4) throw const FormatException('CPU 样本无效');
+    if (values.length < 4) {
+      throw LocalizedFormatException(
+        (l10n) => l10n.transportSampleInvalidCpu,
+      );
+    }
     // guest and guest_nice are already included in user/nice.
     final total = values.take(8).fold(0, (a, b) => a + b);
     var received = 0, transmitted = 0;
@@ -111,21 +123,32 @@ class ServerMetrics {
     );
   }
 
-  String get summary =>
-      'CPU ${cpu.toStringAsFixed(0)}% · 内存 ${(memoryUsed / 1073741824).toStringAsFixed(1)}/${(memoryTotal / 1073741824).toStringAsFixed(1)} GiB';
-  String get network =>
-      '↓ ${(receiveRate / 1024).toStringAsFixed(1)} ↑ ${(transmitRate / 1024).toStringAsFixed(1)} KiB/s';
+  String get summary => appStrings.transportMetricsSummary(
+    cpu.toStringAsFixed(0),
+    (memoryUsed / 1073741824).toStringAsFixed(1),
+    (memoryTotal / 1073741824).toStringAsFixed(1),
+  );
+  String get network => appStrings.transportMetricsNetwork(
+    (receiveRate / 1024).toStringAsFixed(1),
+    (transmitRate / 1024).toStringAsFixed(1),
+  );
   String get uptime => formatUptime(uptimeSeconds);
 
   static String formatUptime(int? seconds) {
-    if (seconds == null) return '—';
+    if (seconds == null) return appStrings.transportUptimeUnknown;
     final duration = Duration(seconds: seconds);
     final days = duration.inDays;
     final hours = duration.inHours % 24;
     final minutes = duration.inMinutes % 60;
-    if (days > 0) return '$days天 $hours小时';
-    if (hours > 0) return '$hours小时 $minutes分';
-    if (minutes > 0) return '$minutes分';
-    return '${duration.inSeconds}秒';
+    if (days > 0) {
+      return appStrings.transportUptimeDays(days, hours);
+    }
+    if (hours > 0) {
+      return appStrings.transportUptimeHours(hours, minutes);
+    }
+    if (minutes > 0) {
+      return appStrings.transportUptimeMinutes(minutes);
+    }
+    return appStrings.transportUptimeSeconds(duration.inSeconds);
   }
 }

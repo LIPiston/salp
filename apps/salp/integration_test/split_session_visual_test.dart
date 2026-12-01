@@ -117,7 +117,7 @@ void main() {
         .toList();
     expect(current.map((v) => v.terminal), pair.map((v) => v.terminal));
     expect(current.last.focusNode!.hasFocus, isTrue);
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('关闭设置'));
     await tester.pumpAndSettle();

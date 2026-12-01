@@ -250,24 +250,12 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       if (size.width == 800) {
-        await tester.tap(
-          find.descendant(
-            of: find.byType(NavigationRail),
-            matching: find.text('主机'),
-          ),
-        );
         await tester.tap(find.byTooltip('切换分屏'));
         await tester.pumpAndSettle();
         await shot(tester, root, 'terminal-search-split-sidebar');
         expect(tester.takeException(), isNull);
         await tester.tap(find.byTooltip('切换分屏'));
         await tester.pumpAndSettle();
-        await tester.tap(
-          find.descendant(
-            of: find.byType(NavigationRail),
-            matching: find.text('主机'),
-          ),
-        );
       }
     }
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;

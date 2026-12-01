@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salp/core/server_metrics.dart';
+import 'package:salp/l10n/localization.dart';
 
 String sample(int cpu, int idle, int rx, int tx, {String extra = ''}) =>
     '''Linux
@@ -43,7 +44,7 @@ void main() {
       DateTime.utc(2026).add(const Duration(seconds: 2)),
     );
     expect(ServerMetrics.between(withUptime, second)!.uptimeSeconds, 90065);
-    expect(ServerMetrics.formatUptime(90065), '1天 1小时');
+    expect(ServerMetrics.formatUptime(90065), appStrings.transportUptimeDays(1, 1));
 
     final old = ServerSample.parse(
       sample(100, 100, 100, 200),
@@ -55,7 +56,7 @@ void main() {
     );
     expect(old.uptimeSeconds, isNull);
     expect(ServerMetrics.between(old, oldSecond)!.uptimeSeconds, isNull);
-    expect(ServerMetrics.formatUptime(null), '—');
+    expect(ServerMetrics.formatUptime(null), appStrings.transportUptimeUnknown);
 
     final malformed = ServerSample.parse(
       sample(100, 100, 100, 200, extra: 'not-uptime 12.3\n'),

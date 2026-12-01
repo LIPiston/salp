@@ -19,8 +19,7 @@ Finder get workspaceTabs => find.byWidgetPredicate(
 Future<dynamic> pair(WidgetTester tester) async {
   await setup(tester);
   for (var i = 0; i < 2; i++) {
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
   }
   final dynamic state = tester.state(find.byType(Workbench));
   state.toggleSplit();
@@ -34,8 +33,7 @@ void main() {
   ) async {
     await setup(tester);
     for (var i = 0; i < 2; i++) {
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
     }
     final dynamic state = tester.state(find.byType(Workbench));
     state.selectTab(state.tabs.first);
@@ -66,8 +64,7 @@ void main() {
   ) async {
     await setup(tester);
     await navigate(tester, '主机');
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
     await openLocal(tester);
     final terminal = tester.widget<TerminalView>(find.byType(TerminalView));
     await tester.tap(find.byTooltip('关闭会话').first);
@@ -188,8 +185,7 @@ void main() {
         .toList();
     state.splitAxis = Axis.vertical;
     for (var i = 0; i < 2; i++) {
-      await tester.tap(find.byTooltip('本地终端'));
-      await tester.pumpAndSettle();
+      await openLocal(tester);
     }
     state.toggleSplit();
     await tester.pumpAndSettle();
@@ -211,8 +207,7 @@ void main() {
     tester,
   ) async {
     await setup(tester);
-    await tester.tap(find.byTooltip('本地终端'));
-    await tester.pumpAndSettle();
+    await openLocal(tester);
     await tester.tap(find.byTooltip('切换分屏'));
     await tester.pumpAndSettle();
     expect(find.text('从主机库新建会话'), findsOneWidget);

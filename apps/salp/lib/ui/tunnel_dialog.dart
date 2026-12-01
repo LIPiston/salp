@@ -212,10 +212,10 @@ class _TunnelDialogState extends State<TunnelDialog> {
                 session: widget.session,
                 onCreated: (_) => setState(() {}),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: port,
-                decoration: const InputDecoration(labelText: '目标端口'),
+              const SizedBox(height: 16),
+              Text(
+                l10n.toolsForwardingRunning,
+                style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 4),
               Text(

@@ -419,9 +419,7 @@ void main() {
     final directory = (await tester.runAsync(
       () => Directory.systemTemp.createTemp('salp-status-hints-'),
     ))!;
-    addTearDown(
-      () => tester.runAsync(() => directory.delete(recursive: true)),
-    );
+    addTearDown(() => tester.runAsync(() => directory.delete(recursive: true)));
     final repository = (await tester.runAsync(
       () async => Repository(directory, Uint8List(32)),
     ))!;
@@ -452,9 +450,7 @@ void main() {
   ) async {
     await useSurface(tester, const Size(800, 600));
     final repository = Repository(Directory.systemTemp, Uint8List(32));
-    await tester.pumpWidget(
-      MaterialApp(home: Workbench(repository: repository)),
-    );
+    await tester.pumpWidget(SalpRepositoryApp(repository: repository));
     await tester.pumpAndSettle();
     await openSettings(tester);
     expect(
@@ -471,35 +467,31 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('settings becomes full screen below 600 with grouped controls', (
-    tester,
-  ) async {
-    await useSurface(tester, const Size(390, 844));
-    final repository = Repository(Directory.systemTemp, Uint8List(32));
-    await tester.pumpWidget(
-      MaterialApp(home: Workbench(repository: repository)),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('导航菜单'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, '设置'));
-    await tester.pumpAndSettle();
-    expect(
-      tester.getSize(find.byKey(const Key('settings-panel'))),
-      isA<Size>()
-          .having((s) => s.width, 'width', greaterThan(300))
-          .having((s) => s.height, 'height', greaterThan(300)),
-    );
-    await openSection(tester, 'appearance');
-    expect(find.byKey(const Key('settings-content')), findsOneWidget);
-    expect(find.text('深岩天青'), findsOneWidget);
-    await openSection(tester, 'security');
-    expect(find.text('设置主密码'), findsOneWidget);
-    await openSection(tester, 'sync');
-    expect(find.text('WebDAV 加密同步'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-  });
+  testWidgets(
+    'settings becomes full screen on compact windows with grouped controls',
+    (tester) async {
+      await useSurface(tester, const Size(390, 844));
+      final repository = Repository(Directory.systemTemp, Uint8List(32));
+      await tester.pumpWidget(SalpRepositoryApp(repository: repository));
+      await tester.pumpAndSettle();
+      await openSettings(tester);
+      expect(
+        tester.getSize(find.byKey(const Key('settings-panel'))),
+        isA<Size>()
+            .having((s) => s.width, 'width', greaterThan(300))
+            .having((s) => s.height, 'height', greaterThan(300)),
+      );
+      await openSection(tester, 'appearance');
+      expect(find.byKey(const Key('settings-content')), findsOneWidget);
+      expect(find.text('深岩天青'), findsOneWidget);
+      await openSection(tester, 'security');
+      expect(find.text('设置主密码'), findsOneWidget);
+      await openSection(tester, 'sync');
+      expect(find.text('WebDAV 加密同步'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets(
     'appearance UI font fallback is disclosed without claiming install',
@@ -514,9 +506,7 @@ void main() {
       final repository = (await tester.runAsync(
         () async => Repository(directory, Uint8List(32)),
       ))!;
-      await tester.pumpWidget(
-        MaterialApp(home: Workbench(repository: repository)),
-      );
+      await tester.pumpWidget(SalpRepositoryApp(repository: repository));
       await tester.pumpAndSettle();
       await openSettings(tester);
       await openSection(tester, 'appearance');
@@ -600,6 +590,46 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('language choice applies immediately and persists', (
+    tester,
+  ) async {
+    await useSurface(tester, const Size(1440, 900));
+    final directory = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('salp-language-'),
+    ))!;
+    addTearDown(() => tester.runAsync(() => directory.delete(recursive: true)));
+    final repository = (await tester.runAsync(() async {
+      final repo = Repository(directory, Uint8List(32));
+      repo.appearance.value = const AppearanceSettings(language: 'en');
+      return repo;
+    }))!;
+    await tester.pumpWidget(SalpRepositoryApp(repository: repository));
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+    await openSection(tester, 'appearance');
+    expect(find.text('Graphite teal'), findsOneWidget);
+    final selector = find.byKey(const Key('settings-language'));
+    await tester.ensureVisible(selector);
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => tester.tap(find.text('中文').last));
+    for (var attempt = 0; attempt < 100; attempt++) {
+      await tester.pump();
+      if (repository.appearance.value.language == 'zh') break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(repository.appearance.value.language, 'zh');
+    expect(find.text('石墨青绿'), findsOneWidget);
+    final reopened = Repository(directory, Uint8List(32));
+    await tester.runAsync(reopened.load);
+    expect(reopened.appearance.value.language, 'zh');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets(
     'font and terminal previews include bilingual samples and a bash prompt',

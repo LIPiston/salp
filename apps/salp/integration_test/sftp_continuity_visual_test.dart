@@ -60,7 +60,10 @@ void main() {
     final dynamic workbench = tester.state(find.byType(Workbench));
     final files = workbench.tabs.single.files as SftpSession;
     addTearDown(files.close);
-    await until(tester, () => files.status == '已连接' && !files.loading);
+    await until(
+      tester,
+      () => files.phase == SftpPhase.connected && !files.loading,
+    );
     await files.goTo(directory.path);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('sftp-filter')), 'beta');

@@ -335,7 +335,10 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
             children: [
               Icon(Icons.terminal_outlined, color: colors.primary),
               const SizedBox(width: 8),
-              Text('粘贴目标', style: theme.textTheme.titleLarge),
+              Text(
+                l10n.toolsScriptsTargetTitle,
+                style: theme.textTheme.titleLarge,
+              ),
             ],
           ),
           const SizedBox(height: 4),
@@ -352,7 +355,9 @@ class _ScriptsPanelState extends State<ScriptsPanel> {
             // instead of leaving a value that is no longer in items.
             key: ValueKey(targetSession),
             initialValue: targetSession,
-            decoration: const InputDecoration(labelText: '粘贴目标（已连接的终端）'),
+            decoration: InputDecoration(
+              labelText: l10n.toolsScriptsTargetLabel,
+            ),
             items: [
               for (final target in widget.targets)
                 DropdownMenuItem(

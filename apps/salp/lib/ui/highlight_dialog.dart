@@ -113,7 +113,12 @@ class _HighlightDialogState extends State<HighlightDialog> {
       }, authority: authority);
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
-      if (mounted) setState(() => error = '保存失败或授权失效');
+      if (mounted) {
+        setState(
+          () =>
+              error = LocalizedException((l10n) => l10n.auxHighlightSaveFailed),
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }

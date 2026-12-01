@@ -39,7 +39,10 @@ void main() {
     final dynamic workbench = tester.state(find.byType(Workbench));
     final files = workbench.tabs.single.files as SftpSession;
     addTearDown(files.close);
-    await until(tester, () => files.status == '已连接' && !files.loading);
+    await until(
+      tester,
+      () => files.phase == SftpPhase.connected && !files.loading,
+    );
     await files.goTo(env.remote);
     expect(utf8.decode(files.path), env.remote);
     await tester.pumpAndSettle();
@@ -59,10 +62,13 @@ void main() {
     await tester.pumpAndSettle();
     await shot(tester, root, 'disconnected-desktop');
     expect(files.available, isFalse);
-    expect(files.status, '已断开');
+    expect(files.phase, SftpPhase.disconnected);
     env.gate.rejectConnections = true;
     await tester.tap(find.byTooltip('重新连接文件会话'));
-    await until(tester, () => files.status == '连接失败' && !files.connecting);
+    await until(
+      tester,
+      () => files.phase == SftpPhase.connectFailed && !files.connecting,
+    );
     await tester.pumpAndSettle();
     expect(workbench.tabs.length, 1);
     expect(files.available, isFalse);

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/core/sftp_session.dart';
+import 'package:salp/l10n/localization.dart';
 
 void main() {
   final fixture = Platform.environment['SALP_SSH_FIXTURE'];
@@ -77,7 +78,7 @@ void main() {
           (_) async => ConflictChoice.skip,
         );
         await done.future.timeout(const Duration(seconds: 5));
-        expect(files.jobs.single.error, contains('本地'));
+        expect(files.jobs.single.errorText, appStrings.filesTransferLocalIo);
         expect(await File('${root.path}/readme.txt').readAsString(), 'test');
       });
 

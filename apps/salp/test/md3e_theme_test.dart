@@ -189,6 +189,9 @@ void main() {
       Host? edited;
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: salpLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: salpTheme(),
           home: Scaffold(
             body: KeyInventory(
@@ -235,6 +238,9 @@ void main() {
       repo.credentials['keyed'] = const Credential(privateKey: 'SECRET-KEY');
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: salpLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: salpTheme(),
           home: Scaffold(
             body: KeyInventory(repository: repo, onEdit: (_) async {}),
@@ -257,6 +263,9 @@ void main() {
       final repo = Repository(Directory.systemTemp, Uint8List(32));
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: salpLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: salpTheme(),
           home: Scaffold(
             body: KeyInventory(repository: repo, onEdit: (_) async {}),
