@@ -10,7 +10,7 @@ import 'settings_workspace_test.dart' show setup, HeldSettingsRepository;
 import 'webdav_fixture.dart';
 
 Future<void> openSync(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('设置'));
+  await tester.tap(find.byKey(const Key('settings-open-button')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('settings-section-sync')));
   await tester.pumpAndSettle();

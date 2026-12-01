@@ -296,9 +296,14 @@ class TerminalSession extends ChangeNotifier {
     try {
       await previous?.close();
     } catch (_) {
-      _setError(
-        LocalizedException((l10n) => l10n.transportErrorLogCloseFailed),
-      );
+      // Closing the same broken file re-runs its final write and flush, so a
+      // write failure that already stopped logging is followed by a close
+      // failure. Report the primary failure instead of replacing it.
+      if (_error == null) {
+        _setError(
+          LocalizedException((l10n) => l10n.transportErrorLogCloseFailed),
+        );
+      }
     } finally {
       notifyListeners();
     }

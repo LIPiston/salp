@@ -75,11 +75,17 @@ void main() {
       expect(browser.selected, isEmpty);
       expect(browser.canGoForward, isTrue);
 
+      // Refreshing a past visit must not discard the forward branch.
+      await browser.refresh();
+      expect(browser.path, root.path);
+      expect(browser.canGoForward, isTrue, reason: 'refresh is not a visit');
+
       await browser.goForward();
       expect(browser.path, '${root.path}/sub');
       expect(browser.selected, isEmpty);
       await browser.refresh();
-      expect(browser.canGoForward, isTrue, reason: 'refresh is not a visit');
+      expect(browser.path, '${root.path}/sub');
+      expect(browser.canGoForward, isFalse);
       await browser.parent();
       expect(browser.path, root.path);
       expect(browser.canGoForward, isFalse);
@@ -94,7 +100,7 @@ void main() {
     browser = LocalBrowser(initialDirectory: root.path, maxEntries: 3);
     await browser.ensureLoaded();
     expect(browser.entries, hasLength(3));
-    expect(browser.notice, contains('3'));
+    expect(browser.noticeText, contains('3'));
   });
 
   test(

@@ -264,6 +264,11 @@ void main() {
           connection.session.error,
           contains(appStrings.transportErrorLogWriteFailed),
         );
+        expect(
+          connection.session.error,
+          isNot(contains(appStrings.transportErrorLogCloseFailed)),
+          reason: 'the write failure that stopped logging must remain the reported cause',
+        );
       } finally {
         await connection.session.close();
         connection.peer.destroy();

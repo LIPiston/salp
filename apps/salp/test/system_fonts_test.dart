@@ -87,7 +87,7 @@ void main() {
     tester,
   ) async {
     await setup(tester);
-    await tester.tap(find.byTooltip('设置'));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ui-font-select')));
     await tester.pumpAndSettle();

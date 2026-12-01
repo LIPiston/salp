@@ -12,6 +12,7 @@ import 'package:salp/core/session_log.dart';
 import 'package:salp/l10n/localization.dart';
 
 void main() {
+  setUp(() => HttpOverrides.global = null);
   test('MCP core errors keep their type and follow the active language', () async {
     final repo = Repository(Directory.systemTemp, Uint8List(32));
     final server = McpServer(

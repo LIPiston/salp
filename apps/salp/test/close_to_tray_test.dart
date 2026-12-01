@@ -31,7 +31,7 @@ Future<void> openGeneralSettings(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.tap(find.byTooltip('设置'));
+  await tester.tap(find.byKey(const Key('settings-open-button')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('settings-section-general')));
   await tester.pumpAndSettle();

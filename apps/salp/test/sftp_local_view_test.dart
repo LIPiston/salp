@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/host.dart';
@@ -57,6 +58,10 @@ void main() {
   testWidgets(
     'wide desktop shows both panes and narrow mode preserves each pane state',
     (tester) async {
+      // The remote pane starts in SftpPhase.connecting and renders an
+      // indeterminate CircularProgressIndicator. pumpAndSettle can never
+      // return while that pane is on screen, so wide-layout steps pump a
+      // single frame; narrow steps that hide the remote pane still settle.
       await surface(tester, const Size(1280, 800));
       final files = localSession();
       addTearDown(files.dispose);
@@ -75,11 +80,13 @@ void main() {
         find.byKey(const Key('sftp-local-filter')),
         'alpha',
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(find.text('alpha.txt'), findsOneWidget);
       expect(find.text('folder'), findsNothing);
       await tester.tap(find.byType(Checkbox).first);
-      await tester.pump();
+      // The row's double-tap recognizer holds the tap arena until its timeout,
+      // so advance the test clock past it for the checkbox to receive the tap.
+      await tester.pump(kDoubleTapTimeout);
       expect(files.local.selected, contains('/local/alpha.txt'));
 
       await tester.tap(find.byKey(const Key('sftp-remote-pane-header')));
@@ -89,7 +96,7 @@ void main() {
       expect(find.text('连接中'), findsOneWidget);
 
       tester.view.physicalSize = const Size(800, 600);
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(find.byKey(const Key('sftp-pane-switch')), findsOneWidget);
       expect(find.byKey(const Key('sftp-local-pane-header')), findsNothing);
       // The active pane is still the remote pane; its empty state survives.
@@ -114,7 +121,7 @@ void main() {
       );
 
       tester.view.physicalSize = const Size(1280, 800);
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(find.byKey(const Key('sftp-local-file-list')), findsOneWidget);
       expect(find.byKey(const Key('sftp-remote-pane-header')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());

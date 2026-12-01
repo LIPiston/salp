@@ -176,7 +176,7 @@ void main() {
     'appearance offers a local file and an explicit online URL action',
     (tester) async {
       await setup(tester);
-      await tester.tap(find.byTooltip('设置'));
+      await tester.tap(find.byKey(const Key('settings-open-button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('background-url')), findsOneWidget);
       await tester.ensureVisible(find.byKey(const Key('background-url')));
