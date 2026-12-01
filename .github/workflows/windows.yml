@@ -5,34 +5,13 @@ on:
   workflow_call:
     inputs:
       ref:
-        description: Exact source commit to build
         required: false
         type: string
         default: ''
-      artifact-name:
-        description: Name of the portable package artifact
-        required: false
-        type: string
-        default: ''
-  push:
-    branches-ignore:
-      - nightly
-    paths:
-      - 'apps/salp/**'
-      - '.github/workflows/windows.yml'
-      - '.github/actions/**'
-  pull_request:
-    paths:
-      - 'apps/salp/**'
-      - '.github/workflows/windows.yml'
-      - '.github/actions/**'
+
 
 permissions:
   contents: read
-
-concurrency:
-  group: windows-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   portable:
