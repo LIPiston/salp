@@ -554,8 +554,12 @@ void main() {
       // (6) Locking must hide the view, keep the connection, and suppress new
       // OS input.  The locked F9 attempt must not replay after unlocking.
       final tabsBeforeLock = tabs().length;
-      await tester.ensureVisible(find.byTooltip('锁定应用'));
-      await tester.tap(find.byTooltip('锁定应用'));
+      // The lock action lives in the library rail, which is offstage while the
+      // session view is visible, so open the library first.
+      await tester.tap(find.byKey(const Key('library-tab')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.ensureVisible(find.byKey(const Key('library-nav-lock')));
+      await tester.tap(find.byKey(const Key('library-nav-lock')));
       await until(
         () => find.text('salp 已锁定').evaluate().isNotEmpty,
         reason: 'application lock screen did not appear',
@@ -597,6 +601,10 @@ void main() {
         () => find.text('salp 已锁定').evaluate().isEmpty,
         reason: 'lock screen did not close after UI unlock',
       );
+      // The lock action was reached from the library rail, so reopen the RDP
+      // session before asserting the live connection came back.
+      await tester.tap(find.text('$name · RDP'));
+      await tester.pump(const Duration(milliseconds: 100));
       await until(
         () => rdp.locked == false && find.byType(VncView).evaluate().isNotEmpty,
         reason: 'RDP did not return after unlock',

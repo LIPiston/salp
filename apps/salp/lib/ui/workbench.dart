@@ -963,10 +963,6 @@ class _WorkbenchState extends State<Workbench>
     }
   }
 
-  String get lockTooltip => repo.masterPassword == null
-      ? context.l10n.workspaceLockUnavailable
-      : context.l10n.workspaceLockApp;
-
   void observeSuccess(_Tab tab) {
     final host = tab.terminal?.host ?? tab.files?.host ?? tab.desktop?.host;
     if (host == null || tab.agent) return;

@@ -9,7 +9,6 @@ import 'package:pointycastle/digests/sha256.dart';
 import 'package:salp/core/sync.dart';
 
 void main() {
-  setUp(() => HttpOverrides.global = null);
   test('put refuses a server that ignores conditional writes before creating any revision', () async {
     final server = await startWebDavFixture(ignoreConditions: true);
     final client = WebDavClient(

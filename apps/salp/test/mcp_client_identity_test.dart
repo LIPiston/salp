@@ -9,7 +9,6 @@ import 'package:salp/core/connection.dart';
 import 'package:salp/core/repository.dart';
 
 void main() {
-  setUp(() => HttpOverrides.global = null);
   test(
     'same-token clients keep independent authenticated initialize identities',
     () async {

@@ -453,8 +453,12 @@ void main() {
       // Lock the application through its own sidebar action.  The VNC widget
       // must disappear while its connection stays alive.
       final tabsBeforeLock = tabs().length;
-      await tester.ensureVisible(find.byTooltip('锁定应用'));
-      await tester.tap(find.byTooltip('锁定应用'));
+      // The lock action lives in the library rail, which is offstage while the
+      // session view is visible, so open the library first.
+      await tester.tap(find.byKey(const Key('library-tab')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.ensureVisible(find.byKey(const Key('library-nav-lock')));
+      await tester.tap(find.byKey(const Key('library-nav-lock')));
       await until(
         () => find.text('salp 已锁定').evaluate().isNotEmpty,
         reason: 'application lock screen did not appear',
@@ -501,6 +505,10 @@ void main() {
         () => find.text('salp 已锁定').evaluate().isEmpty,
         reason: 'lock screen did not close after UI unlock',
       );
+      // The lock action was reached from the library rail, so reopen the VNC
+      // session before asserting the live connection came back.
+      await tester.tap(find.text('$name · VNC'));
+      await tester.pump(const Duration(milliseconds: 100));
       await until(
         () => vnc.locked == false && find.byType(VncView).evaluate().isNotEmpty,
         reason: 'VNC did not return after unlock',

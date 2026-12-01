@@ -12,7 +12,6 @@ import 'package:salp/core/sync_service.dart';
 import 'package:salp/core/master_password.dart';
 
 void main() {
-  setUp(() => HttpOverrides.global = null);
   test(
     'sync backup restore is local, authenticated, atomic and undoable',
     () async {
