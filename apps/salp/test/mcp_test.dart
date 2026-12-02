@@ -529,7 +529,7 @@ void main() {
       final server = McpServer(
         repo,
         approve: (_) async => false,
-        openSession: (_, __, ___) async => session,
+        openSession: (_, _, _) async => session,
       );
       final http = HttpClient();
       try {

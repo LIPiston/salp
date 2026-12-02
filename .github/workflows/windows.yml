@@ -8,6 +8,10 @@ on:
         required: false
         type: string
         default: ''
+      artifact-name:
+        required: false
+        type: string
+        default: ''
 
 
 permissions:

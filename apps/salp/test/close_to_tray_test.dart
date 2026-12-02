@@ -195,7 +195,7 @@ void main() {
     final server = McpServer(
       repository,
       approve: (_) async => false,
-      openSession: (_, __, ___) async => throw UnsupportedError('unused'),
+      openSession: (_, _, _) async => throw UnsupportedError('unused'),
     );
     try {
       await server.start();
