@@ -9,8 +9,27 @@ import 'bounded_read.dart';
 import 'host.dart';
 
 class ImportPreview {
+  ImportPreview({this.strictCommit = false});
+
+  /// True for encrypted `.nya` previews. Their conflict filtering is tied to
+  /// the repository snapshot used for the preview, so a conflict discovered at
+  /// commit time rejects the whole import instead of silently skipping hosts.
+  /// Legacy formats leave this false and keep their historical commit behavior.
+  final bool strictCommit;
+
   final hosts = <Host>[];
   final warnings = <String>[];
+
+  /// Credentials mapped by the previewed host ID. Values stay in memory only:
+  /// they are never rendered, logged, or included in [warnings].
+  final credentials = <String, Credential>{};
+
+  bool get hasCredentials => credentials.values.any(
+    (credential) =>
+        credential.password.isNotEmpty ||
+        credential.privateKey.isNotEmpty ||
+        credential.passphrase.isNotEmpty,
+  );
 }
 
 class _Block {
@@ -106,9 +125,7 @@ Future<ImportPreview> parseOpenSshFile(
       );
     }
     if (stack.contains(real) || stack.length >= 16 || ++files > 128) {
-      throw LocalizedFormatException(
-        (l10n) => l10n.storageImportIncludeLimits,
-      );
+      throw LocalizedFormatException((l10n) => l10n.storageImportIncludeLimits);
     }
     final bytes = await readBounded(
       File(real).openRead(),
@@ -312,9 +329,7 @@ ImportPreview parseOpenSsh(String source) {
       preview.warnings.add(appStrings.storageImportNoUser(alias));
     }
     if (host.address.contains('%') || host.username.contains('%')) {
-      preview.warnings.add(
-        appStrings.storageImportVariablesUnsupported(alias),
-      );
+      preview.warnings.add(appStrings.storageImportVariablesUnsupported(alias));
       continue;
     }
     candidates[alias] = host;
@@ -392,9 +407,7 @@ ImportPreview parseHostJson(String source, String format) {
       data is Map &&
       data.containsKey('version') &&
       data['version'] != 1) {
-    throw LocalizedFormatException(
-      (l10n) => l10n.storageImportNyaVersion,
-    );
+    throw LocalizedFormatException((l10n) => l10n.storageImportNyaVersion);
   }
   final records = data is List
       ? data
@@ -518,9 +531,7 @@ ImportPreview parseHostJson(String source, String format) {
             appStrings.storageImportLoginUsernameOnly(context),
           );
         } else {
-          preview.warnings.add(
-            appStrings.storageImportLoginEncrypted(context),
-          );
+          preview.warnings.add(appStrings.storageImportLoginEncrypted(context));
         }
       }
       if (j.containsKey('session.oneKey')) {
