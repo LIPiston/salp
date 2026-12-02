@@ -46,6 +46,30 @@ enum TerminalConnectionPhase {
   closed,
 }
 
+/// Safe, localized-at-render connection milestones for the in-tab progress
+/// card. Only lifecycle boundaries belong here: never endpoints, credentials,
+/// fingerprints, exception text or terminal output.
+enum TerminalConnectionStep {
+  connecting,
+  verifyingHost,
+  authenticating,
+  openingShell,
+  connected,
+  disconnected,
+  failed,
+  closed,
+}
+
+extension TerminalConnectionPhaseStep on TerminalConnectionPhase {
+  TerminalConnectionStep get step => switch (this) {
+    TerminalConnectionPhase.connecting => TerminalConnectionStep.connecting,
+    TerminalConnectionPhase.connected => TerminalConnectionStep.connected,
+    TerminalConnectionPhase.disconnected => TerminalConnectionStep.disconnected,
+    TerminalConnectionPhase.failed => TerminalConnectionStep.failed,
+    TerminalConnectionPhase.closed => TerminalConnectionStep.closed,
+  };
+}
+
 enum TerminalTransportKind { ssh, telnet, mosh, serial, local }
 
 class SshConnection {
@@ -201,6 +225,24 @@ class TerminalSession extends ChangeNotifier {
   int _serialBaud = 0, _serialBits = 0, _serialStopBits = 0;
   String? _statusOverride;
   Object? _error;
+  static const int maxConnectionSteps = 32;
+  final _connectionSteps = <TerminalConnectionStep>[
+    TerminalConnectionStep.connecting,
+  ];
+  List<TerminalConnectionStep> get connectionSteps =>
+      List.unmodifiable(_connectionSteps);
+  void _recordStep(TerminalConnectionStep step) {
+    if (_connectionSteps.isNotEmpty && _connectionSteps.last == step) return;
+    _connectionSteps.add(step);
+    if (_connectionSteps.length > maxConnectionSteps) {
+      _connectionSteps.removeRange(
+        0,
+        _connectionSteps.length - maxConnectionSteps,
+      );
+    }
+    notifyListeners();
+  }
+
   TerminalConnectionPhase get phase => _phase;
   String get status => _statusOverride ?? _statusLabel;
   String get _statusLabel => switch (_phase) {
@@ -231,6 +273,7 @@ class TerminalSession extends ChangeNotifier {
   void _setPhase(TerminalConnectionPhase phase) {
     _phase = phase;
     _statusOverride = null;
+    _recordStep(phase.step);
   }
 
   @visibleForTesting
@@ -413,8 +456,14 @@ class TerminalSession extends ChangeNotifier {
       ssh = await SshConnection.connect(
         repo,
         host!,
-        verify,
-        prompt,
+        (h, algorithm, fingerprint, previous) {
+          _recordStep(TerminalConnectionStep.verifyingHost);
+          return verify(h, algorithm, fingerprint, previous);
+        },
+        (request) {
+          _recordStep(TerminalConnectionStep.authenticating);
+          return prompt(request);
+        },
         authorize: check,
       );
       check();
@@ -422,6 +471,7 @@ class TerminalSession extends ChangeNotifier {
         await ssh!.close();
         return;
       }
+      _recordStep(TerminalConnectionStep.openingShell);
       shell = await ssh!.client.shell(
         authorize: check,
         pty: SSHPtyConfig(
@@ -520,8 +570,14 @@ class TerminalSession extends ChangeNotifier {
       ssh = await SshConnection.connect(
         repo,
         host!,
-        verify,
-        prompt,
+        (h, algorithm, fingerprint, previous) {
+          _recordStep(TerminalConnectionStep.verifyingHost);
+          return verify(h, algorithm, fingerprint, previous);
+        },
+        (request) {
+          _recordStep(TerminalConnectionStep.authenticating);
+          return prompt(request);
+        },
         authorize: check,
       );
       check();
@@ -530,6 +586,7 @@ class TerminalSession extends ChangeNotifier {
         authorize: check,
       );
       check();
+      _recordStep(TerminalConnectionStep.openingShell);
       final config = MoshServerConfig.parse(
         utf8.decode(response),
         host: host!.address,
