@@ -50,6 +50,13 @@ Future<void> _settingsSection(WidgetTester tester, String section) async {
         w is DropdownButtonFormField &&
         w.key.toString().contains('settings-category-'),
   );
+  if (selector.evaluate().isEmpty) {
+    final back = find.byTooltip('返回设置分类');
+    if (back.evaluate().isNotEmpty) {
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+    }
+  }
   if (selector.evaluate().isNotEmpty) {
     await tester.tap(selector);
     await tester.pumpAndSettle();
@@ -303,9 +310,9 @@ void main() {
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
     expect(find.widgetWithText(FilledButton, '新建主机'), findsOneWidget);
     expect(find.byKey(const Key('library-nav')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.tap(find.byKey(const Key('new-connection-button')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('home-local-terminal')), findsOneWidget);
+    expect(find.byKey(const Key('new-connection-local')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -409,9 +416,9 @@ void main() {
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
     await _shot(tester, root, '15-desktop-sidebar-open.png', desktopSize);
 
-    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.tap(find.byKey(const Key('new-connection-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('home-local-terminal')));
+    await tester.tap(find.byKey(const Key('new-connection-local')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
     await _shot(tester, root, '16-terminal-opened.png', desktopSize);
@@ -486,6 +493,10 @@ void main() {
     await tester.tap(find.byKey(const Key('settings-close')));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('library-nav-hosts')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('host-overview')), findsOneWidget);
+
     await _surface(tester, const Size(800, 480));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('session-tab-strip')), findsOneWidget);
@@ -502,7 +513,7 @@ void main() {
     await _surface(tester, mediumSize);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('library-tab')), findsOneWidget);
-    expect(find.byKey(const Key('home-tab')), findsOneWidget);
+    expect(find.byKey(const Key('new-connection-button')), findsOneWidget);
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _shot(tester, root, '05-medium-1024-hosts.png', mediumSize);
@@ -521,7 +532,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const Key('workbench-drawer')),
-        matching: find.byKey(const Key('library-nav-settings')),
+        matching: find.byKey(const Key('library-nav-hosts')),
       ),
       findsOneWidget,
     );
@@ -533,9 +544,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workbench-drawer')), findsNothing);
 
-    await tester.tap(find.byKey(const Key('library-nav-button')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('library-nav-settings')));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await _settingsSection(tester, 'appearance');
     expect(tester.takeException(), isNull);

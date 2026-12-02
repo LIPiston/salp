@@ -33,9 +33,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.tap(find.byKey(const Key('new-connection-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('home-local-terminal')));
+    await tester.tap(find.byKey(const Key('new-connection-local')));
     await tester.pumpAndSettle();
     final dynamic workbench = tester.state(find.byType(Workbench));
     final session = workbench.tabs.first.terminal;
@@ -139,9 +139,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     for (var i = 0; i < 2; i++) {
-      await tester.tap(find.byKey(const Key('home-tab')));
+      await tester.tap(find.byKey(const Key('new-connection-button')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('home-local-terminal')));
+      await tester.tap(find.byKey(const Key('new-connection-local')));
       await tester.pumpAndSettle();
     }
     await tester.tap(find.byTooltip('切换分屏'));

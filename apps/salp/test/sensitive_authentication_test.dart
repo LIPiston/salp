@@ -459,9 +459,9 @@ void main() {
           ),
         );
         await tester.ensureVisible(
-          find.byKey(const Key('library-nav-settings')),
+          find.byKey(const Key('settings-open-button')),
         );
-        await tester.tap(find.byKey(const Key('library-nav-settings')));
+        await tester.tap(find.byKey(const Key('settings-open-button')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('settings-section-security')));
         await tester.pumpAndSettle();

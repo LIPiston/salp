@@ -111,8 +111,8 @@ void main() {
       expect(repo.epoch, before);
       expect(find.byKey(const Key('session-tab-0')), findsOneWidget);
       expect(find.byKey(const Key('system-auth-required')), findsNothing);
-      // The lock control lives in the library rail, which is offstage while
-      // the session view is visible.
+      // The lock control sits in the top-right toolbar, which stays visible
+      // while the session view is open.
       await navigate(tester, '主机');
       expect(find.byTooltip('未设置主密码，无法锁定'), findsOneWidget);
       await tester.tap(find.byKey(const Key('session-tab-0')));
@@ -141,8 +141,8 @@ void main() {
       await tester.pumpWidget(
         localizedTestApp(home: Workbench(repository: repo)),
       );
-      await tester.ensureVisible(find.byKey(const Key('library-nav-lock')));
-      await tester.tap(find.byKey(const Key('library-nav-lock')));
+      await tester.ensureVisible(find.byKey(const Key('lock-open-button')));
+      await tester.tap(find.byKey(const Key('lock-open-button')));
       await tester.pumpAndSettle();
       expect(repo.locked, true);
       await osNotification(tester, 'lock');
@@ -168,8 +168,8 @@ void main() {
       await tester.pumpWidget(
         localizedTestApp(home: Workbench(repository: repo)),
       );
-      await tester.ensureVisible(find.byKey(const Key('library-nav-lock')));
-      await tester.tap(find.byKey(const Key('library-nav-lock')));
+      await tester.ensureVisible(find.byKey(const Key('lock-open-button')));
+      await tester.tap(find.byKey(const Key('lock-open-button')));
       await tester.pumpAndSettle();
       expect(repo.locked, true);
       expect(find.text('设置主密码并解锁'), findsNothing);
@@ -232,9 +232,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('Local probe · SFTP'), findsOneWidget);
       await tester.pump(const Duration(seconds: 16));
-      await tester.tap(find.byKey(const Key('home-tab')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('home-local-terminal')));
+      await openLocal(tester);
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('本地终端 1'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
@@ -332,6 +330,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byKey(const Key('library-nav'))).width, 80);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('collapsed rail centers nav icons and expanded keeps the label', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1024, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      localizedTestApp(
+        home: Workbench(
+          repository: Repository(Directory.systemTemp, Uint8List(32)),
+        ),
+      ),
+    );
+    await navigate(tester, '主机');
+    final nav = find.byKey(const Key('library-nav'));
+    final hosts = find.byKey(const Key('library-nav-hosts'));
+    final icon = find.descendant(of: hosts, matching: find.byType(Icon));
+    expect(tester.getSize(nav).width, 80);
+    expect(
+      tester.getCenter(icon).dx,
+      closeTo(tester.getCenter(nav).dx, 1),
+    );
+    expect(
+      find.descendant(of: hosts, matching: find.byType(Text)),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(const Key('library-nav-toggle')));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(nav).width, 184);
+    expect(
+      find.descendant(of: hosts, matching: find.byType(Text)),
+      findsOneWidget,
+    );
+    expect(tester.getCenter(icon).dx, lessThan(tester.getCenter(nav).dx));
     await tester.pumpWidget(const SizedBox());
   });
 

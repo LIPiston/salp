@@ -25,7 +25,7 @@ import 'sensitive_authentication.dart';
 import 'settings_components.dart';
 import 'sync_dialog.dart';
 
-enum SettingsSection { appearance, terminal, security, sync, mcp, general }
+enum SettingsSection { general, appearance, terminal, security, sync, mcp }
 
 const _settingsCompactBreakpoint = 760.0;
 const _settingsCategoryWidth = 184.0;
@@ -54,7 +54,7 @@ extension on SettingsSection {
   };
 
   IconData get icon => switch (this) {
-    SettingsSection.general => Icons.info_outline,
+    SettingsSection.general => Icons.tune,
     SettingsSection.mcp => Icons.smart_toy_outlined,
     SettingsSection.appearance => Icons.palette_outlined,
     SettingsSection.terminal => Icons.terminal,
@@ -188,6 +188,9 @@ class SettingsPageState extends State<SettingsPage> {
       _categoryDetail = true;
       section = widget.initialSection;
       if (section == SettingsSection.sync) _syncVisited = true;
+    } else if (widget.initialDetail != oldWidget.initialDetail) {
+      _categoryDetail = widget.initialDetail;
+      if (widget.initialDetail) section = widget.initialSection;
     }
   }
 
@@ -751,10 +754,7 @@ class SettingsPageState extends State<SettingsPage> {
       vertical: 16,
     ),
     child: LayoutBuilder(
-      builder: (context, constraints) {
-        final twoColumnAppearance =
-            section == SettingsSection.appearance &&
-            constraints.maxWidth >= _settingsContentInnerWidth;
+      builder: (context, _) {
         return Align(
           alignment: Alignment.topLeft,
           child: ConstrainedBox(
@@ -766,9 +766,7 @@ class SettingsPageState extends State<SettingsPage> {
               children: [
                 ...switch (section) {
                   SettingsSection.general => _general(),
-                  SettingsSection.appearance => _appearanceSection(
-                    twoColumns: twoColumnAppearance,
-                  ),
+                  SettingsSection.appearance => _appearanceSection(),
                   SettingsSection.terminal => _terminalSection(),
                   SettingsSection.security => _securitySection(),
                   SettingsSection.sync ||
@@ -896,9 +894,9 @@ class SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  List<Widget> _appearanceSection({required bool twoColumns}) {
+  List<Widget> _appearanceSection() {
     final l10n = context.l10n;
-    final presetWidth = twoColumns ? 84.0 : 144.0;
+    const presetWidth = 144.0;
     final left = <Widget>[
       SettingsGroup(
         key: _anchors.putIfAbsent('appearance.presets', GlobalKey.new),
@@ -1115,27 +1113,7 @@ class SettingsPageState extends State<SettingsPage> {
         repository: widget.repository,
       ),
     ];
-    if (!twoColumns) return [...left, ...right];
-    return [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: left,
-            ),
-          ),
-          const SizedBox(width: SalpTokens.space3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: right,
-            ),
-          ),
-        ],
-      ),
-    ];
+    return [...left, ...right];
   }
 
   List<Widget> _terminalSection() {

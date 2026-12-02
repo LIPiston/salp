@@ -70,11 +70,11 @@ void main() {
     await tester.enterText(name, '未保存的开发主机');
     await tester.pumpAndSettle();
     final editorState = tester.state(find.byType(HostEditor));
-    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
-    await shot(tester, root, 'termius-home');
     await tester.tap(find.byKey(const Key('library-tab')));
     await tester.pumpAndSettle();
+    await shot(tester, root, 'termius-editor-preserved');
     expect(tester.state(find.byType(HostEditor)), same(editorState));
     expect(tester.widget<TextField>(name).controller!.text, '未保存的开发主机');
     tester.view.physicalSize = const Size(640, 800);
@@ -95,7 +95,7 @@ void main() {
     await until(tester, () => repository.hosts.single.name == '未保存的开发主机');
     await tester.pumpAndSettle();
     expect(workbench.tabs, isEmpty);
-    await tester.tap(find.byKey(const Key('library-nav-settings')));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await shot(tester, root, 'termius-settings');
     expect(find.byKey(const Key('library-nav')), findsNothing);

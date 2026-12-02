@@ -166,9 +166,9 @@ void main() {
     await shot(tester, root, 'overview');
     final dynamic state = tester.state(find.byType(Workbench));
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byKey(const Key('home-tab')));
+      await tester.tap(find.byKey(const Key('new-connection-button')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('home-local-terminal')));
+      await tester.tap(find.byKey(const Key('new-connection-local')));
       await tester.pumpAndSettle();
       state.tabs.last.terminal.terminal.write(
         '\r\nSESSION ${i + 1} · 窗口验收\r\n',

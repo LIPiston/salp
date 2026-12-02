@@ -42,8 +42,8 @@ Future<dynamic> showLockScreen(
       home: Workbench(repository: repo, verifyPassword: verifyPassword),
     ),
   );
-  await tester.ensureVisible(find.byKey(const Key('library-nav-lock')));
-  await tester.tap(find.byKey(const Key('library-nav-lock')));
+  await tester.ensureVisible(find.byKey(const Key('lock-open-button')));
+  await tester.tap(find.byKey(const Key('lock-open-button')));
   await tester.pumpAndSettle();
   expect(repo.locked, true);
   if (passwordScreen) {

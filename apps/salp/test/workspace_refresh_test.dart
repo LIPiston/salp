@@ -28,32 +28,29 @@ Future<dynamic> pair(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('home orders open sessions by the last active workspace', (
+  testWidgets('home navigation is gone and sessions stay in the workbench', (
     tester,
   ) async {
     await setup(tester);
-    for (var i = 0; i < 2; i++) {
-      await openLocal(tester);
-    }
-    final dynamic state = tester.state(find.byType(Workbench));
-    state.selectTab(state.tabs.first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('home-tab')));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<HomePage>(find.byType(HomePage)).entries.first.title,
-      '本地终端 1',
-    );
+    await openLocal(tester);
+    expect(find.byKey(const Key('home-tab')), findsNothing);
+    expect(find.byType(HomePage), findsNothing);
+    expect(find.byKey(const Key('new-connection-button')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('quick switch all hosts opens host management', (tester) async {
     await setup(tester);
-    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.tap(find.byKey(const Key('new-connection-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Ctrl+Shift+K'));
+    await tester.tap(find.byKey(const Key('new-connection-quick-switch')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('全部主机'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('全部主机'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -107,19 +104,11 @@ void main() {
     expect(find.text('从主机库新建会话'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
-  testWidgets('home remains a visible unclosable tab with no sessions', (
-    tester,
-  ) async {
+  testWidgets('host library is the root with no home tab', (tester) async {
     await setup(tester);
-    final home = find.byKey(const Key('home-tab'));
-    expect(home, findsOneWidget);
-    expect(
-      find.descendant(of: home, matching: find.byIcon(Icons.close)),
-      findsNothing,
-    );
-    await tester.tap(home);
-    await tester.pumpAndSettle();
-    expect(find.text('最近连接'), findsOneWidget);
+    expect(find.byKey(const Key('home-tab')), findsNothing);
+    expect(find.byKey(const Key('library-tab')), findsOneWidget);
+    expect(find.byKey(const Key('host-overview')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -137,7 +126,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('returning from home restores the grouped terminals', (
+  testWidgets('returning to the library restores the grouped terminals', (
     tester,
   ) async {
     final dynamic state = await pair(tester);

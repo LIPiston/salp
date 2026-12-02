@@ -49,15 +49,13 @@ extension LibrarySectionX on LibrarySection {
 }
 
 /// Resource navigation shared by the host-library sidebar and the narrow
-/// drawer. Settings and lock stay at the bottom and never open a workspace tab
-/// for a resource.
+/// drawer. Settings and lock live in the top-right toolbar so they stay
+/// reachable without a duplicate labeled rail entry.
 class LibraryNavigation extends StatelessWidget {
   const LibraryNavigation({
     super.key,
     required this.section,
     required this.onSection,
-    required this.onSettings,
-    this.onLock,
     this.extended = true,
     this.collapsible = false,
     this.onToggle,
@@ -65,8 +63,6 @@ class LibraryNavigation extends StatelessWidget {
 
   final LibrarySection section;
   final ValueChanged<LibrarySection> onSection;
-  final VoidCallback onSettings;
-  final VoidCallback? onLock;
   final bool extended;
   final bool collapsible;
   final VoidCallback? onToggle;
@@ -121,35 +117,6 @@ class LibraryNavigation extends StatelessWidget {
               ],
             ),
           ),
-          Divider(height: 1, color: colors.outlineVariant),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: SalpTokens.space1,
-              vertical: SalpTokens.space1,
-            ),
-            child: Column(
-              children: [
-                _NavItem(
-                  key: const Key('library-nav-settings'),
-                  icon: Icons.settings_outlined,
-                  label: l10n.workspaceSettings,
-                  selected: false,
-                  extended: extended,
-                  onTap: onSettings,
-                ),
-                _NavItem(
-                  key: const Key('library-nav-lock'),
-                  icon: Icons.lock_outline,
-                  label: onLock == null
-                      ? l10n.workspaceLockUnavailable
-                      : l10n.workspaceLock,
-                  selected: false,
-                  extended: extended,
-                  onTap: onLock,
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -177,8 +144,11 @@ class _NavItem extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final content = Row(
+      mainAxisAlignment: extended
+          ? MainAxisAlignment.start
+          : MainAxisAlignment.center,
       children: [
-        SizedBox(width: extended ? SalpTokens.space4 : SalpTokens.space3),
+        if (extended) const SizedBox(width: SalpTokens.space4),
         Icon(
           icon,
           size: 20,
@@ -227,8 +197,6 @@ class HostLibrary extends StatefulWidget {
     required this.repository,
     required this.section,
     required this.onSectionChanged,
-    required this.onSettings,
-    this.onLock,
     required this.onConnect,
     required this.menuBuilder,
     required this.onSaved,
@@ -242,8 +210,6 @@ class HostLibrary extends StatefulWidget {
   final Repository repository;
   final LibrarySection section;
   final ValueChanged<LibrarySection> onSectionChanged;
-  final VoidCallback onSettings;
-  final VoidCallback? onLock;
   final ValueChanged<Host> onConnect;
   final Widget Function(Host) menuBuilder;
   final ValueChanged<Host> onSaved;
@@ -441,8 +407,6 @@ class HostLibraryState extends State<HostLibrary> {
                 child: LibraryNavigation(
                   section: widget.section,
                   onSection: widget.onSectionChanged,
-                  onSettings: widget.onSettings,
-                  onLock: widget.onLock,
                   extended: extended,
                   collapsible: totalWidth >= 760 && totalWidth < 1100,
                   onToggle: () => setState(() => _navExpanded = !_navExpanded),

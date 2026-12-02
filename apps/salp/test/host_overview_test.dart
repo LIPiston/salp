@@ -88,11 +88,9 @@ void main() {
   ) async {
     await showWorkbench(tester);
     expect(find.byKey(const Key('library-tab')), findsOneWidget);
-    expect(find.byKey(const Key('home-tab')), findsOneWidget);
+    expect(find.byKey(const Key('home-tab')), findsNothing);
     expect(find.byKey(const Key('page-tab-hosts')), findsNothing);
-    await tester.tap(find.byKey(const Key('home-tab')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('home-page')), findsOneWidget);
+    expect(find.byKey(const Key('new-connection-button')), findsOneWidget);
     await tester.tap(find.byKey(const Key('library-tab')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('host-card-docs')));
@@ -105,12 +103,13 @@ void main() {
   });
 
   testWidgets(
-    'library navigation keeps settings and unavailable lock at bottom',
+    'toolbar keeps settings and unavailable lock reachable',
     (tester) async {
       final repo = await showWorkbench(tester);
       expect(find.byIcon(Icons.shield_outlined), findsNothing);
       expect(find.byKey(const Key('library-nav')), findsOneWidget);
-      expect(find.byKey(const Key('library-nav-settings')), findsOneWidget);
+      expect(find.byKey(const Key('library-nav-settings')), findsNothing);
+      expect(find.byKey(const Key('settings-open-button')), findsOneWidget);
       expect(find.byTooltip('未设置主密码，无法锁定'), findsOneWidget);
       final epoch = repo.epoch;
       final dynamic state = tester.state(find.byType(Workbench));
@@ -125,29 +124,29 @@ void main() {
 
   for (final reduced in [false, true]) {
     testWidgets(
-      'terminal enters linearly and the host tab retains the session, reduced=$reduced',
+      'terminal enters with a fade and the host tab retains the session, reduced=$reduced',
       (tester) async {
         await showWorkbench(tester, reduceMotion: reduced);
-        await tester.tap(find.byKey(const Key('home-tab')));
+        await tester.tap(find.byKey(const Key('new-connection-button')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('home-local-terminal')));
+        await tester.tap(find.byKey(const Key('new-connection-local')));
         await tester.pump();
         final transition = find.byKey(const Key('session-entry'));
-        Offset offset() =>
-            tester.widget<SlideTransition>(transition).position.value;
-        expect(offset().dx, reduced ? 0 : 1);
+        double opacity() =>
+            tester.widget<FadeTransition>(transition).opacity.value;
+        expect(opacity(), reduced ? 1 : 0);
         if (!reduced) {
           await tester.pump(const Duration(milliseconds: 120));
-          expect(offset().dx, closeTo(0.5, 0.01));
+          expect(opacity(), closeTo(0.5, 0.05));
           await tester.pump(const Duration(milliseconds: 120));
         }
-        expect(offset(), Offset.zero);
+        expect(opacity(), 1);
         final terminal = tester
             .widget<TerminalView>(find.byType(TerminalView))
             .terminal;
-        await tester.tap(find.byKey(const Key('home-tab')));
+        await tester.tap(find.byKey(const Key('library-tab')));
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key('home-page')), findsOneWidget);
+        expect(find.byKey(const Key('host-overview')), findsOneWidget);
         await tester.tap(find.byKey(const Key('session-tab-0')));
         await tester.pumpAndSettle();
         expect(

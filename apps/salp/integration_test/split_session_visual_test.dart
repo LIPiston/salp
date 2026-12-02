@@ -34,9 +34,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     for (var i = 0; i < 2; i++) {
-      await tester.tap(find.byKey(const Key('home-tab')));
+      await tester.tap(find.byKey(const Key('new-connection-button')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('home-local-terminal')));
+      await tester.tap(find.byKey(const Key('new-connection-local')));
       await tester.pumpAndSettle();
     }
     final dynamic state = tester.state(find.byType(Workbench));
@@ -46,7 +46,16 @@ void main() {
     );
     await state.tabs[1].terminal.send("printf 'LEFT%s\\n' '_SESSION'\n");
     await state.tabs[0].terminal.send("printf 'RIGHT%s\\n' '_SESSION'\n");
+    final otherWorkspaceTitle = state.tabs[0].title as String;
     await tester.tap(find.byTooltip('切换分屏'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SimpleDialog), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SimpleDialog),
+        matching: find.text(otherWorkspaceTitle),
+      ),
+    );
     await tester.pumpAndSettle();
     final pair = tester
         .widgetList<TerminalView>(find.byType(TerminalView))
@@ -133,7 +142,9 @@ void main() {
       await shot(tester, root, 'split-${preset.id}');
     }
     repo.appearance.value = const AppearanceSettings();
-    await tester.tap(find.byTooltip('切换分屏方向'));
+    await tester.tap(find.byTooltip('会话工具').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('切换分屏方向'));
     await tester.pumpAndSettle();
     await shot(tester, root, 'focused-vertical');
     current = tester
@@ -141,12 +152,10 @@ void main() {
         .toList();
     expect(current.last.terminal, same(pair.last.terminal));
     expect(current.last.focusNode!.hasFocus, isTrue);
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const Key('session-tab-1')),
-        matching: find.byTooltip('关闭会话'),
-      ),
-    );
+    await tester.tap(find.byTooltip('会话工具').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('关闭当前窗格'));
+    await tester.pumpAndSettle();
     await until(tester, () => state.tabs.length == 1);
     await tester.pumpAndSettle();
     expect(

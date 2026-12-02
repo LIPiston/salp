@@ -11,9 +11,9 @@ const _sections = {
 };
 
 Future<void> openLocal(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('home-tab')));
+  await tester.tap(find.byKey(const Key('new-connection-button')));
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('home-local-terminal')));
+  await tester.tap(find.byKey(const Key('new-connection-local')));
   await tester.pumpAndSettle();
 }
 
@@ -25,11 +25,6 @@ Future<void> _openLibrary(WidgetTester tester) async {
 }
 
 Future<void> navigate(WidgetTester tester, String label) async {
-  if (label == '主页') {
-    await tester.tap(find.byKey(const Key('home-tab')));
-    await tester.pumpAndSettle();
-    return;
-  }
   final section = _sections[label];
   if (section == null) throw ArgumentError.value(label, 'label');
   await _openLibrary(tester);

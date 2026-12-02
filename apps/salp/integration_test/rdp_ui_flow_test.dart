@@ -651,12 +651,10 @@ void main() {
       );
 
       // (7) A local PTY must survive closing only the RDP tab.
-      await tester.tap(find.byKey(const Key('home-tab')));
+      await tester.tap(find.byKey(const Key('new-connection-button')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.byKey(const Key('home-local-terminal')),
-      );
-      await tester.tap(find.byKey(const Key('home-local-terminal')));
+      await tester.tap(find.byKey(const Key('new-connection-local')));
+      await tester.pumpAndSettle();
       await until(
         () => find.byType(TerminalView).evaluate().isNotEmpty,
         reason: 'local terminal did not open',

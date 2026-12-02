@@ -261,6 +261,33 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('compact MCP entry opens embedded content without a category step', (
+    tester,
+  ) async {
+    await setup(tester);
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('settings-open-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings-panel')), findsOneWidget);
+    expect(find.byKey(const Key('settings-section-appearance')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings-section-mcp')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('mcp-service-switch')), findsOneWidget);
+    await tester.tap(find.byTooltip('返回设置分类'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings-section-appearance')), findsOneWidget);
+
+    final dynamic state = tester.state(find.byType(Workbench));
+    state.mcpSettings();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('mcp-service-switch')), findsOneWidget);
+    expect(find.byKey(const Key('settings-section-appearance')), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('client management hides again after leaving the MCP section', (
     tester,
   ) async {

@@ -70,13 +70,10 @@ void main() {
     );
 
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.tap(find.byKey(const Key('new-connection-button')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.byKey(const Key('home-local-terminal')),
-    );
+    await tester.tap(find.byKey(const Key('new-connection-local')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('home-local-terminal')));
     await until(() => find.byType(TerminalView).evaluate().isNotEmpty);
     // Native input needs the final on-screen coordinates after the slide.
     await tester.pumpAndSettle();
@@ -304,9 +301,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('关闭').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.tap(find.byKey(const Key('new-connection-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('home-serial')));
+    await tester.tap(find.byKey(const Key('new-connection-serial')));
     await tester.pumpAndSettle();
     await tester.enterText(field('配置名称'), 'Native serial fixture');
     await tester.enterText(field('设备路径'), '/dev/salp-fixture-only');
@@ -318,9 +315,9 @@ void main() {
     await tester.pumpAndSettle();
     final serialRepo = await Repository.open();
     expect(serialRepo.serialProfiles['Native serial fixture']?['baud'], 9600);
-    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.tap(find.byKey(const Key('new-connection-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('home-serial')));
+    await tester.tap(find.byKey(const Key('new-connection-serial')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('载入：Native serial fixture'));
     await tester.pumpAndSettle();

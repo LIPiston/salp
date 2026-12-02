@@ -26,7 +26,6 @@ import 'app_theme.dart';
 import 'dialogs.dart';
 import 'settings_page.dart';
 import 'host_library.dart';
-import 'home_page.dart';
 import 'sftp_view.dart';
 import 'tunnel_dialog.dart';
 import 'import_dialog.dart';
@@ -47,6 +46,7 @@ import 'highlight_dialog.dart';
 import 'sensitive_authentication.dart';
 import 'terminal_pane.dart';
 import 'server_status_panel.dart';
+import 'connection_overlay.dart';
 import 'quick_switch.dart';
 
 class _Tab {
@@ -139,7 +139,88 @@ class Workbench extends StatefulWidget {
   State<Workbench> createState() => _WorkbenchState();
 }
 
-enum _View { library, home, session }
+enum _View { library, session }
+
+enum _NewConnectionAction { target, local, serial, quickSwitch }
+
+/// Explicit target input for the new-connection menu. Returns an unsaved
+/// [HostTarget]; ambiguous text stays in the dialog instead of creating a
+/// draft or a connection.
+class _NewConnectionDialog extends StatefulWidget {
+  const _NewConnectionDialog();
+
+  @override
+  State<_NewConnectionDialog> createState() => _NewConnectionDialogState();
+}
+
+class _NewConnectionDialogState extends State<_NewConnectionDialog> {
+  final _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final target = HostTarget.parse(_controller.text);
+    if (target == null) {
+      // Ambiguous text must never create a draft or a connection.
+      setState(() => _error = context.l10n.workspaceSearchOnlyHint);
+      return;
+    }
+    Navigator.of(context).pop(target);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: Text(l10n.workspaceNewConnection),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const Key('new-connection-target-field'),
+            controller: _controller,
+            autofocus: true,
+            autocorrect: false,
+            textInputAction: TextInputAction.go,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              hintText: l10n.workspaceNewConnectionHint,
+            ),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: SalpTokens.space2),
+              child: Text(
+                _error!,
+                key: const Key('new-connection-target-error'),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colors.error),
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.auxCommonCancel),
+        ),
+        FilledButton(
+          key: const Key('new-connection-target-submit'),
+          onPressed: _submit,
+          child: Text(l10n.workspaceNewConnection),
+        ),
+      ],
+    );
+  }
+}
 
 class _WorkbenchState extends State<Workbench>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
@@ -149,9 +230,7 @@ class _WorkbenchState extends State<Workbench>
   _View view = _View.library;
   LibrarySection section = LibrarySection.hosts;
   final _libraryKey = GlobalKey<HostLibraryState>();
-  final _newConnectionFocus = FocusNode();
   late final AnimationController _sessionEntry;
-  late final Animation<Offset> _sessionOffset;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   late final McpServer mcp;
   Future<void>? _shutdownFuture;
@@ -300,10 +379,6 @@ class _WorkbenchState extends State<Workbench>
       duration: const Duration(milliseconds: 240),
       value: 1,
     );
-    _sessionOffset = Tween<Offset>(
-      begin: const Offset(1, 0),
-      end: Offset.zero,
-    ).animate(_sessionEntry);
     WidgetsBinding.instance.addObserver(this);
     PlatformLock.listen((value) {
       if (!mounted) return;
@@ -758,9 +833,6 @@ class _WorkbenchState extends State<Workbench>
   bool get _libraryVisible =>
       !locked && !repo.locked && !settingsSelected && view == _View.library;
 
-  bool get _homeVisible =>
-      !locked && !repo.locked && !settingsSelected && view == _View.home;
-
   bool get _sessionsVisible =>
       !locked &&
       !repo.locked &&
@@ -925,12 +997,11 @@ class _WorkbenchState extends State<Workbench>
   int get _currentTabIndex {
     if (settingsSelected) return _tabCount - 1;
     if (view == _View.library) return 0;
-    if (view == _View.home) return 1;
     final index = _workspace == null ? -1 : workspaces.indexOf(_workspace!);
-    return index < 0 ? 0 : 2 + index;
+    return index < 0 ? 0 : 1 + index;
   }
 
-  int get _tabCount => 2 + workspaces.length + (settingsOpen ? 1 : 0);
+  int get _tabCount => 1 + workspaces.length + (settingsOpen ? 1 : 0);
 
   void cycleTabs(int delta) {
     final count = _tabCount;
@@ -938,10 +1009,8 @@ class _WorkbenchState extends State<Workbench>
     final next = ((_currentTabIndex + delta) % count + count) % count;
     if (next == 0) {
       openLibrary(section);
-    } else if (next == 1) {
-      showHome();
-    } else if (next < 2 + workspaces.length) {
-      selectTab(workspaces[next - 2].focused);
+    } else if (next < 1 + workspaces.length) {
+      selectTab(workspaces[next - 1].focused);
     } else {
       settings();
     }
@@ -1118,50 +1187,6 @@ class _WorkbenchState extends State<Workbench>
     }
   }
 
-  List<HomeEntry> homeEntries() {
-    final l10n = context.l10n;
-    final represented = <String>{};
-    final entries = <HomeEntry>[];
-    final recentGroups = workspaces.toList()
-      ..sort((a, b) => b.lastActiveAt.compareTo(a.lastActiveAt));
-    for (final group in recentGroups) {
-      for (final tab in group.panes) {
-        final host = tab.terminal?.host ?? tab.files?.host ?? tab.desktop?.host;
-        if (host != null) {
-          represented.add(
-            '${host.id}:${tab.files != null ? 'files' : 'terminal'}',
-          );
-        }
-      }
-      entries.add(
-        HomeEntry(
-          title: group.panes.map((p) => p.title).join(' │ '),
-          subtitle: group.panes.map((p) => p.status).join(' · '),
-          onOpen: () => selectTab(group.focused),
-          active: true,
-        ),
-      );
-    }
-    for (final recent in repo.recentConnections) {
-      if (represented.contains(recent.id)) continue;
-      final host = repo.hosts.where((h) => h.id == recent.hostId).firstOrNull;
-      if (host == null) continue;
-      entries.add(
-        HomeEntry(
-          title: host.label,
-          subtitle: l10n.workspaceRecentSubtitle(
-            recent.kind == 'files' ? 'SFTP' : host.protocol.name.toUpperCase(),
-            recent.lastConnectedAt.toLocal().toString().substring(0, 16),
-            recent.count,
-          ),
-          onOpen: () => recent.kind == 'files' ? files(host) : terminal(host),
-          onRemove: () => removeRecent(recent.id),
-        ),
-      );
-    }
-    return entries;
-  }
-
   void openTab(_Tab tab) {
     observeSuccess(tab);
     setState(() {
@@ -1199,23 +1224,35 @@ class _WorkbenchState extends State<Workbench>
     closeDrawerIfNarrow();
   }
 
-  void showHome({bool focusNewConnection = false}) {
-    _sessionEntry.value = 1;
+  void newConnection(_NewConnectionAction action) {
+    if (repo.locked) return;
     _pendingSplit = null;
-    setState(() {
-      view = _View.home;
-      settingsSelected = false;
-    });
-    closeDrawerIfNarrow();
-    if (focusNewConnection) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _homeVisible) _newConnectionFocus.requestFocus();
-      });
+    switch (action) {
+      case _NewConnectionAction.target:
+        unawaited(_newConnectionTarget());
+        break;
+      case _NewConnectionAction.local:
+        local();
+        break;
+      case _NewConnectionAction.serial:
+        unawaited(serial());
+        break;
+      case _NewConnectionAction.quickSwitch:
+        unawaited(quickSwitch());
+        break;
     }
   }
 
-  /// Explicit target input from home: opens one unsaved draft and never writes
-  /// or connects by itself.
+  Future<void> _newConnectionTarget() async {
+    final target = await showDialog<HostTarget>(
+      context: context,
+      builder: (_) => const _NewConnectionDialog(),
+    );
+    if (target != null && mounted && !repo.locked) await openTarget(target);
+  }
+
+  /// Explicit target input opens one unsaved draft and never writes or
+  /// connects by itself.
   Future<void> openTarget(HostTarget target) async {
     if (repo.locked) return;
     openLibrary(LibrarySection.hosts);
@@ -1961,38 +1998,45 @@ class _WorkbenchState extends State<Workbench>
                 ],
               ),
             Expanded(
-              child: Row(
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  Expanded(
-                    child: BackgroundSurface(
-                      repository: repo,
-                      terminal: true,
-                      child: McpExecutionView(
-                        session: session,
-                        child: TerminalPane(
-                          key: tab.terminalPane,
-                          autofocus: tab == currentTab,
-                          session: session,
-                          appearance: repo.appearance,
-                          onWorkspaceKey: workspaceKey,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: BackgroundSurface(
+                          repository: repo,
+                          terminal: true,
+                          child: McpExecutionView(
+                            session: session,
+                            child: TerminalPane(
+                              key: tab.terminalPane,
+                              autofocus: tab == currentTab,
+                              session: session,
+                              appearance: repo.appearance,
+                              onWorkspaceKey: workspaceKey,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      if (showServerPanel)
+                        ServerStatusPanel(
+                          session: session,
+                          enabled:
+                              _sessionsVisible && identical(_workspace, group),
+                          authorize: () {
+                            if (repo.locked ||
+                                session.closed ||
+                                !session.connected) {
+                              throw LocalizedStateError(
+                                (l10n) => l10n.workspaceSessionUnavailable,
+                              );
+                            }
+                          },
+                        ),
+                    ],
                   ),
-                  if (showServerPanel)
-                    ServerStatusPanel(
-                      session: session,
-                      enabled: _sessionsVisible && identical(_workspace, group),
-                      authorize: () {
-                        if (repo.locked ||
-                            session.closed ||
-                            !session.connected) {
-                          throw LocalizedStateError(
-                            (l10n) => l10n.workspaceSessionUnavailable,
-                          );
-                        }
-                      },
-                    ),
+                  ConnectionOverlay(session: session),
                 ],
               ),
             ),
@@ -2058,23 +2102,66 @@ class _WorkbenchState extends State<Workbench>
                   scrollDirection: Axis.horizontal,
                   children: [
                     libraryTab(),
-                    homeTab(),
                     for (final group in workspaces) workspaceTab(group),
                     if (settingsOpen) settingsTab(),
                   ],
                 ),
               ),
-              IconButton(
+              PopupMenuButton<_NewConnectionAction>(
                 key: const Key('new-connection-button'),
                 tooltip: l10n.workspaceNewConnection,
-                onPressed: () => showHome(focusNewConnection: true),
                 icon: const Icon(Icons.add),
+                onSelected: newConnection,
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    key: const Key('new-connection-target'),
+                    value: _NewConnectionAction.target,
+                    child: _NewConnectionMenuItem(
+                      icon: Icons.link,
+                      label: l10n.workspaceNewConnection,
+                    ),
+                  ),
+                  if (!Platform.isAndroid)
+                    PopupMenuItem(
+                      key: const Key('new-connection-local'),
+                      value: _NewConnectionAction.local,
+                      child: _NewConnectionMenuItem(
+                        icon: Icons.terminal,
+                        label: l10n.workspaceLocalTerminal,
+                      ),
+                    ),
+                  if (!Platform.isAndroid)
+                    PopupMenuItem(
+                      key: const Key('new-connection-serial'),
+                      value: _NewConnectionAction.serial,
+                      child: _NewConnectionMenuItem(
+                        icon: Icons.usb,
+                        label: l10n.workspaceSerial,
+                      ),
+                    ),
+                  PopupMenuItem(
+                    key: const Key('new-connection-quick-switch'),
+                    value: _NewConnectionAction.quickSwitch,
+                    child: _NewConnectionMenuItem(
+                      icon: Icons.search,
+                      label: l10n.workspaceQuickSwitch,
+                    ),
+                  ),
+                ],
               ),
               IconButton(
                 key: const Key('settings-open-button'),
                 tooltip: l10n.workspaceSettings,
                 onPressed: settings,
                 icon: const Icon(Icons.settings_outlined),
+              ),
+              IconButton(
+                key: const Key('lock-open-button'),
+                tooltip: repo.masterPassword == null
+                    ? l10n.workspaceLockUnavailable
+                    : l10n.workspaceLock,
+                onPressed: repo.masterPassword == null ? null : () => lock(),
+                icon: const Icon(Icons.lock_outline),
               ),
               const SizedBox(width: SalpTokens.space1),
             ],
@@ -2092,8 +2179,6 @@ class _WorkbenchState extends State<Workbench>
                   repository: repo,
                   section: section,
                   onSectionChanged: openLibrary,
-                  onSettings: settings,
-                  onLock: repo.masterPassword == null ? null : () => lock(),
                   onConnect: terminal,
                   menuBuilder: hostMenu,
                   onSaved: (host) {
@@ -2111,32 +2196,17 @@ class _WorkbenchState extends State<Workbench>
                   probeBuilder: probeControl,
                 ),
               ),
-              page(
-                _homeVisible,
-                HomePage(
-                  hosts: repo.hosts,
-                  onConnectHost: terminal,
-                  onTarget: (target) => unawaited(openTarget(target)),
-                  onLocal: local,
-                  onSerial: () => unawaited(serial()),
-                  onQuickSwitch: () => unawaited(quickSwitch()),
-                  entries: homeEntries(),
-                  onClear: () => removeRecent(null),
-                  newConnectionFocus: _newConnectionFocus,
-                ),
-              ),
               for (final group in workspaces)
                 KeyedSubtree(
                   key: ObjectKey(group),
                   child: page(
                     _sessionsVisible && identical(_workspace, group),
                     ClipRect(
-                      child: SlideTransition(
+                      child: FadeTransition(
                         key: const Key('session-entry'),
-                        position:
-                            _sessionsVisible && identical(_workspace, group)
-                            ? _sessionOffset
-                            : const AlwaysStoppedAnimation(Offset.zero),
+                        opacity: _sessionsVisible && identical(_workspace, group)
+                            ? _sessionEntry
+                            : const AlwaysStoppedAnimation(1.0),
                         child: sessionWorkspace(group),
                       ),
                     ),
@@ -2199,18 +2269,6 @@ class _WorkbenchState extends State<Workbench>
       style: tabButtonStyle,
       icon: const Icon(Icons.dns_outlined, size: 18),
       label: Text(context.l10n.workspaceLibraryTab),
-    ),
-  );
-
-  Widget homeTab() => Container(
-    key: const Key('home-tab'),
-    margin: const EdgeInsets.only(right: 4),
-    decoration: tabDecoration(_homeVisible),
-    child: TextButton.icon(
-      onPressed: showHome,
-      style: tabButtonStyle,
-      icon: const Icon(Icons.home_outlined, size: 18),
-      label: Text(context.l10n.workspaceHomeTab),
     ),
   );
 
@@ -2431,8 +2489,6 @@ class _WorkbenchState extends State<Workbench>
               : l10n.workspaceStatusSession(kind, tab.title, tab.status)
         : view == _View.library
         ? l10n.workspaceStatusLibrary(repo.hosts.length)
-        : view == _View.home
-        ? l10n.workspaceStatusHome
         : l10n.workspaceReady;
     final counts = l10n.workspaceStatusCounts(
       repo.hosts.length,
@@ -2532,9 +2588,7 @@ class _WorkbenchState extends State<Workbench>
           return workspaceKey(event);
         },
         child: PopScope(
-          canPop:
-              (_libraryVisible && section == LibrarySection.hosts) ||
-              _homeVisible,
+          canPop: _libraryVisible && section == LibrarySection.hosts,
           onPopInvokedWithResult: (didPop, result) {
             if (!didPop) unawaited(navigateBack());
           },
@@ -2551,16 +2605,6 @@ class _WorkbenchState extends State<Workbench>
                           _scaffoldKey.currentState?.closeDrawer();
                           openLibrary(value);
                         },
-                        onSettings: () {
-                          _scaffoldKey.currentState?.closeDrawer();
-                          settings();
-                        },
-                        onLock: repo.masterPassword == null
-                            ? null
-                            : () {
-                                _scaffoldKey.currentState?.closeDrawer();
-                                lock();
-                              },
                       ),
                     ),
                   )
@@ -2744,4 +2788,21 @@ class _LockScreenState extends State<_LockScreen> {
       ),
     );
   }
+}
+
+class _NewConnectionMenuItem extends StatelessWidget {
+  const _NewConnectionMenuItem({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 18),
+      const SizedBox(width: SalpTokens.space2),
+      Text(label),
+    ],
+  );
 }

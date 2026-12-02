@@ -99,9 +99,6 @@ void main() {
       HttpServer? images;
       UiRecording? recording;
       try {
-        await tester.tap(find.byKey(const Key('home-tab')));
-        await tester.pumpAndSettle();
-        await shot(tester, root, 'home-empty');
         await tester.tap(find.byKey(const Key('library-tab')));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('library-nav')), findsOneWidget);
@@ -119,9 +116,6 @@ void main() {
         await until(tester, () => repo.recentConnections.isNotEmpty);
         await state.close(0);
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('home-tab')));
-        await tester.pumpAndSettle();
-        await shot(tester, root, 'home-history');
         await state.mcp.start();
         await request('initialize', {
           'clientInfo': {'name': 'hermes-agent', 'version': '0.23.3'},
@@ -157,9 +151,9 @@ void main() {
           utf8.decode(base64.decode(raw['stdout'] as String)),
           isNot(contains('╭')),
         );
-        await tester.tap(find.byKey(const Key('home-tab')));
+        await tester.tap(find.byKey(const Key('new-connection-button')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('home-local-terminal')));
+        await tester.tap(find.byKey(const Key('new-connection-local')));
         await tester.pumpAndSettle();
         await until(tester, () => state.tabs.last.connected as bool);
         await tester.tap(find.byTooltip('切换分屏'));
@@ -244,9 +238,9 @@ void main() {
           );
         }
         await recording?.capture();
-        await tester.tap(find.byKey(const Key('page-tab-hosts')));
+        await tester.tap(find.byKey(const Key('library-tab')));
         await tester.pumpAndSettle();
-        await shot(tester, root, 'home-recent');
+        await shot(tester, root, 'library-after-background');
         await recording?.capture();
         state.selectTab(mcpTab);
         await tester.pumpAndSettle();
@@ -312,7 +306,7 @@ void main() {
         recording = null;
         expect(tester.takeException(), isNull);
         debugPrint(
-          'WORKSPACE_REFRESH_OK logo-toggle icon-only-rail real-SSH MCP-raw-output CPU-memory-network system-font URL-cache split-home-focus native-clipboard',
+          'WORKSPACE_REFRESH_OK logo-toggle icon-only-rail real-SSH MCP-raw-output CPU-memory-network system-font URL-cache split-local-focus native-clipboard',
         );
       } finally {
         await recording?.stop();

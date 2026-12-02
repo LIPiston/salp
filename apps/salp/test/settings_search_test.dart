@@ -29,7 +29,7 @@ void main() {
     expect(find.byType(HostEditor), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);
     expect(find.byTooltip('返回主机'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     expect(find.byType(HostEditor), findsNothing);
     await tester.tap(find.byKey(const Key('library-tab')));

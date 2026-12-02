@@ -13,7 +13,7 @@ Finder field(String label) => find.byWidgetPredicate(
   (widget) => widget is TextField && widget.decoration?.labelText == label,
 );
 
-Future<Repository> showHome(WidgetTester tester) async {
+Future<Repository> showWorkbench(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1280, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -23,22 +23,28 @@ Future<Repository> showHome(WidgetTester tester) async {
     localizedTestApp(home: Workbench(repository: repo)),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('home-tab')));
-  await tester.pumpAndSettle();
   return repo;
 }
 
+Future<void> openTargetDialog(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('new-connection-button')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('new-connection-target')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('explicit home target opens one unsaved draft and no session', (
+  testWidgets('explicit target opens one unsaved draft and no session', (
     tester,
   ) async {
-    final repo = await showHome(tester);
+    final repo = await showWorkbench(tester);
+    await openTargetDialog(tester);
     await tester.enterText(
-      find.byKey(const Key('home-new-connection')),
+      find.byKey(const Key('new-connection-target-field')),
       'deploy@example.com:2200',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const Key('home-new-connection-submit')));
+    await tester.tap(find.byKey(const Key('new-connection-target-submit')));
     await tester.pumpAndSettle();
 
     expect(find.byType(HostEditor), findsOneWidget);
@@ -56,19 +62,23 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('ambiguous home text stays a search and never opens a draft', (
+  testWidgets('ambiguous target text stays in the dialog and never opens a draft', (
     tester,
   ) async {
-    final repo = await showHome(tester);
+    final repo = await showWorkbench(tester);
+    await openTargetDialog(tester);
     await tester.enterText(
-      find.byKey(const Key('home-new-connection')),
+      find.byKey(const Key('new-connection-target-field')),
       'ssh://example.com',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const Key('home-new-connection-submit')));
+    await tester.tap(find.byKey(const Key('new-connection-target-submit')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('home-new-connection-hint')), findsOneWidget);
+    expect(
+      find.byKey(const Key('new-connection-target-error')),
+      findsOneWidget,
+    );
     expect(find.byType(HostEditor), findsNothing);
     expect(repo.hosts, isEmpty);
     final dynamic state = tester.state(find.byType(Workbench));
@@ -79,20 +89,21 @@ void main() {
   testWidgets('target draft keeps its text across tabs and width changes', (
     tester,
   ) async {
-    final repo = await showHome(tester);
+    final repo = await showWorkbench(tester);
+    await openTargetDialog(tester);
     await tester.enterText(
-      find.byKey(const Key('home-new-connection')),
+      find.byKey(const Key('new-connection-target-field')),
       'deploy@example.com:2200',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const Key('home-new-connection-submit')));
+    await tester.tap(find.byKey(const Key('new-connection-target-submit')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('host-editor-name')),
       '尚未保存的主机',
     );
 
-    await tester.tap(find.byKey(const Key('home-tab')));
+    await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('library-tab')));
     await tester.pumpAndSettle();
@@ -136,13 +147,14 @@ void main() {
   testWidgets('target draft requires an explicit user before saving', (
     tester,
   ) async {
-    final repo = await showHome(tester);
+    final repo = await showWorkbench(tester);
+    await openTargetDialog(tester);
     await tester.enterText(
-      find.byKey(const Key('home-new-connection')),
+      find.byKey(const Key('new-connection-target-field')),
       'example.com',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const Key('home-new-connection-submit')));
+    await tester.tap(find.byKey(const Key('new-connection-target-submit')));
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(field('用户名')).controller!.text,

@@ -402,12 +402,10 @@ void main() {
 
       // A local PTY marker proves tab switching and that VNC did not own every
       // keystroke after the desktop was mounted.
-      await tester.tap(find.byKey(const Key('home-tab')));
+      await tester.tap(find.byKey(const Key('new-connection-button')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.byKey(const Key('home-local-terminal')),
-      );
-      await tester.tap(find.byKey(const Key('home-local-terminal')));
+      await tester.tap(find.byKey(const Key('new-connection-local')));
+      await tester.pumpAndSettle();
       await until(
         () => find.byType(TerminalView).evaluate().isNotEmpty,
         reason: 'local terminal did not open',
