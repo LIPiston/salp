@@ -39,6 +39,7 @@ struct WindowState {
   void (*create_view)(GtkWindow*);
   wl_callback* frame = nullptr;
   guint scale_idle = 0;
+  guint map_idle = 0;
   gint scale = 1;
   bool started = false;
 };
@@ -48,6 +49,7 @@ void destroy_state(gpointer data) {
   g_signal_handlers_disconnect_by_data(state->window, state);
   if (state->frame) wl_callback_destroy(state->frame);
   if (state->scale_idle) g_source_remove(state->scale_idle);
+  if (state->map_idle) g_source_remove(state->map_idle);
   delete state;
 }
 
@@ -97,6 +99,42 @@ void window_destroyed(GtkWidget* window, gpointer) {
   g_object_set_data(G_OBJECT(window), "salp-wayland-window", nullptr);
 }
 
+// Flutter 3.50's Wayland subsurface renderer can leave a remapped window black:
+// the surface is not redrawn because GTK performs no size allocation on remap.
+// Queueing a resize on the view's leaf widgets from the toplevel's "map-event"
+// makes size_allocate run and the window redraws.
+// https://github.com/flutter/flutter/issues/197519
+void queue_resize_leaves(GtkWidget* widget, gpointer) {
+  if (GTK_IS_CONTAINER(widget)) {
+    gtk_container_forall(GTK_CONTAINER(widget), queue_resize_leaves, nullptr);
+  } else {
+    gtk_widget_queue_resize(widget);
+  }
+}
+
+gboolean queue_remap_resize(gpointer data) {
+  auto* state = static_cast<WindowState*>(data);
+  state->map_idle = 0;
+  // The first map only presents the GTK parent; the engine view is created
+  // later by the compositor frame callback.
+  if (!state->started) return G_SOURCE_REMOVE;
+  auto* host = gtk_bin_get_child(GTK_BIN(state->window));
+  if (host == nullptr) return G_SOURCE_REMOVE;
+  GList* children = gtk_container_get_children(GTK_CONTAINER(host));
+  auto* view = children == nullptr ? nullptr : GTK_WIDGET(children->data);
+  if (view != nullptr) queue_resize_leaves(view, nullptr);
+  g_list_free(children);
+  return G_SOURCE_REMOVE;
+}
+
+gboolean window_mapped(GtkWidget*, GdkEvent*, gpointer data) {
+  auto* state = static_cast<WindowState*>(data);
+  if (!state->map_idle) {
+    state->map_idle = g_idle_add(queue_remap_resize, state);
+  }
+  return FALSE;
+}
+
 }  // namespace
 
 void salp_window_set_child(GtkWindow* window, GtkWidget* child) {
@@ -124,6 +162,7 @@ void salp_window_start(GtkWindow* window,
   g_object_set_data_full(G_OBJECT(window), "salp-wayland-window", state,
                         destroy_state);
   g_signal_connect(window, "destroy", G_CALLBACK(window_destroyed), nullptr);
+  g_signal_connect(window, "map-event", G_CALLBACK(window_mapped), state);
   g_signal_connect(window, "notify::scale-factor", G_CALLBACK(scale_changed),
                    state);
 
