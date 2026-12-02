@@ -90,6 +90,15 @@
   "auxHighlightColorPurple": "Purple",
   "auxHighlightAddPreview": "Add and preview",
   "auxHighlightSave": "Save rules",
+  "auxHighlightBuiltinTitle": "Built-in categories",
+  "auxHighlightBuiltinGeneral": "General rules",
+  "auxHighlightBuiltinSpecialized": "Command-output only",
+  "auxHighlightBuiltinRegex": "Regex",
+  "auxHighlightBuiltinLiteralWords": "Literal words",
+  "auxHighlightBuiltinStructured": "Structured",
+  "auxHighlightBuiltinStructuredHint": "Colour source for the structured line parser; applied to recognised command output and prompt input.",
+  "auxHighlightBuiltinSpecializedHint": "Colour source for command-output role parsing; it does not match text on its own.",
+  "auxHighlightBuiltinHostHint": "Built-in categories use the global settings; per-host rules only replace custom rules.",
   "auxImportIncludeLocalOnly": "Include is currently supported only for local file directories",
   "auxImportChooseScopeFailed": "Could not choose the folder, or authorization expired",
   "auxImportWindowClosed": "The window was closed",
@@ -111,7 +120,7 @@
   "auxImportIncludeInfo": "Only the top-level Include in the file is expanded; relative paths and ~/ are rooted at the chosen folder. Choose the .ssh folder for a normal user configuration. Conditional Include, escaping paths, or loops stop the preview.",
   "auxImportChooseFile": "Choose configuration file",
   "auxImportInfo": "Only the host fields shown in the preview are imported. Passwords and private keys are not read automatically; hosts with the same name are both kept.",
-  "auxImportNyaTermInfo": "Supports SSH/Telnet hosts from NyaTerm version 1 JSON. Encrypted .nya backups are not supported; convert them to readable JSON in the source app. Credentials and references must be configured manually.",
+  "auxImportNyaTermInfo": "Supports SSH/Telnet hosts from NyaTerm version 1 JSON and encrypted .nya backups. Encrypted backups ask for the file password; readable host and credential references are mapped to the new hosts. OTP, certificates, proxies, extra accounts and unresolved references are skipped with warnings. Existing hosts and credentials are not overwritten.",
   "auxImportWindTermInfo": "Supports SSH/Telnet hosts from WindTerm user.sessions. Encrypted login information and credential references must be configured manually.",
   "auxImportHostsReady": "{count, plural, =0{No hosts to import} one{1 host can be imported} other{{count} hosts can be imported}}",
   "@auxImportHostsReady": {
@@ -878,7 +887,7 @@
     }
   },
   "storageImportUnsupportedFormat": "Unsupported import format",
-  "storageImportNyaVersion": "Only NyaTerm JSON version 1 is supported; unlock encrypted .nya backups in the source app and convert them",
+  "storageImportNyaVersion": "Only readable NyaTerm JSON version 1 is supported here; encrypted .nya backups use the backup password import path",
   "storageImportUnrecognizedStructure": "Unrecognized configuration structure; a sessions/hosts array is required",
   "storageImportCredentialsNotImported": "The source credential store and references were not imported; configure passwords, private keys, and passphrases manually. Referenced local files are not read.",
   "storageImportRootGroupsSkipped": "Root-level standalone groups were not imported (including empty groups); only group paths declared on sessions are kept.",
@@ -1342,7 +1351,7 @@
   "filesLocalTypeFile": "File",
   "filesLocalTypeLink": "Link",
   "filesLocalTypeOther": "Other",
-  "themeSectionGeneral": "About",
+  "themeSectionGeneral": "General",
   "themeSectionMcp": "MCP",
   "themeSectionAppearance": "Appearance",
   "themeSectionTerminal": "Terminal",
@@ -1363,7 +1372,7 @@
   "themeSearchSecurity": "security master password lock sensitive actions host identity verification",
   "themeSearchSync": "sync WebDAV backup",
   "themeSearchMcp": "MCP service client agent listen approval keys",
-  "themeSearchGeneral": "about version license close window system tray",
+  "themeSearchGeneral": "general close window system tray about version license",
   "themeStatusSyncLocal": "Connection settings are stored only on this device",
   "themeStatusSaveFailed": "Not saved; the previous value was restored",
   "themeStatusSaving": "Saving…",
@@ -1761,6 +1770,18 @@
   "transportStatusConnecting": "Connecting",
   "@transportStatusConnecting": {
     "description": "Session status while a transport is opening."
+  },
+  "connectionStepVerifyingHost": "Verifying host identity",
+  "@connectionStepVerifyingHost": {
+    "description": "Connection progress step while the host identity is confirmed. Never includes the fingerprint."
+  },
+  "connectionStepAuthenticating": "Authenticating",
+  "@connectionStepAuthenticating": {
+    "description": "Connection progress step while credentials are being verified. Never includes the credential."
+  },
+  "connectionStepOpeningShell": "Opening session",
+  "@connectionStepOpeningShell": {
+    "description": "Connection progress step while the terminal or transport session opens."
   },
   "transportStatusConnected": "Connected",
   "@transportStatusConnected": {
@@ -2911,5 +2932,298 @@
   "hostEditorSaving": "Saving…",
   "hostEditorSaveHost": "Save host",
   "hostEditorSaveAndConnect": "Save and connect",
-  "hostEditorUnsaved": "Unsaved"
+  "hostEditorUnsaved": "Unsaved",
+  "auxImportNyaPasswordTitle": "Unlock NyaTerm backup",
+  "auxImportNyaPasswordLabel": "Backup password",
+  "auxImportNyaPasswordRequired": "Enter the backup password",
+  "auxImportNyaPasswordRetry": "The password is incorrect or this backup cannot be opened. Try again.",
+  "auxImportNyaUnsupported": "This NyaTerm backup uses an unsupported format, version, or encryption parameter; nothing was imported",
+  "auxImportNyaCorrupt": "This NyaTerm backup is truncated or corrupt; nothing was imported",
+  "auxImportNyaTooLarge": "This NyaTerm backup exceeds the supported size limit",
+  "auxImportNyaCredentialsReady": "{count, plural, =0{No credentials to import} one{1 credential will be imported} other{{count} credentials will be imported}}",
+  "@auxImportNyaCredentialsReady": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auxImportNyaCredentialNoticeTitle": "Import saved credentials?",
+  "auxImportNyaCredentialNotice": "This backup contains credentials that will be stored in the Salp vault for the new hosts. If cloud sync is enabled, they may be included in syncEntries(). Existing hosts and credentials are not overwritten. Continue?",
+  "auxImportNyaCredentialConfirm": "Import credentials",
+  "auxImportNyaPreviewStale": "Existing hosts changed after the preview; nothing was imported. Preview again.",
+  "storageImportNyaSessionsInvalid": "NyaTerm snapshot sessions are missing or invalid; nothing was imported",
+  "storageImportNyaSnapshotCorrupt": "NyaTerm snapshot data is malformed; nothing was imported",
+  "storageImportNyaHostConflict": "{context}: a host with the same ID or address already exists; the host and its credential were skipped",
+  "@storageImportNyaHostConflict": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaDuplicateConnection": "{context}: duplicate NyaTerm connection ID; the host was skipped",
+  "@storageImportNyaDuplicateConnection": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaProxySkipped": "{context}: the connection uses a proxy profile; the host was skipped — configure the proxy manually",
+  "@storageImportNyaProxySkipped": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaHostKeyAliasSkipped": "{context}: the connection uses an SSH host-key alias that cannot be represented; the host was skipped",
+  "@storageImportNyaHostKeyAliasSkipped": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaNetworkUnsupported": "{context}: unsupported NyaTerm network settings; the host was skipped",
+  "@storageImportNyaNetworkUnsupported": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaJumpUnresolved": "{context}: the jump host is missing, is not SSH, or was skipped; the host was skipped",
+  "@storageImportNyaJumpUnresolved": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaJumpCycle": "{context}: jump hosts form a cycle; the host was skipped",
+  "@storageImportNyaJumpCycle": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaJumpInvalid": "{context}: jump path is duplicated or too long; the host was skipped",
+  "@storageImportNyaJumpInvalid": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaGroupUnresolved": "{context}: the NyaTerm group was not found; the host is imported without a group",
+  "@storageImportNyaGroupUnresolved": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaGroupInvalid": "{count} NyaTerm group relationships were invalid; affected hosts use the root group",
+  "@storageImportNyaGroupInvalid": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaGroupNameSanitized": "{count} NyaTerm group names contained a path separator and were normalized",
+  "@storageImportNyaGroupNameSanitized": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaAccountMissing": "{context}: the referenced saved account was not found; no credential was imported",
+  "@storageImportNyaAccountMissing": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaAccountPasswordMissing": "{context}: the saved account password is empty or could not be decrypted; no password was imported",
+  "@storageImportNyaAccountPasswordMissing": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaKeyMissing": "{context}: the referenced SSH key was not found; no private key was imported",
+  "@storageImportNyaKeyMissing": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaKeyDataMissing": "{context}: the referenced SSH key has no private key data; no private key was imported",
+  "@storageImportNyaKeyDataMissing": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaPasswordLocked": "{context}: the inline password is locked or unreadable; no password was imported",
+  "@storageImportNyaPasswordLocked": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaPasswordUnavailable": "{context}: no usable password was found for the selected authentication source",
+  "@storageImportNyaPasswordUnavailable": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaPasswordSourceUnknown": "{context}: unknown password source; no password was imported",
+  "@storageImportNyaPasswordSourceUnknown": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaUsernameSourceUnknown": "{context}: unknown username source; the connection username was used",
+  "@storageImportNyaUsernameSourceUnknown": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaKeyRefIgnored": "{context}: a key reference is present but the authentication mode is not key; the key was not imported",
+  "@storageImportNyaKeyRefIgnored": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaOtpSkipped": "{context}: OTP authentication is not imported; configure it manually",
+  "@storageImportNyaOtpSkipped": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaOtpEntriesSkipped": "{count} OTP entries in the backup were not imported",
+  "@storageImportNyaOtpEntriesSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaCertificateSkipped": "{context}: the SSH certificate is not imported and was not written as a private key",
+  "@storageImportNyaCertificateSkipped": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaAgentSkipped": "{context}: SSH agent authentication is not imported; configure authentication manually",
+  "@storageImportNyaAgentSkipped": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaAuthModeUnsupported": "{context}: NyaTerm authentication mode {mode} is not supported; the host was imported without credentials",
+  "@storageImportNyaAuthModeUnsupported": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      },
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaAuthFieldsUnknown": "{context}: unknown authentication fields were not imported: {fields}",
+  "@storageImportNyaAuthFieldsUnknown": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      },
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaMasterKeyUnavailable": "Stored NyaTerm credentials could not be decrypted with this backup; hosts were imported without credentials",
+  "storageImportNyaSecretDecryptFailed": "Some NyaTerm credential fields could not be decrypted; they were not imported",
+  "storageImportNyaExtraAccountsSkipped": "{count} saved NyaTerm accounts are not linked to imported hosts and were not imported",
+  "@storageImportNyaExtraAccountsSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaExtraKeysSkipped": "{count} saved NyaTerm SSH keys are not linked to imported hosts and were not imported",
+  "@storageImportNyaExtraKeysSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaSavedCredentialsSkipped": "{count} NyaTerm terminal auto-fill credentials are not linked to a host and were not imported",
+  "@storageImportNyaSavedCredentialsSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaProxiesSkipped": "{count} proxy profiles in the backup were not imported",
+  "@storageImportNyaProxiesSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaEntitiesSkipped": "NyaTerm data not imported: {entities}",
+  "@storageImportNyaEntitiesSkipped": {
+    "placeholders": {
+      "entities": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaRecordsInvalid": "{count} NyaTerm credential records had an invalid format and were not imported",
+  "@storageImportNyaRecordsInvalid": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaDuplicateRecords": "{count} NyaTerm credential records had duplicate IDs; the first entry was used",
+  "@storageImportNyaDuplicateRecords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

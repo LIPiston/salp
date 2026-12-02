@@ -228,6 +228,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get auxHighlightSave => '保存规则';
 
   @override
+  String get auxHighlightBuiltinTitle => '内置分类';
+
+  @override
+  String get auxHighlightBuiltinGeneral => '通用规则';
+
+  @override
+  String get auxHighlightBuiltinSpecialized => '仅命令输出';
+
+  @override
+  String get auxHighlightBuiltinRegex => '正则';
+
+  @override
+  String get auxHighlightBuiltinLiteralWords => '文本词';
+
+  @override
+  String get auxHighlightBuiltinStructured => '结构化';
+
+  @override
+  String get auxHighlightBuiltinStructuredHint =>
+      '作为结构化行解析的配色来源，应用于已识别的命令输出和提示符输入。';
+
+  @override
+  String get auxHighlightBuiltinSpecializedHint => '作为命令输出角色解析的配色来源，不单独匹配文本。';
+
+  @override
+  String get auxHighlightBuiltinHostHint => '内置分类使用全局设置；主机规则只会替换自定义规则。';
+
+  @override
   String get auxImportIncludeLocalOnly => 'Include目前仅支持本地文件目录';
 
   @override
@@ -274,7 +302,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get auxImportNyaTermInfo =>
-      '支持 NyaTerm version 1 JSON 中的 SSH/Telnet 主机。加密 .nya 备份不支持，请在来源应用转换为可读 JSON；凭据和引用需手动配置。';
+      '支持 NyaTerm version 1 JSON 及加密 .nya 备份中的 SSH/Telnet 主机。加密备份会要求输入文件密码；可读取的主机与凭据引用会映射到新主机。OTP、证书、代理、额外账户及无法解析的引用会跳过并逐项警告。已存在的主机与凭据不会被覆盖。';
 
   @override
   String get auxImportWindTermInfo =>
@@ -1502,7 +1530,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get storageImportNyaVersion =>
-      '仅支持 NyaTerm JSON version 1；加密 .nya 备份请在来源应用解锁并转换';
+      '此处仅支持可读的 NyaTerm JSON version 1；加密 .nya 备份请使用备份密码导入路径';
 
   @override
   String get storageImportUnrecognizedStructure =>
@@ -2314,7 +2342,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get filesLocalTypeOther => '其他';
 
   @override
-  String get themeSectionGeneral => '关于';
+  String get themeSectionGeneral => '常规';
 
   @override
   String get themeSectionMcp => 'MCP';
@@ -2378,7 +2406,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeSearchMcp => 'MCP 服务 客户端 agent 监听 审批 密钥';
 
   @override
-  String get themeSearchGeneral => '关于 版本 许可证 关闭 窗口 系统托盘';
+  String get themeSearchGeneral => '常规 关闭 窗口 系统托盘 关于 版本 许可证';
 
   @override
   String get themeStatusSyncLocal => '连接配置仅保存在本机';
@@ -3131,6 +3159,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get transportStatusConnecting => '连接中';
+
+  @override
+  String get connectionStepVerifyingHost => '验证主机身份';
+
+  @override
+  String get connectionStepAuthenticating => '身份认证';
+
+  @override
+  String get connectionStepOpeningShell => '正在打开会话';
 
   @override
   String get transportStatusConnected => '已连接';
@@ -4354,4 +4391,227 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get hostEditorUnsaved => '未保存';
+
+  @override
+  String get auxImportNyaPasswordTitle => '解锁 NyaTerm 备份';
+
+  @override
+  String get auxImportNyaPasswordLabel => '备份密码';
+
+  @override
+  String get auxImportNyaPasswordRequired => '请输入备份密码';
+
+  @override
+  String get auxImportNyaPasswordRetry => '密码不正确或无法打开该备份，请重试';
+
+  @override
+  String get auxImportNyaUnsupported => '该 NyaTerm 备份的格式、版本或加密参数不受支持，未导入任何内容';
+
+  @override
+  String get auxImportNyaCorrupt => '该 NyaTerm 备份已截断或损坏，未导入任何内容';
+
+  @override
+  String get auxImportNyaTooLarge => '该 NyaTerm 备份超过支持的大小限制';
+
+  @override
+  String auxImportNyaCredentialsReady(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '可导入 $count 个凭据',
+      zero: '没有可导入的凭据',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get auxImportNyaCredentialNoticeTitle => '导入保存的凭据？';
+
+  @override
+  String get auxImportNyaCredentialNotice =>
+      '该备份包含的凭据将保存到 Salp 保险库中的新主机。若启用云同步，它们可能进入 syncEntries()。已存在的主机与凭据不会被覆盖。是否继续？';
+
+  @override
+  String get auxImportNyaCredentialConfirm => '导入凭据';
+
+  @override
+  String get auxImportNyaPreviewStale => '预览后现有主机已变化，未导入任何内容；请重新预览';
+
+  @override
+  String get storageImportNyaSessionsInvalid => 'NyaTerm 快照缺少会话数据或格式无效，未导入任何内容';
+
+  @override
+  String get storageImportNyaSnapshotCorrupt => 'NyaTerm 快照数据格式无效，未导入任何内容';
+
+  @override
+  String storageImportNyaHostConflict(String context) {
+    return '$context：已存在相同 ID 或地址的主机，该主机及其凭据已跳过';
+  }
+
+  @override
+  String storageImportNyaDuplicateConnection(String context) {
+    return '$context：NyaTerm 连接 ID 重复，该主机已跳过';
+  }
+
+  @override
+  String storageImportNyaProxySkipped(String context) {
+    return '$context：该连接使用代理配置，主机已跳过；请手动配置代理';
+  }
+
+  @override
+  String storageImportNyaHostKeyAliasSkipped(String context) {
+    return '$context：该连接使用无法表达的主机密钥别名，主机已跳过';
+  }
+
+  @override
+  String storageImportNyaNetworkUnsupported(String context) {
+    return '$context：NyaTerm 网络设置不受支持，主机已跳过';
+  }
+
+  @override
+  String storageImportNyaJumpUnresolved(String context) {
+    return '$context：跳板主机缺失、不是 SSH 或已被跳过，该主机已跳过';
+  }
+
+  @override
+  String storageImportNyaJumpCycle(String context) {
+    return '$context：跳板形成循环，该主机已跳过';
+  }
+
+  @override
+  String storageImportNyaJumpInvalid(String context) {
+    return '$context：跳板路径重复或过长，该主机已跳过';
+  }
+
+  @override
+  String storageImportNyaGroupUnresolved(String context) {
+    return '$context：未找到 NyaTerm 分组，主机将以根分组导入';
+  }
+
+  @override
+  String storageImportNyaGroupInvalid(int count) {
+    return '$count 个 NyaTerm 分组关系无效，受影响主机使用根分组';
+  }
+
+  @override
+  String storageImportNyaGroupNameSanitized(int count) {
+    return '$count 个 NyaTerm 分组名称包含路径分隔符，已规范化';
+  }
+
+  @override
+  String storageImportNyaAccountMissing(String context) {
+    return '$context：未找到引用的保存账户，未导入凭据';
+  }
+
+  @override
+  String storageImportNyaAccountPasswordMissing(String context) {
+    return '$context：保存账户的密码为空或无法解密，未导入密码';
+  }
+
+  @override
+  String storageImportNyaKeyMissing(String context) {
+    return '$context：未找到引用的 SSH 密钥，未导入私钥';
+  }
+
+  @override
+  String storageImportNyaKeyDataMissing(String context) {
+    return '$context：引用的 SSH 密钥没有私钥数据，未导入私钥';
+  }
+
+  @override
+  String storageImportNyaPasswordLocked(String context) {
+    return '$context：内联密码已锁定或无法读取，未导入密码';
+  }
+
+  @override
+  String storageImportNyaPasswordUnavailable(String context) {
+    return '$context：所选认证来源没有可用密码';
+  }
+
+  @override
+  String storageImportNyaPasswordSourceUnknown(String context) {
+    return '$context：密码来源未知，未导入密码';
+  }
+
+  @override
+  String storageImportNyaUsernameSourceUnknown(String context) {
+    return '$context：用户名来源未知，已使用连接用户名';
+  }
+
+  @override
+  String storageImportNyaKeyRefIgnored(String context) {
+    return '$context：存在密钥引用但认证模式不是密钥，未导入密钥';
+  }
+
+  @override
+  String storageImportNyaOtpSkipped(String context) {
+    return '$context：OTP 认证未导入，请手动配置';
+  }
+
+  @override
+  String storageImportNyaOtpEntriesSkipped(int count) {
+    return '$count 个 OTP 条目未导入';
+  }
+
+  @override
+  String storageImportNyaCertificateSkipped(String context) {
+    return '$context：SSH 证书未导入，且未写入私钥字段';
+  }
+
+  @override
+  String storageImportNyaAgentSkipped(String context) {
+    return '$context：SSH Agent 认证未导入，请手动配置认证';
+  }
+
+  @override
+  String storageImportNyaAuthModeUnsupported(String context, String mode) {
+    return '$context：NyaTerm 认证模式 $mode 不受支持，主机已导入但没有凭据';
+  }
+
+  @override
+  String storageImportNyaAuthFieldsUnknown(String context, String fields) {
+    return '$context：未导入未知认证字段：$fields';
+  }
+
+  @override
+  String get storageImportNyaMasterKeyUnavailable =>
+      '无法用该备份解密存储的 NyaTerm 凭据；主机已导入但没有凭据';
+
+  @override
+  String get storageImportNyaSecretDecryptFailed => '部分 NyaTerm 凭据字段无法解密，未导入';
+
+  @override
+  String storageImportNyaExtraAccountsSkipped(int count) {
+    return '$count 个保存的 NyaTerm 账户未关联到已导入主机，未导入';
+  }
+
+  @override
+  String storageImportNyaExtraKeysSkipped(int count) {
+    return '$count 个保存的 NyaTerm SSH 密钥未关联到已导入主机，未导入';
+  }
+
+  @override
+  String storageImportNyaSavedCredentialsSkipped(int count) {
+    return '$count 个 NyaTerm 终端自动填充凭据未关联主机，未导入';
+  }
+
+  @override
+  String storageImportNyaProxiesSkipped(int count) {
+    return '$count 个备份中的代理配置未导入';
+  }
+
+  @override
+  String storageImportNyaEntitiesSkipped(String entities) {
+    return '未导入的 NyaTerm 数据：$entities';
+  }
+
+  @override
+  String storageImportNyaRecordsInvalid(int count) {
+    return '$count 个 NyaTerm 凭据记录格式无效，未导入';
+  }
+
+  @override
+  String storageImportNyaDuplicateRecords(int count) {
+    return '$count 个 NyaTerm 凭据记录 ID 重复，已使用第一条';
+  }
 }

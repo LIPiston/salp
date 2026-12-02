@@ -513,6 +513,60 @@ abstract class AppLocalizations {
   /// **'Save rules'**
   String get auxHighlightSave;
 
+  /// No description provided for @auxHighlightBuiltinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in categories'**
+  String get auxHighlightBuiltinTitle;
+
+  /// No description provided for @auxHighlightBuiltinGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General rules'**
+  String get auxHighlightBuiltinGeneral;
+
+  /// No description provided for @auxHighlightBuiltinSpecialized.
+  ///
+  /// In en, this message translates to:
+  /// **'Command-output only'**
+  String get auxHighlightBuiltinSpecialized;
+
+  /// No description provided for @auxHighlightBuiltinRegex.
+  ///
+  /// In en, this message translates to:
+  /// **'Regex'**
+  String get auxHighlightBuiltinRegex;
+
+  /// No description provided for @auxHighlightBuiltinLiteralWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Literal words'**
+  String get auxHighlightBuiltinLiteralWords;
+
+  /// No description provided for @auxHighlightBuiltinStructured.
+  ///
+  /// In en, this message translates to:
+  /// **'Structured'**
+  String get auxHighlightBuiltinStructured;
+
+  /// No description provided for @auxHighlightBuiltinStructuredHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour source for the structured line parser; applied to recognised command output and prompt input.'**
+  String get auxHighlightBuiltinStructuredHint;
+
+  /// No description provided for @auxHighlightBuiltinSpecializedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour source for command-output role parsing; it does not match text on its own.'**
+  String get auxHighlightBuiltinSpecializedHint;
+
+  /// No description provided for @auxHighlightBuiltinHostHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in categories use the global settings; per-host rules only replace custom rules.'**
+  String get auxHighlightBuiltinHostHint;
+
   /// No description provided for @auxImportIncludeLocalOnly.
   ///
   /// In en, this message translates to:
@@ -600,7 +654,7 @@ abstract class AppLocalizations {
   /// No description provided for @auxImportNyaTermInfo.
   ///
   /// In en, this message translates to:
-  /// **'Supports SSH/Telnet hosts from NyaTerm version 1 JSON. Encrypted .nya backups are not supported; convert them to readable JSON in the source app. Credentials and references must be configured manually.'**
+  /// **'Supports SSH/Telnet hosts from NyaTerm version 1 JSON and encrypted .nya backups. Encrypted backups ask for the file password; readable host and credential references are mapped to the new hosts. OTP, certificates, proxies, extra accounts and unresolved references are skipped with warnings. Existing hosts and credentials are not overwritten.'**
   String get auxImportNyaTermInfo;
 
   /// No description provided for @auxImportWindTermInfo.
@@ -2811,7 +2865,7 @@ abstract class AppLocalizations {
   /// No description provided for @storageImportNyaVersion.
   ///
   /// In en, this message translates to:
-  /// **'Only NyaTerm JSON version 1 is supported; unlock encrypted .nya backups in the source app and convert them'**
+  /// **'Only readable NyaTerm JSON version 1 is supported here; encrypted .nya backups use the backup password import path'**
   String get storageImportNyaVersion;
 
   /// No description provided for @storageImportUnrecognizedStructure.
@@ -4299,7 +4353,7 @@ abstract class AppLocalizations {
   /// No description provided for @themeSectionGeneral.
   ///
   /// In en, this message translates to:
-  /// **'About'**
+  /// **'General'**
   String get themeSectionGeneral;
 
   /// No description provided for @themeSectionMcp.
@@ -4425,7 +4479,7 @@ abstract class AppLocalizations {
   /// No description provided for @themeSearchGeneral.
   ///
   /// In en, this message translates to:
-  /// **'about version license close window system tray'**
+  /// **'general close window system tray about version license'**
   String get themeSearchGeneral;
 
   /// No description provided for @themeStatusSyncLocal.
@@ -5825,6 +5879,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connecting'**
   String get transportStatusConnecting;
+
+  /// Connection progress step while the host identity is confirmed. Never includes the fingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying host identity'**
+  String get connectionStepVerifyingHost;
+
+  /// Connection progress step while credentials are being verified. Never includes the credential.
+  ///
+  /// In en, this message translates to:
+  /// **'Authenticating'**
+  String get connectionStepAuthenticating;
+
+  /// Connection progress step while the terminal or transport session opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening session'**
+  String get connectionStepOpeningShell;
 
   /// Session status after the transport opens.
   ///
@@ -8038,6 +8110,300 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unsaved'**
   String get hostEditorUnsaved;
+
+  /// No description provided for @auxImportNyaPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock NyaTerm backup'**
+  String get auxImportNyaPasswordTitle;
+
+  /// No description provided for @auxImportNyaPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup password'**
+  String get auxImportNyaPasswordLabel;
+
+  /// No description provided for @auxImportNyaPasswordRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the backup password'**
+  String get auxImportNyaPasswordRequired;
+
+  /// No description provided for @auxImportNyaPasswordRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'The password is incorrect or this backup cannot be opened. Try again.'**
+  String get auxImportNyaPasswordRetry;
+
+  /// No description provided for @auxImportNyaUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This NyaTerm backup uses an unsupported format, version, or encryption parameter; nothing was imported'**
+  String get auxImportNyaUnsupported;
+
+  /// No description provided for @auxImportNyaCorrupt.
+  ///
+  /// In en, this message translates to:
+  /// **'This NyaTerm backup is truncated or corrupt; nothing was imported'**
+  String get auxImportNyaCorrupt;
+
+  /// No description provided for @auxImportNyaTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This NyaTerm backup exceeds the supported size limit'**
+  String get auxImportNyaTooLarge;
+
+  /// No description provided for @auxImportNyaCredentialsReady.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No credentials to import} one{1 credential will be imported} other{{count} credentials will be imported}}'**
+  String auxImportNyaCredentialsReady(int count);
+
+  /// No description provided for @auxImportNyaCredentialNoticeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import saved credentials?'**
+  String get auxImportNyaCredentialNoticeTitle;
+
+  /// No description provided for @auxImportNyaCredentialNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup contains credentials that will be stored in the Salp vault for the new hosts. If cloud sync is enabled, they may be included in syncEntries(). Existing hosts and credentials are not overwritten. Continue?'**
+  String get auxImportNyaCredentialNotice;
+
+  /// No description provided for @auxImportNyaCredentialConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Import credentials'**
+  String get auxImportNyaCredentialConfirm;
+
+  /// No description provided for @auxImportNyaPreviewStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing hosts changed after the preview; nothing was imported. Preview again.'**
+  String get auxImportNyaPreviewStale;
+
+  /// No description provided for @storageImportNyaSessionsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'NyaTerm snapshot sessions are missing or invalid; nothing was imported'**
+  String get storageImportNyaSessionsInvalid;
+
+  /// No description provided for @storageImportNyaSnapshotCorrupt.
+  ///
+  /// In en, this message translates to:
+  /// **'NyaTerm snapshot data is malformed; nothing was imported'**
+  String get storageImportNyaSnapshotCorrupt;
+
+  /// No description provided for @storageImportNyaHostConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: a host with the same ID or address already exists; the host and its credential were skipped'**
+  String storageImportNyaHostConflict(String context);
+
+  /// No description provided for @storageImportNyaDuplicateConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: duplicate NyaTerm connection ID; the host was skipped'**
+  String storageImportNyaDuplicateConnection(String context);
+
+  /// No description provided for @storageImportNyaProxySkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: the connection uses a proxy profile; the host was skipped — configure the proxy manually'**
+  String storageImportNyaProxySkipped(String context);
+
+  /// No description provided for @storageImportNyaHostKeyAliasSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: the connection uses an SSH host-key alias that cannot be represented; the host was skipped'**
+  String storageImportNyaHostKeyAliasSkipped(String context);
+
+  /// No description provided for @storageImportNyaNetworkUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: unsupported NyaTerm network settings; the host was skipped'**
+  String storageImportNyaNetworkUnsupported(String context);
+
+  /// No description provided for @storageImportNyaJumpUnresolved.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: the jump host is missing, is not SSH, or was skipped; the host was skipped'**
+  String storageImportNyaJumpUnresolved(String context);
+
+  /// No description provided for @storageImportNyaJumpCycle.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: jump hosts form a cycle; the host was skipped'**
+  String storageImportNyaJumpCycle(String context);
+
+  /// No description provided for @storageImportNyaJumpInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: jump path is duplicated or too long; the host was skipped'**
+  String storageImportNyaJumpInvalid(String context);
+
+  /// No description provided for @storageImportNyaGroupUnresolved.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: the NyaTerm group was not found; the host is imported without a group'**
+  String storageImportNyaGroupUnresolved(String context);
+
+  /// No description provided for @storageImportNyaGroupInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} NyaTerm group relationships were invalid; affected hosts use the root group'**
+  String storageImportNyaGroupInvalid(int count);
+
+  /// No description provided for @storageImportNyaGroupNameSanitized.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} NyaTerm group names contained a path separator and were normalized'**
+  String storageImportNyaGroupNameSanitized(int count);
+
+  /// No description provided for @storageImportNyaAccountMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: the referenced saved account was not found; no credential was imported'**
+  String storageImportNyaAccountMissing(String context);
+
+  /// No description provided for @storageImportNyaAccountPasswordMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: the saved account password is empty or could not be decrypted; no password was imported'**
+  String storageImportNyaAccountPasswordMissing(String context);
+
+  /// No description provided for @storageImportNyaKeyMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: the referenced SSH key was not found; no private key was imported'**
+  String storageImportNyaKeyMissing(String context);
+
+  /// No description provided for @storageImportNyaKeyDataMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: the referenced SSH key has no private key data; no private key was imported'**
+  String storageImportNyaKeyDataMissing(String context);
+
+  /// No description provided for @storageImportNyaPasswordLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: the inline password is locked or unreadable; no password was imported'**
+  String storageImportNyaPasswordLocked(String context);
+
+  /// No description provided for @storageImportNyaPasswordUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: no usable password was found for the selected authentication source'**
+  String storageImportNyaPasswordUnavailable(String context);
+
+  /// No description provided for @storageImportNyaPasswordSourceUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: unknown password source; no password was imported'**
+  String storageImportNyaPasswordSourceUnknown(String context);
+
+  /// No description provided for @storageImportNyaUsernameSourceUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: unknown username source; the connection username was used'**
+  String storageImportNyaUsernameSourceUnknown(String context);
+
+  /// No description provided for @storageImportNyaKeyRefIgnored.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: a key reference is present but the authentication mode is not key; the key was not imported'**
+  String storageImportNyaKeyRefIgnored(String context);
+
+  /// No description provided for @storageImportNyaOtpSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: OTP authentication is not imported; configure it manually'**
+  String storageImportNyaOtpSkipped(String context);
+
+  /// No description provided for @storageImportNyaOtpEntriesSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} OTP entries in the backup were not imported'**
+  String storageImportNyaOtpEntriesSkipped(int count);
+
+  /// No description provided for @storageImportNyaCertificateSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: the SSH certificate is not imported and was not written as a private key'**
+  String storageImportNyaCertificateSkipped(String context);
+
+  /// No description provided for @storageImportNyaAgentSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: SSH agent authentication is not imported; configure authentication manually'**
+  String storageImportNyaAgentSkipped(String context);
+
+  /// No description provided for @storageImportNyaAuthModeUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: NyaTerm authentication mode {mode} is not supported; the host was imported without credentials'**
+  String storageImportNyaAuthModeUnsupported(String context, String mode);
+
+  /// No description provided for @storageImportNyaAuthFieldsUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'{context}: unknown authentication fields were not imported: {fields}'**
+  String storageImportNyaAuthFieldsUnknown(String context, String fields);
+
+  /// No description provided for @storageImportNyaMasterKeyUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored NyaTerm credentials could not be decrypted with this backup; hosts were imported without credentials'**
+  String get storageImportNyaMasterKeyUnavailable;
+
+  /// No description provided for @storageImportNyaSecretDecryptFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Some NyaTerm credential fields could not be decrypted; they were not imported'**
+  String get storageImportNyaSecretDecryptFailed;
+
+  /// No description provided for @storageImportNyaExtraAccountsSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} saved NyaTerm accounts are not linked to imported hosts and were not imported'**
+  String storageImportNyaExtraAccountsSkipped(int count);
+
+  /// No description provided for @storageImportNyaExtraKeysSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} saved NyaTerm SSH keys are not linked to imported hosts and were not imported'**
+  String storageImportNyaExtraKeysSkipped(int count);
+
+  /// No description provided for @storageImportNyaSavedCredentialsSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} NyaTerm terminal auto-fill credentials are not linked to a host and were not imported'**
+  String storageImportNyaSavedCredentialsSkipped(int count);
+
+  /// No description provided for @storageImportNyaProxiesSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} proxy profiles in the backup were not imported'**
+  String storageImportNyaProxiesSkipped(int count);
+
+  /// No description provided for @storageImportNyaEntitiesSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'NyaTerm data not imported: {entities}'**
+  String storageImportNyaEntitiesSkipped(String entities);
+
+  /// No description provided for @storageImportNyaRecordsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} NyaTerm credential records had an invalid format and were not imported'**
+  String storageImportNyaRecordsInvalid(int count);
+
+  /// No description provided for @storageImportNyaDuplicateRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} NyaTerm credential records had duplicate IDs; the first entry was used'**
+  String storageImportNyaDuplicateRecords(int count);
 }
 
 class _AppLocalizationsDelegate

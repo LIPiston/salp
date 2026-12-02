@@ -243,6 +243,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auxHighlightSave => 'Save rules';
 
   @override
+  String get auxHighlightBuiltinTitle => 'Built-in categories';
+
+  @override
+  String get auxHighlightBuiltinGeneral => 'General rules';
+
+  @override
+  String get auxHighlightBuiltinSpecialized => 'Command-output only';
+
+  @override
+  String get auxHighlightBuiltinRegex => 'Regex';
+
+  @override
+  String get auxHighlightBuiltinLiteralWords => 'Literal words';
+
+  @override
+  String get auxHighlightBuiltinStructured => 'Structured';
+
+  @override
+  String get auxHighlightBuiltinStructuredHint =>
+      'Colour source for the structured line parser; applied to recognised command output and prompt input.';
+
+  @override
+  String get auxHighlightBuiltinSpecializedHint =>
+      'Colour source for command-output role parsing; it does not match text on its own.';
+
+  @override
+  String get auxHighlightBuiltinHostHint =>
+      'Built-in categories use the global settings; per-host rules only replace custom rules.';
+
+  @override
   String get auxImportIncludeLocalOnly =>
       'Include is currently supported only for local file directories';
 
@@ -295,7 +325,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auxImportNyaTermInfo =>
-      'Supports SSH/Telnet hosts from NyaTerm version 1 JSON. Encrypted .nya backups are not supported; convert them to readable JSON in the source app. Credentials and references must be configured manually.';
+      'Supports SSH/Telnet hosts from NyaTerm version 1 JSON and encrypted .nya backups. Encrypted backups ask for the file password; readable host and credential references are mapped to the new hosts. OTP, certificates, proxies, extra accounts and unresolved references are skipped with warnings. Existing hosts and credentials are not overwritten.';
 
   @override
   String get auxImportWindTermInfo =>
@@ -1629,7 +1659,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageImportNyaVersion =>
-      'Only NyaTerm JSON version 1 is supported; unlock encrypted .nya backups in the source app and convert them';
+      'Only readable NyaTerm JSON version 1 is supported here; encrypted .nya backups use the backup password import path';
 
   @override
   String get storageImportUnrecognizedStructure =>
@@ -2518,7 +2548,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filesLocalTypeOther => 'Other';
 
   @override
-  String get themeSectionGeneral => 'About';
+  String get themeSectionGeneral => 'General';
 
   @override
   String get themeSectionMcp => 'MCP';
@@ -2586,7 +2616,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeSearchGeneral =>
-      'about version license close window system tray';
+      'general close window system tray about version license';
 
   @override
   String get themeStatusSyncLocal =>
@@ -3425,6 +3455,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transportStatusConnecting => 'Connecting';
+
+  @override
+  String get connectionStepVerifyingHost => 'Verifying host identity';
+
+  @override
+  String get connectionStepAuthenticating => 'Authenticating';
+
+  @override
+  String get connectionStepOpeningShell => 'Opening session';
 
   @override
   String get transportStatusConnected => 'Connected';
@@ -4729,4 +4768,236 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hostEditorUnsaved => 'Unsaved';
+
+  @override
+  String get auxImportNyaPasswordTitle => 'Unlock NyaTerm backup';
+
+  @override
+  String get auxImportNyaPasswordLabel => 'Backup password';
+
+  @override
+  String get auxImportNyaPasswordRequired => 'Enter the backup password';
+
+  @override
+  String get auxImportNyaPasswordRetry =>
+      'The password is incorrect or this backup cannot be opened. Try again.';
+
+  @override
+  String get auxImportNyaUnsupported =>
+      'This NyaTerm backup uses an unsupported format, version, or encryption parameter; nothing was imported';
+
+  @override
+  String get auxImportNyaCorrupt =>
+      'This NyaTerm backup is truncated or corrupt; nothing was imported';
+
+  @override
+  String get auxImportNyaTooLarge =>
+      'This NyaTerm backup exceeds the supported size limit';
+
+  @override
+  String auxImportNyaCredentialsReady(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count credentials will be imported',
+      one: '1 credential will be imported',
+      zero: 'No credentials to import',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get auxImportNyaCredentialNoticeTitle => 'Import saved credentials?';
+
+  @override
+  String get auxImportNyaCredentialNotice =>
+      'This backup contains credentials that will be stored in the Salp vault for the new hosts. If cloud sync is enabled, they may be included in syncEntries(). Existing hosts and credentials are not overwritten. Continue?';
+
+  @override
+  String get auxImportNyaCredentialConfirm => 'Import credentials';
+
+  @override
+  String get auxImportNyaPreviewStale =>
+      'Existing hosts changed after the preview; nothing was imported. Preview again.';
+
+  @override
+  String get storageImportNyaSessionsInvalid =>
+      'NyaTerm snapshot sessions are missing or invalid; nothing was imported';
+
+  @override
+  String get storageImportNyaSnapshotCorrupt =>
+      'NyaTerm snapshot data is malformed; nothing was imported';
+
+  @override
+  String storageImportNyaHostConflict(String context) {
+    return '$context: a host with the same ID or address already exists; the host and its credential were skipped';
+  }
+
+  @override
+  String storageImportNyaDuplicateConnection(String context) {
+    return '$context: duplicate NyaTerm connection ID; the host was skipped';
+  }
+
+  @override
+  String storageImportNyaProxySkipped(String context) {
+    return '$context: the connection uses a proxy profile; the host was skipped — configure the proxy manually';
+  }
+
+  @override
+  String storageImportNyaHostKeyAliasSkipped(String context) {
+    return '$context: the connection uses an SSH host-key alias that cannot be represented; the host was skipped';
+  }
+
+  @override
+  String storageImportNyaNetworkUnsupported(String context) {
+    return '$context: unsupported NyaTerm network settings; the host was skipped';
+  }
+
+  @override
+  String storageImportNyaJumpUnresolved(String context) {
+    return '$context: the jump host is missing, is not SSH, or was skipped; the host was skipped';
+  }
+
+  @override
+  String storageImportNyaJumpCycle(String context) {
+    return '$context: jump hosts form a cycle; the host was skipped';
+  }
+
+  @override
+  String storageImportNyaJumpInvalid(String context) {
+    return '$context: jump path is duplicated or too long; the host was skipped';
+  }
+
+  @override
+  String storageImportNyaGroupUnresolved(String context) {
+    return '$context: the NyaTerm group was not found; the host is imported without a group';
+  }
+
+  @override
+  String storageImportNyaGroupInvalid(int count) {
+    return '$count NyaTerm group relationships were invalid; affected hosts use the root group';
+  }
+
+  @override
+  String storageImportNyaGroupNameSanitized(int count) {
+    return '$count NyaTerm group names contained a path separator and were normalized';
+  }
+
+  @override
+  String storageImportNyaAccountMissing(String context) {
+    return '$context: the referenced saved account was not found; no credential was imported';
+  }
+
+  @override
+  String storageImportNyaAccountPasswordMissing(String context) {
+    return '$context: the saved account password is empty or could not be decrypted; no password was imported';
+  }
+
+  @override
+  String storageImportNyaKeyMissing(String context) {
+    return '$context: the referenced SSH key was not found; no private key was imported';
+  }
+
+  @override
+  String storageImportNyaKeyDataMissing(String context) {
+    return '$context: the referenced SSH key has no private key data; no private key was imported';
+  }
+
+  @override
+  String storageImportNyaPasswordLocked(String context) {
+    return '$context: the inline password is locked or unreadable; no password was imported';
+  }
+
+  @override
+  String storageImportNyaPasswordUnavailable(String context) {
+    return '$context: no usable password was found for the selected authentication source';
+  }
+
+  @override
+  String storageImportNyaPasswordSourceUnknown(String context) {
+    return '$context: unknown password source; no password was imported';
+  }
+
+  @override
+  String storageImportNyaUsernameSourceUnknown(String context) {
+    return '$context: unknown username source; the connection username was used';
+  }
+
+  @override
+  String storageImportNyaKeyRefIgnored(String context) {
+    return '$context: a key reference is present but the authentication mode is not key; the key was not imported';
+  }
+
+  @override
+  String storageImportNyaOtpSkipped(String context) {
+    return '$context: OTP authentication is not imported; configure it manually';
+  }
+
+  @override
+  String storageImportNyaOtpEntriesSkipped(int count) {
+    return '$count OTP entries in the backup were not imported';
+  }
+
+  @override
+  String storageImportNyaCertificateSkipped(String context) {
+    return '$context: the SSH certificate is not imported and was not written as a private key';
+  }
+
+  @override
+  String storageImportNyaAgentSkipped(String context) {
+    return '$context: SSH agent authentication is not imported; configure authentication manually';
+  }
+
+  @override
+  String storageImportNyaAuthModeUnsupported(String context, String mode) {
+    return '$context: NyaTerm authentication mode $mode is not supported; the host was imported without credentials';
+  }
+
+  @override
+  String storageImportNyaAuthFieldsUnknown(String context, String fields) {
+    return '$context: unknown authentication fields were not imported: $fields';
+  }
+
+  @override
+  String get storageImportNyaMasterKeyUnavailable =>
+      'Stored NyaTerm credentials could not be decrypted with this backup; hosts were imported without credentials';
+
+  @override
+  String get storageImportNyaSecretDecryptFailed =>
+      'Some NyaTerm credential fields could not be decrypted; they were not imported';
+
+  @override
+  String storageImportNyaExtraAccountsSkipped(int count) {
+    return '$count saved NyaTerm accounts are not linked to imported hosts and were not imported';
+  }
+
+  @override
+  String storageImportNyaExtraKeysSkipped(int count) {
+    return '$count saved NyaTerm SSH keys are not linked to imported hosts and were not imported';
+  }
+
+  @override
+  String storageImportNyaSavedCredentialsSkipped(int count) {
+    return '$count NyaTerm terminal auto-fill credentials are not linked to a host and were not imported';
+  }
+
+  @override
+  String storageImportNyaProxiesSkipped(int count) {
+    return '$count proxy profiles in the backup were not imported';
+  }
+
+  @override
+  String storageImportNyaEntitiesSkipped(String entities) {
+    return 'NyaTerm data not imported: $entities';
+  }
+
+  @override
+  String storageImportNyaRecordsInvalid(int count) {
+    return '$count NyaTerm credential records had an invalid format and were not imported';
+  }
+
+  @override
+  String storageImportNyaDuplicateRecords(int count) {
+    return '$count NyaTerm credential records had duplicate IDs; the first entry was used';
+  }
 }

@@ -90,6 +90,15 @@
   "auxHighlightColorPurple": "紫",
   "auxHighlightAddPreview": "添加并预览",
   "auxHighlightSave": "保存规则",
+  "auxHighlightBuiltinTitle": "内置分类",
+  "auxHighlightBuiltinGeneral": "通用规则",
+  "auxHighlightBuiltinSpecialized": "仅命令输出",
+  "auxHighlightBuiltinRegex": "正则",
+  "auxHighlightBuiltinLiteralWords": "文本词",
+  "auxHighlightBuiltinStructured": "结构化",
+  "auxHighlightBuiltinStructuredHint": "作为结构化行解析的配色来源，应用于已识别的命令输出和提示符输入。",
+  "auxHighlightBuiltinSpecializedHint": "作为命令输出角色解析的配色来源，不单独匹配文本。",
+  "auxHighlightBuiltinHostHint": "内置分类使用全局设置；主机规则只会替换自定义规则。",
   "auxImportIncludeLocalOnly": "Include目前仅支持本地文件目录",
   "auxImportChooseScopeFailed": "选择目录失败或授权已失效",
   "auxImportWindowClosed": "窗口已关闭",
@@ -111,7 +120,7 @@
   "auxImportIncludeInfo": "只展开文件顶部Include；相对路径及~/以所选目录为根，常规用户配置选择.ssh目录。条件Include、越界或循环会停止预览。",
   "auxImportChooseFile": "选择配置文件",
   "auxImportInfo": "仅导入预览中列出的主机字段。密码和私钥不会自动读取；同名主机保留双方。",
-  "auxImportNyaTermInfo": "支持 NyaTerm version 1 JSON 中的 SSH/Telnet 主机。加密 .nya 备份不支持，请在来源应用转换为可读 JSON；凭据和引用需手动配置。",
+  "auxImportNyaTermInfo": "支持 NyaTerm version 1 JSON 及加密 .nya 备份中的 SSH/Telnet 主机。加密备份会要求输入文件密码；可读取的主机与凭据引用会映射到新主机。OTP、证书、代理、额外账户及无法解析的引用会跳过并逐项警告。已存在的主机与凭据不会被覆盖。",
   "auxImportWindTermInfo": "支持 WindTerm user.sessions 中的 SSH/Telnet 主机。加密登录信息和凭据引用需手动配置。",
   "auxImportHostsReady": "{count, plural, =0{没有可导入的主机} other{{count} 台主机可以导入}}",
   "@auxImportHostsReady": {
@@ -878,7 +887,7 @@
     }
   },
   "storageImportUnsupportedFormat": "未支持的导入格式",
-  "storageImportNyaVersion": "仅支持 NyaTerm JSON version 1；加密 .nya 备份请在来源应用解锁并转换",
+  "storageImportNyaVersion": "此处仅支持可读的 NyaTerm JSON version 1；加密 .nya 备份请使用备份密码导入路径",
   "storageImportUnrecognizedStructure": "未识别的配置结构；需要 sessions/hosts 数组",
   "storageImportCredentialsNotImported": "来源中的凭据库和引用未导入；密码、私钥和口令请手动配置。不会读取引用的本地文件。",
   "storageImportRootGroupsSkipped": "根级 groups 独立分组未导入（包括空分组）；仅保留会话中声明的分组路径。",
@@ -1342,7 +1351,7 @@
   "filesLocalTypeFile": "文件",
   "filesLocalTypeLink": "链接",
   "filesLocalTypeOther": "其他",
-  "themeSectionGeneral": "关于",
+  "themeSectionGeneral": "常规",
   "themeSectionMcp": "MCP",
   "themeSectionAppearance": "外观",
   "themeSectionTerminal": "终端",
@@ -1363,7 +1372,7 @@
   "themeSearchSecurity": "安全 主密码 锁定 敏感操作 身份核验",
   "themeSearchSync": "同步 WebDAV 备份",
   "themeSearchMcp": "MCP 服务 客户端 agent 监听 审批 密钥",
-  "themeSearchGeneral": "关于 版本 许可证 关闭 窗口 系统托盘",
+  "themeSearchGeneral": "常规 关闭 窗口 系统托盘 关于 版本 许可证",
   "themeStatusSyncLocal": "连接配置仅保存在本机",
   "themeStatusSaveFailed": "未保存，已恢复上一值",
   "themeStatusSaving": "正在保存…",
@@ -1761,6 +1770,18 @@
   "transportStatusConnecting": "连接中",
   "@transportStatusConnecting": {
     "description": "Session status while a transport is opening."
+  },
+  "connectionStepVerifyingHost": "验证主机身份",
+  "@connectionStepVerifyingHost": {
+    "description": "Connection progress step while the host identity is confirmed. Never includes the fingerprint."
+  },
+  "connectionStepAuthenticating": "身份认证",
+  "@connectionStepAuthenticating": {
+    "description": "Connection progress step while credentials are being verified. Never includes the credential."
+  },
+  "connectionStepOpeningShell": "正在打开会话",
+  "@connectionStepOpeningShell": {
+    "description": "Connection progress step while the terminal or transport session opens."
   },
   "transportStatusConnected": "已连接",
   "@transportStatusConnected": {
@@ -2911,5 +2932,298 @@
   "hostEditorSaving": "正在保存…",
   "hostEditorSaveHost": "保存主机",
   "hostEditorSaveAndConnect": "保存并连接",
-  "hostEditorUnsaved": "未保存"
+  "hostEditorUnsaved": "未保存",
+  "auxImportNyaPasswordTitle": "解锁 NyaTerm 备份",
+  "auxImportNyaPasswordLabel": "备份密码",
+  "auxImportNyaPasswordRequired": "请输入备份密码",
+  "auxImportNyaPasswordRetry": "密码不正确或无法打开该备份，请重试",
+  "auxImportNyaUnsupported": "该 NyaTerm 备份的格式、版本或加密参数不受支持，未导入任何内容",
+  "auxImportNyaCorrupt": "该 NyaTerm 备份已截断或损坏，未导入任何内容",
+  "auxImportNyaTooLarge": "该 NyaTerm 备份超过支持的大小限制",
+  "auxImportNyaCredentialsReady": "{count, plural, =0{没有可导入的凭据} other{可导入 {count} 个凭据}}",
+  "@auxImportNyaCredentialsReady": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auxImportNyaCredentialNoticeTitle": "导入保存的凭据？",
+  "auxImportNyaCredentialNotice": "该备份包含的凭据将保存到 Salp 保险库中的新主机。若启用云同步，它们可能进入 syncEntries()。已存在的主机与凭据不会被覆盖。是否继续？",
+  "auxImportNyaCredentialConfirm": "导入凭据",
+  "auxImportNyaPreviewStale": "预览后现有主机已变化，未导入任何内容；请重新预览",
+  "storageImportNyaSessionsInvalid": "NyaTerm 快照缺少会话数据或格式无效，未导入任何内容",
+  "storageImportNyaSnapshotCorrupt": "NyaTerm 快照数据格式无效，未导入任何内容",
+  "storageImportNyaHostConflict": "{context}：已存在相同 ID 或地址的主机，该主机及其凭据已跳过",
+  "@storageImportNyaHostConflict": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaDuplicateConnection": "{context}：NyaTerm 连接 ID 重复，该主机已跳过",
+  "@storageImportNyaDuplicateConnection": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaProxySkipped": "{context}：该连接使用代理配置，主机已跳过；请手动配置代理",
+  "@storageImportNyaProxySkipped": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaHostKeyAliasSkipped": "{context}：该连接使用无法表达的主机密钥别名，主机已跳过",
+  "@storageImportNyaHostKeyAliasSkipped": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaNetworkUnsupported": "{context}：NyaTerm 网络设置不受支持，主机已跳过",
+  "@storageImportNyaNetworkUnsupported": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaJumpUnresolved": "{context}：跳板主机缺失、不是 SSH 或已被跳过，该主机已跳过",
+  "@storageImportNyaJumpUnresolved": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaJumpCycle": "{context}：跳板形成循环，该主机已跳过",
+  "@storageImportNyaJumpCycle": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaJumpInvalid": "{context}：跳板路径重复或过长，该主机已跳过",
+  "@storageImportNyaJumpInvalid": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaGroupUnresolved": "{context}：未找到 NyaTerm 分组，主机将以根分组导入",
+  "@storageImportNyaGroupUnresolved": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaGroupInvalid": "{count} 个 NyaTerm 分组关系无效，受影响主机使用根分组",
+  "@storageImportNyaGroupInvalid": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaGroupNameSanitized": "{count} 个 NyaTerm 分组名称包含路径分隔符，已规范化",
+  "@storageImportNyaGroupNameSanitized": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaAccountMissing": "{context}：未找到引用的保存账户，未导入凭据",
+  "@storageImportNyaAccountMissing": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaAccountPasswordMissing": "{context}：保存账户的密码为空或无法解密，未导入密码",
+  "@storageImportNyaAccountPasswordMissing": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaKeyMissing": "{context}：未找到引用的 SSH 密钥，未导入私钥",
+  "@storageImportNyaKeyMissing": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaKeyDataMissing": "{context}：引用的 SSH 密钥没有私钥数据，未导入私钥",
+  "@storageImportNyaKeyDataMissing": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaPasswordLocked": "{context}：内联密码已锁定或无法读取，未导入密码",
+  "@storageImportNyaPasswordLocked": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaPasswordUnavailable": "{context}：所选认证来源没有可用密码",
+  "@storageImportNyaPasswordUnavailable": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaPasswordSourceUnknown": "{context}：密码来源未知，未导入密码",
+  "@storageImportNyaPasswordSourceUnknown": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaUsernameSourceUnknown": "{context}：用户名来源未知，已使用连接用户名",
+  "@storageImportNyaUsernameSourceUnknown": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaKeyRefIgnored": "{context}：存在密钥引用但认证模式不是密钥，未导入密钥",
+  "@storageImportNyaKeyRefIgnored": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaOtpSkipped": "{context}：OTP 认证未导入，请手动配置",
+  "@storageImportNyaOtpSkipped": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaOtpEntriesSkipped": "{count} 个 OTP 条目未导入",
+  "@storageImportNyaOtpEntriesSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaCertificateSkipped": "{context}：SSH 证书未导入，且未写入私钥字段",
+  "@storageImportNyaCertificateSkipped": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaAgentSkipped": "{context}：SSH Agent 认证未导入，请手动配置认证",
+  "@storageImportNyaAgentSkipped": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaAuthModeUnsupported": "{context}：NyaTerm 认证模式 {mode} 不受支持，主机已导入但没有凭据",
+  "@storageImportNyaAuthModeUnsupported": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      },
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaAuthFieldsUnknown": "{context}：未导入未知认证字段：{fields}",
+  "@storageImportNyaAuthFieldsUnknown": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      },
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaMasterKeyUnavailable": "无法用该备份解密存储的 NyaTerm 凭据；主机已导入但没有凭据",
+  "storageImportNyaSecretDecryptFailed": "部分 NyaTerm 凭据字段无法解密，未导入",
+  "storageImportNyaExtraAccountsSkipped": "{count} 个保存的 NyaTerm 账户未关联到已导入主机，未导入",
+  "@storageImportNyaExtraAccountsSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaExtraKeysSkipped": "{count} 个保存的 NyaTerm SSH 密钥未关联到已导入主机，未导入",
+  "@storageImportNyaExtraKeysSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaSavedCredentialsSkipped": "{count} 个 NyaTerm 终端自动填充凭据未关联主机，未导入",
+  "@storageImportNyaSavedCredentialsSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaProxiesSkipped": "{count} 个备份中的代理配置未导入",
+  "@storageImportNyaProxiesSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaEntitiesSkipped": "未导入的 NyaTerm 数据：{entities}",
+  "@storageImportNyaEntitiesSkipped": {
+    "placeholders": {
+      "entities": {
+        "type": "String"
+      }
+    }
+  },
+  "storageImportNyaRecordsInvalid": "{count} 个 NyaTerm 凭据记录格式无效，未导入",
+  "@storageImportNyaRecordsInvalid": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageImportNyaDuplicateRecords": "{count} 个 NyaTerm 凭据记录 ID 重复，已使用第一条",
+  "@storageImportNyaDuplicateRecords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
