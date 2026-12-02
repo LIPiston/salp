@@ -152,6 +152,7 @@ class McpServer extends ChangeNotifier {
   _AuditRun? _audit;
   bool _starting = false;
   Future<void>? _closing;
+  Future<void>? _closed;
   final _sessions = <String, _OwnedSession>{};
   final _clients =
       <String, ({McpClientIdentity identity, String token, int authority})>{};
@@ -162,6 +163,18 @@ class McpServer extends ChangeNotifier {
   Set<String> _allowedAuthorities = {}, _allowedOrigins = {};
   String get url => running ? _url : '';
   bool get running => _server != null;
+
+  /// Completes when the current [close] call finishes, or with the result of
+  /// the most recent completed [close] call when none is in flight.
+  ///
+  /// Releasing the listener, audit log or owned sessions can fail. This future
+  /// then completes with that error instead of reporting a successful release,
+  /// and a later read observes the same failed attempt. A failed attempt is
+  /// terminal: the handles are detached before the asynchronous release, so a
+  /// later [close] cannot retry them and returns the same failure. Callers that
+  /// must know whether cleanup succeeded have to await it and handle the error.
+  /// `running == false` only means new requests are refused.
+  Future<void> get closed => _closing ?? _closed ?? Future<void>.value();
 
   Future<void> start({
     int port = 0,
@@ -192,6 +205,7 @@ class McpServer extends ChangeNotifier {
     final hosts = config.effectiveHosts;
     final epoch = ++_epoch, authority = repository.epoch;
     repository.checkAuthority(authority);
+    _closed = null;
     _starting = true;
     _AuditRun? audit;
     HttpServer? listener;
@@ -813,6 +827,7 @@ class McpServer extends ChangeNotifier {
 
   Future<void> close() {
     if (_closing != null) return _closing!;
+    if (_closed != null) return _closed!;
     _epoch++;
     final server = _server, audit = _audit;
     final sessions = _sessions.values.toList();
@@ -825,11 +840,16 @@ class McpServer extends ChangeNotifier {
       if (audit != null) audit.close(),
       ...sessions.map((owned) => owned.close()),
     ]).then<void>((_) {});
-    _closing = closing.whenComplete(() {
+    final tracked = closing.whenComplete(() {
       _closing = null;
       notifyListeners();
     });
-    return _closing!;
+    _closing = tracked;
+    // Keep the completed future so a late caller awaiting `closed` (or a
+    // repeat close) still observes completion instead of hanging on a torn
+    // down server. `start` clears it when resources are opened again.
+    _closed = tracked;
+    return tracked;
   }
 }
 

@@ -184,12 +184,12 @@ void main() {
     (tester) async {
       await openPair(tester);
       final dynamic state = tester.state(find.byType(Workbench));
-      expect(state.tabs.first.title, '本地终端 1');
-      expect(state.tabs.last.title, '本地终端 2');
+      expect(state.tabs.first.title, localSessionTitle('本地终端', 1));
+      expect(state.tabs.last.title, localSessionTitle('本地终端', 2));
       await state.close(0);
       await openLocal(tester);
-      expect(state.tabs.first.title, '本地终端 2');
-      expect(state.tabs.last.title, '本地终端 3');
+      expect(state.tabs.first.title, localSessionTitle('本地终端', 2));
+      expect(state.tabs.last.title, localSessionTitle('本地终端', 3));
       await tester.pumpWidget(const SizedBox());
     },
   );

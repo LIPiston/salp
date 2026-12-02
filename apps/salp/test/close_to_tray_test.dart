@@ -189,6 +189,28 @@ void main() {
     expect(calls, 1);
   });
 
+  test('MCP close shares one completion future for every caller', () async {
+    final directory = await Directory.systemTemp.createTemp('salp-mcp-close-');
+    final repository = Repository(directory, Uint8List(32));
+    final server = McpServer(
+      repository,
+      approve: (_) async => false,
+      openSession: (_, __, ___) async => throw UnsupportedError('unused'),
+    );
+    try {
+      await server.start();
+      final first = server.close();
+      final second = server.close();
+      expect(identical(first, second), isTrue);
+      expect(server.running, isFalse);
+      await first;
+      await server.closed;
+      expect(server.running, isFalse);
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
+
   testWidgets(
     'tray quit awaits MCP close before a frame unmounts the workbench',
     (tester) async {
@@ -250,6 +272,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 10));
       }
       expect(mcp.running, isFalse);
+      // `running` only means the listener stopped accepting requests. Wait for
+      // the audit/session handles too so the temp directory can be removed on
+      // Windows without errno 32.
+      await tester.runAsync(() => mcp.closed);
     },
   );
 }

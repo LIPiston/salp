@@ -234,7 +234,7 @@ void main() {
       await tester.pump(const Duration(seconds: 16));
       await openLocal(tester);
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('本地终端 1'), findsOneWidget);
+      expect(find.text(localSessionTitle('本地终端', 1)), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );

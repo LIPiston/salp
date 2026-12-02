@@ -50,12 +50,25 @@ import 'connection_overlay.dart';
 import 'quick_switch.dart';
 
 class _Tab {
-  _Tab.terminal(this.terminal, {this.agent = false})
+  _Tab.terminal(this.terminal, {this.agent = false, this.localShell = false})
     : files = null,
       desktop = null;
-  _Tab.files(this.files) : agent = false, terminal = null, desktop = null;
-  _Tab.desktop(this.desktop) : agent = false, terminal = null, files = null;
+  _Tab.files(this.files)
+    : agent = false,
+      localShell = false,
+      terminal = null,
+      desktop = null;
+  _Tab.desktop(this.desktop)
+    : agent = false,
+      localShell = false,
+      terminal = null,
+      files = null;
   final bool agent;
+
+  /// True only for a shell started by `local()`. Serial devices, MCP agent
+  /// sessions and remote terminals have a different lifecycle and must not be
+  /// labelled or searched as local terminals.
+  final bool localShell;
   final VncSession? desktop;
   final TerminalSession? terminal;
   final SftpSession? files;
@@ -77,6 +90,12 @@ class _Tab {
   Future<void> close() =>
       terminal?.close() ?? files?.close() ?? desktop!.close();
 }
+
+/// User-visible title for a locally opened shell. Windows names the real shell
+/// so it is not mistaken for a POSIX terminal; quick switch still adds the
+/// localized label as a search keyword on every platform.
+String localSessionTitle(String localizedLabel, int sequence) =>
+    '${Platform.isWindows ? 'PowerShell' : localizedLabel} $sequence';
 
 typedef MasterPasswordCheck = Future<bool> Function(
   String password,
@@ -1067,6 +1086,16 @@ class _WorkbenchState extends State<Workbench>
     return KeyEventResult.ignored;
   }
 
+  String _quickSwitchKeywords(_Tab tab, AppLocalizations l10n) {
+    if (tab.localShell) {
+      return '${l10n.workspaceLocalTerminal} ${l10n.workspaceNewLocalSession}';
+    }
+    // Preserve the original scope: only a plain terminal session contributes
+    // host keywords. SFTP and desktop tabs keep an empty keyword set.
+    final host = tab.terminal?.host;
+    return host == null ? '' : hostSearchText(host);
+  }
+
   Future<void> quickSwitch() async {
     if (_quickSwitchOpen || repo.locked) return;
     final l10n = context.l10n;
@@ -1082,9 +1111,7 @@ class _WorkbenchState extends State<Workbench>
               QuickSwitchItem(
                 title: tab.title,
                 subtitle: l10n.workspaceQuickSwitchSession(tab.status),
-                keywords: tab.terminal?.host == null
-                    ? ''
-                    : hostSearchText(tab.terminal!.host!),
+                keywords: _quickSwitchKeywords(tab, l10n),
                 icon: tab.files != null
                     ? Icons.folder_outlined
                     : tab.desktop != null
@@ -1449,12 +1476,13 @@ class _WorkbenchState extends State<Workbench>
   }
 
   void local() {
-    final label = Platform.isWindows
-        ? 'PowerShell'
-        : context.l10n.workspaceLocalTerminal;
-    final session = TerminalSession('$label ${++_localSequence}');
+    final label = localSessionTitle(
+      context.l10n.workspaceLocalTerminal,
+      ++_localSequence,
+    );
+    final session = TerminalSession(label);
     session.configureHighlight(repo);
-    openTab(_Tab.terminal(session));
+    openTab(_Tab.terminal(session, localShell: true));
     unawaited(session.openLocal());
   }
 

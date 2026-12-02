@@ -507,4 +507,78 @@ void main() {
       await dir.delete(recursive: true);
     }
   });
+
+  test(
+    'MCP close exposes a child release error through every completion path',
+    () async {
+      final dir = await Directory.systemTemp.createTemp(
+        'salp-mcp-close-error-',
+      );
+      final repo = Repository(dir, Uint8List(32));
+      repo.hosts.add(
+        Host(id: 'allowed', name: 'fixture', address: 'fixture.invalid'),
+      );
+      final agent = McpAgent.create(
+        'fixture',
+        ['allowed'],
+        mode: McpMode.yolo,
+      );
+      repo.mcpAgents.add(agent.toJson());
+      final session = _FailingCloseSession('fixture', host: repo.hosts.first);
+      final failure = session.closeError;
+      final server = McpServer(
+        repo,
+        approve: (_) async => false,
+        openSession: (_, __, ___) async => session,
+      );
+      final http = HttpClient();
+      try {
+        await server.start();
+        final request = await http.postUrl(Uri.parse(server.url));
+        request.headers.set('authorization', 'Bearer ${agent.token}');
+        request.write(
+          jsonEncode({
+            'jsonrpc': '2.0',
+            'id': 1,
+            'method': 'tools/call',
+            'params': {
+              'name': 'terminal_open',
+              'arguments': {'hostId': 'allowed'},
+            },
+          }),
+        );
+        final opened = jsonDecode(
+          await utf8.decoder.bind(await request.close()).join(),
+        ) as Map;
+        expect(opened['error'], isNull);
+
+        final first = server.close();
+        final second = server.close();
+        expect(identical(first, second), isTrue);
+        await expectLater(first, throwsA(same(failure)));
+        // `closed` is the last close attempt, including its error; it must not
+        // look like a successful release after a child resource failed.
+        await expectLater(server.closed, throwsA(same(failure)));
+        await expectLater(server.close(), throwsA(same(failure)));
+        expect(server.running, isFalse);
+      } finally {
+        http.close(force: true);
+        try {
+          await server.close();
+        } catch (_) {
+          // The test deliberately injects a failing child close.
+        }
+        await dir.delete(recursive: true);
+      }
+    },
+  );
+}
+
+class _FailingCloseSession extends TerminalSession {
+  _FailingCloseSession(super.title, {super.host});
+
+  final closeError = StateError('fixture session close failed');
+
+  @override
+  Future<void> close() async => throw closeError;
 }

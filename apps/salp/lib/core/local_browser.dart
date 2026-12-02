@@ -74,8 +74,8 @@ List<LocalEntry> browseLocalEntries(
 /// hidden tab or a pane switch never reloads or loses its directory.
 class LocalBrowser extends ChangeNotifier {
   LocalBrowser({String? initialDirectory, this.maxEntries = 10000})
-    : _home = initialDirectory,
-      path = initialDirectory;
+    : _home = initialDirectory == null ? null : _canonical(initialDirectory),
+      path = initialDirectory == null ? null : _canonical(initialDirectory);
 
   final int maxEntries;
 
@@ -132,15 +132,27 @@ class LocalBrowser extends ChangeNotifier {
       _notify();
       return;
     }
-    String resolved = home;
+    var resolved = _canonical(home);
     try {
-      resolved = await Directory(home).resolveSymbolicLinks();
+      // Navigation never follows symlinks, but the user's home may itself be a
+      // symlink or junction. Resolve only that root once so it can be opened;
+      // every path below it stays lexical.
+      if (FileSystemEntity.typeSync(resolved, followLinks: false) ==
+          FileSystemEntityType.link) {
+        resolved = _canonical(await Directory(resolved).resolveSymbolicLinks());
+      }
     } on FileSystemException {
       // Let the normal navigation error explain an unusable home.
     }
     _home = resolved;
     await open(resolved);
   }
+
+  /// Lexical path identity. This normalises separators and dot segments only;
+  /// it deliberately does not resolve symbolic links or expand 8.3 names, so
+  /// browsing keeps the no-follow contract and every stored path is spelled
+  /// consistently on Linux and Windows.
+  static String _canonical(String value) => p.normalize(value);
 
   static String? _environmentHome() {
     final value = Platform.isWindows
@@ -169,7 +181,7 @@ class LocalBrowser extends ChangeNotifier {
       }
       value = p.join(base, value);
     }
-    return p.normalize(value);
+    return _canonical(value);
   }
 
   Future<void> open(String target) async {
@@ -314,7 +326,7 @@ class LocalBrowser extends ChangeNotifier {
       // A vanished or unreadable entry stays visible without fake metadata.
     }
     return LocalEntry(
-      path: p.normalize(entity.path),
+      path: _canonical(entity.path),
       name: name,
       kind: kind,
       size: size,

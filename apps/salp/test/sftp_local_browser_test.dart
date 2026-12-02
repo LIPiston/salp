@@ -1,21 +1,33 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:salp/core/local_browser.dart';
 import 'package:salp/core/sftp_browser_state.dart';
 
 void main() {
+  void expectPath(String? actual, String expected) {
+    expect(actual, isNotNull);
+    expect(
+      p.equals(actual!, expected),
+      isTrue,
+      reason: 'expected the same lexical path: $actual vs $expected',
+    );
+  }
+
   late Directory root;
   late LocalBrowser browser;
+  late String rootPath;
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('salp-local-browser-');
-    await Directory('${root.path}/sub').create();
-    await File('${root.path}/sub/inside.txt').writeAsString('inside');
-    await File('${root.path}/plain.txt').writeAsString('plain');
-    await File('${root.path}/.hidden.txt').writeAsString('hidden');
+    await Directory(p.join(root.path, 'sub')).create();
+    await File(p.join(root.path, 'sub', 'inside.txt')).writeAsString('inside');
+    await File(p.join(root.path, 'plain.txt')).writeAsString('plain');
+    await File(p.join(root.path, '.hidden.txt')).writeAsString('hidden');
     browser = LocalBrowser(initialDirectory: root.path);
     await browser.ensureLoaded();
+    rootPath = browser.path!;
   });
 
   tearDown(() async {
@@ -50,10 +62,11 @@ void main() {
     'failed navigation keeps the last successful directory and entries',
     () async {
       await browser.open('${root.path}/sub');
+      final subPath = browser.path!;
       final entries = List<LocalEntry>.from(browser.entries);
       await browser.open('${root.path}/missing');
       expect(browser.error, isNotNull);
-      expect(browser.path, '${root.path}/sub');
+      expectPath(browser.path, subPath);
       expect(browser.entries, entries);
       expect(browser.loading, isFalse);
       expect(browser.entries.single.name, 'inside.txt');
@@ -64,6 +77,7 @@ void main() {
     'history, refresh and selection follow the remote browsing rules',
     () async {
       await browser.open('${root.path}/sub');
+      final subPath = browser.path!;
       final inside = browser.entries.single;
       browser.selected.add(inside.path);
       await browser.refresh();
@@ -71,24 +85,34 @@ void main() {
       expect(browser.canGoBack, isTrue);
 
       await browser.goBack();
-      expect(browser.path, root.path);
+      expectPath(browser.path, rootPath);
       expect(browser.selected, isEmpty);
       expect(browser.canGoForward, isTrue);
 
       // Refreshing a past visit must not discard the forward branch.
       await browser.refresh();
-      expect(browser.path, root.path);
+      expectPath(browser.path, rootPath);
       expect(browser.canGoForward, isTrue, reason: 'refresh is not a visit');
 
       await browser.goForward();
-      expect(browser.path, '${root.path}/sub');
+      expectPath(browser.path, subPath);
       expect(browser.selected, isEmpty);
       await browser.refresh();
-      expect(browser.path, '${root.path}/sub');
+      expectPath(browser.path, subPath);
       expect(browser.canGoForward, isFalse);
       await browser.parent();
-      expect(browser.path, root.path);
+      expectPath(browser.path, rootPath);
       expect(browser.canGoForward, isFalse);
+    },
+  );
+
+  test(
+    'lexical canonicalization absorbs separator and dot-segment variants',
+    () async {
+      await browser.open(p.join(root.path, '.', 'sub'));
+      expectPath(browser.path, p.join(root.path, 'sub'));
+      expect(browser.entries.single.name, 'inside.txt');
+      expect(browser.canGoBack, isTrue);
     },
   );
 
@@ -111,13 +135,13 @@ void main() {
       browser.setLocked(true);
       browser.setLocked(false);
       await pending;
-      expect(browser.path, root.path);
+      expectPath(browser.path, rootPath);
       expect(browser.loading, isFalse);
       expect(browser.selected, isEmpty);
       expect(action, throwsStateError);
       expect(browser.captureAction(), returnsNormally);
       await browser.open('${root.path}/sub');
-      expect(browser.path, '${root.path}/sub');
+      expectPath(browser.path, p.join(rootPath, 'sub'));
     },
   );
 

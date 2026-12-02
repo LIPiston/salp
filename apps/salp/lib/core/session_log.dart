@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:path/path.dart' as p;
+
 import '../l10n/localization.dart';
 import 'vault_cipher.dart';
 import 'log_policy.dart';
@@ -16,6 +18,7 @@ class SessionLog {
     this.maxBytes,
     this.policy,
     this._budget,
+    this._directoryKey,
   ) : _redactor = policy.redact && policy.secrets.isNotEmpty
           ? _LiteralRedactor(policy.secrets)
           : null;
@@ -25,19 +28,64 @@ class SessionLog {
   final int maxBytes;
   final LogPolicy policy;
   final _LogBudget _budget;
+  final String _directoryKey;
   final _LiteralRedactor? _redactor;
   bool limited = false, _closed = false;
   int _bytes = 0;
-  static final _active = <String>{};
+  static final _active = <File>[];
   static final _budgets = <String, _LogBudget>{};
 
-  static bool isActive(File file) => _active.contains(file.absolute.path);
+  /// Stable key for the shared budget map. This is only a map key: file
+  /// identity is decided by [isActive], never by this string.
+  static String _directoryBudgetKey(Directory directory) {
+    final normalized = p.normalize(directory.absolute.path);
+    // Windows paths are case-insensitive; a case-folded map key keeps the same
+    // directory from creating separate budgets even if callers spell it
+    // differently. This does not claim to equal a filesystem identity.
+    return Platform.isWindows ? normalized.toLowerCase() : normalized;
+  }
 
-  static Future<void> prune(Directory directory, {LogPolicy? policy}) async {
+  /// Lexical comparison for cases where one path no longer exists.
+  static bool _samePath(String a, String b) =>
+      p.equals(p.normalize(a), p.normalize(b));
+
+  /// True when [file] refers to a log this isolate still keeps open.
+  ///
+  /// The filesystem object identity is authoritative: Windows may report the
+  /// same file through different separators, casing, or 8.3/long names. A
+  /// lexical fallback keeps expired active entries recognisable after an
+  /// external delete.
+  static bool isActive(File file) {
+    for (final active in _active) {
+      if (identical(active, file) || _samePath(active.path, file.path)) {
+        return true;
+      }
+      try {
+        if (FileSystemEntity.identicalSync(active.path, file.path)) return true;
+      } on FileSystemException {
+        // One side does not exist; the lexical check above already ran.
+      }
+    }
+    return false;
+  }
+
+  static Future<bool> prune(Directory directory, {LogPolicy? policy}) async {
     final selected = policy ?? LogPolicy();
-    final budget = _budgets[directory.absolute.path];
+    final budget = _budgets[_directoryBudgetKey(directory)];
     if (budget != null) budget.policy = selected;
-    _pruneSync(directory, selected);
+    return _pruneSync(directory, selected);
+  }
+
+  /// Deletes one inactive log. A Windows handle held elsewhere (errno 32)
+  /// must not abort the whole prune; `false` means the file still exists and
+  /// its bytes stay charged to the budget.
+  static bool _delete(File file) {
+    try {
+      file.deleteSync();
+      return true;
+    } on FileSystemException {
+      return !file.existsSync();
+    }
   }
 
   // Kept synchronous with append: cleanup and allocation cannot race another
@@ -55,21 +103,29 @@ class SessionLog {
     var total = 0;
     for (final entry in directory.listSync(followLinks: false)) {
       if (entry is! File || !entry.path.endsWith('.salp-log')) continue;
-      final stat = entry.statSync();
-      if (!isActive(entry) && stat.modified.isBefore(cutoff)) {
-        entry.deleteSync();
-      } else {
-        total += stat.size;
-        if (!isActive(entry)) files.add((file: entry, stat: stat));
+      final active = isActive(entry);
+      final FileStat stat;
+      try {
+        stat = entry.statSync();
+      } on FileSystemException {
+        // Vanished between listing and stat: nothing to charge or delete.
+        continue;
       }
+      if (!active && stat.modified.isBefore(cutoff)) {
+        if (!_delete(entry)) total += stat.size;
+        continue;
+      }
+      total += stat.size;
+      if (!active) files.add((file: entry, stat: stat));
     }
     files.sort((a, b) => a.stat.modified.compareTo(b.stat.modified));
     for (final entry in files) {
       if (total + reserve <= policy.maxTotalBytes) break;
-      entry.file.deleteSync();
-      total -= entry.stat.size;
+      if (_delete(entry.file)) total -= entry.stat.size;
+      // A failed delete leaves the size counted, so the returned limit stays
+      // conservative instead of pretending capacity was reclaimed.
     }
-    final budget = _budgets[directory.absolute.path];
+    final budget = _budgets[_directoryBudgetKey(directory)];
     if (budget != null) budget.total = total;
     return total + reserve <= policy.maxTotalBytes;
   }
@@ -82,21 +138,25 @@ class SessionLog {
   }) async {
     final selected = policy ?? LogPolicy();
     directory.createSync(recursive: true);
+    final keyId = _directoryBudgetKey(directory);
     final budget = _budgets.putIfAbsent(
-      directory.absolute.path,
+      keyId,
       () => _LogBudget(selected),
     );
     budget.policy = selected;
     _pruneSync(directory, selected);
     final id = base64Url.encode(VaultCipher.randomBytes(12));
     final file = File(
-      '${directory.path}/${DateTime.now().millisecondsSinceEpoch}-$id.salp-log',
+      p.join(
+        directory.path,
+        '${DateTime.now().millisecondsSinceEpoch}-$id.salp-log',
+      ),
     );
     file.createSync(exclusive: true);
     final output = file.openSync(mode: FileMode.writeOnly);
-    _active.add(file.absolute.path);
+    _active.add(file);
     budget.writers++;
-    return SessionLog._(file, output, key, maxBytes, selected, budget);
+    return SessionLog._(file, output, key, maxBytes, selected, budget, keyId);
   }
 
   bool append(String text, {bool flush = false}) {
@@ -161,9 +221,9 @@ class SessionLog {
       try {
         await _output.close();
       } finally {
-        _active.remove(file.absolute.path);
+        _active.removeWhere((active) => identical(active, file));
         _budget.writers--;
-        if (_budget.writers == 0) _budgets.remove(file.parent.absolute.path);
+        if (_budget.writers == 0) _budgets.remove(_directoryKey);
       }
     }
   }

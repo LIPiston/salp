@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:salp/core/session_log.dart';
 import 'package:salp/core/connection.dart';
 import 'package:salp/core/log_policy.dart';
@@ -250,6 +251,81 @@ void main() {
         await log.close();
         await dir.delete(recursive: true);
       }
+    },
+  );
+
+  test(
+    'active identity absorbs separator and case differences before pruning',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('salp-active-identity-');
+      final log = await SessionLog.start(dir, Uint8List(32));
+      try {
+        final separated = Platform.isWindows
+            ? File(log.file.path.replaceAll(r'\', '/'))
+            : log.file;
+        expect(
+          SessionLog.isActive(separated),
+          isTrue,
+          reason: 'the active registry must not depend on separator spelling',
+        );
+        if (Platform.isWindows) {
+          expect(
+            SessionLog.isActive(File(log.file.path.toUpperCase())),
+            isTrue,
+            reason: 'Windows paths compare case-insensitively',
+          );
+        }
+        await log.file.setLastModified(
+          DateTime.now().subtract(const Duration(days: 8)),
+        );
+        await SessionLog.prune(dir);
+        expect(await log.file.exists(), true);
+      } finally {
+        await log.close();
+        await dir.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
+    'prune keeps an undeletable inactive log counted instead of throwing',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('salp-locked-prune-');
+      final active = await SessionLog.start(dir, Uint8List(32));
+      final locked = File(p.join(dir.path, 'locked.salp-log'));
+      await locked.writeAsString('');
+      final handle = await locked.open(mode: FileMode.append);
+      await handle.truncate(33 * 1024 * 1024);
+      try {
+        final bounded = await SessionLog.prune(
+          dir,
+          policy: LogPolicy(maxTotalBytes: 32 * 1024 * 1024),
+        );
+        if (Platform.isWindows) {
+          // Windows refuses to unlink a file with another open handle. The
+          // prune must survive and report that space is still over budget.
+          expect(bounded, isFalse);
+          expect(await locked.exists(), isTrue);
+        } else {
+          // POSIX unlinks the file while the handle stays valid.
+          expect(await locked.exists(), isFalse);
+        }
+      } finally {
+        await handle.close();
+        await active.close();
+      }
+      if (Platform.isWindows) {
+        expect(
+          await SessionLog.prune(
+            dir,
+            policy: LogPolicy(maxTotalBytes: 32 * 1024 * 1024),
+          ),
+          isTrue,
+          reason: 'releasing the handle lets a later prune reclaim the space',
+        );
+        expect(await locked.exists(), isFalse);
+      }
+      await dir.delete(recursive: true);
     },
   );
 

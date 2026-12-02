@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/main.dart';
+import 'package:salp/ui/quick_switch.dart';
 import 'package:salp/ui/workbench.dart';
 import 'package:xterm/xterm.dart';
 
@@ -292,12 +293,123 @@ void main() {
         '本地终端',
       );
       await tester.pumpAndSettle();
+      // The existing local session must outrank the "new local session"
+      // action, even when Windows titles it PowerShell.
+      final firstResult = find.byKey(const Key('quick-switch-result-0'));
+      expect(firstResult, findsOneWidget);
+      expect(
+        find.descendant(
+          of: firstResult,
+          matching: find.text(workbench.tabs.first.title),
+        ),
+        findsOneWidget,
+      );
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('quick-switch-search')), findsNothing);
       expect(workbench.tabs.length, 1);
       expect(workbench.tabs.first.terminal, same(session));
       expect(output, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'serial sessions are not matched by the local terminal quick-switch keyword',
+    (tester) async {
+      await setup(tester);
+      final dynamic workbench = tester.state(find.byType(Workbench));
+      await tester.tap(find.byKey(const Key('new-connection-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('new-connection-serial')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, '设备路径'),
+        'salp-serial-fixture',
+      );
+      await tester.tap(find.text('打开串口'));
+      await tester.pumpAndSettle();
+      expect((workbench.tabs as List).length, 1);
+      final serialTitle = workbench.tabs.first.title as String;
+
+      await chord(tester, LogicalKeyboardKey.keyK);
+      await tester.enterText(
+        find.byKey(const Key('quick-switch-search')),
+        '本地终端',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(QuickSwitchDialog),
+          matching: find.text(serialTitle),
+        ),
+        findsNothing,
+        reason: 'a serial device is not a local shell and has no local alias',
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'quick switch keeps host keywords scoped to plain terminal sessions',
+    (tester) async {
+      final repo = await setup(tester);
+      repo.hosts.addAll([
+        Host(
+          id: 'files-fixture',
+          name: 'Files host',
+          address: '127.0.0.1',
+          port: 1,
+          username: 'files',
+        ),
+        Host(
+          id: 'terminal-fixture',
+          name: 'Terminal host',
+          address: '127.0.0.2',
+          port: 1,
+          username: 'term',
+        ),
+      ]);
+      final dynamic workbench = tester.state(find.byType(Workbench));
+      workbench.files(repo.hosts[repo.hosts.length - 2]);
+      await workbench.terminal(repo.hosts.last);
+      await tester.pump();
+      expect((workbench.tabs as List).length, 2);
+      final filesTitle = workbench.tabs.first.title as String;
+      final terminalTitle = workbench.tabs.last.title as String;
+
+      await chord(tester, LogicalKeyboardKey.keyK);
+      await tester.enterText(
+        find.byKey(const Key('quick-switch-search')),
+        '127.0.0.1',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(QuickSwitchDialog),
+          matching: find.text(filesTitle),
+        ),
+        findsNothing,
+        reason: 'the SFTP tab keeps its pre-existing empty keyword set',
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('quick-switch-search')),
+        '127.0.0.2',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(QuickSwitchDialog),
+          matching: find.text(terminalTitle),
+        ),
+        findsNWidgets(2),
+        reason: 'the host entry and the plain terminal tab both match by host',
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox());
     },
   );
