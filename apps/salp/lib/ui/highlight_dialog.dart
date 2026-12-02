@@ -3,6 +3,7 @@ import 'package:xterm/xterm.dart';
 
 import '../core/appearance.dart';
 import '../core/highlight.dart';
+import '../core/highlight_presets.dart';
 import '../core/repository.dart';
 import '../l10n/localization.dart';
 import 'app_theme.dart';
@@ -23,11 +24,15 @@ class _HighlightDialogState extends State<HighlightDialog> {
     );
   late final authority = widget.repository.epoch;
   late List<HighlightRule> rules;
+  late final Map<String, bool> builtin = {
+    ...widget.repository.builtinHighlight,
+  };
   bool inherit = false;
   late final highlighter = TerminalHighlighter(terminal, rules);
   bool enabled = true, regex = false, wholeLine = false, busy = false;
   int color = 0xffe98686;
   Object? error;
+  bool get _editsBuiltin => widget.hostId == null;
   @override
   void initState() {
     super.initState();
@@ -57,12 +62,15 @@ class _HighlightDialogState extends State<HighlightDialog> {
   void refresh() => highlighter.update(
     inherit
         ? (widget.repository.highlightEnabled
-              ? widget.repository.highlightRules
-                    .map(HighlightRule.fromJson)
-                    .toList()
+              ? [
+                  ...widget.repository.highlightRules.map(
+                    HighlightRule.fromJson,
+                  ),
+                  ...builtinHighlightRules(widget.repository.builtinHighlight),
+                ]
               : [])
         : enabled
-        ? rules
+        ? [...rules, ...builtinHighlightRules(builtin)]
         : [],
   );
   void add() {
@@ -95,6 +103,10 @@ class _HighlightDialogState extends State<HighlightDialog> {
     final repo = widget.repository;
     final nextRules = rules.map((r) => r.toJson()).toList();
     final nextEnabled = enabled;
+    final nextBuiltin = {
+      for (final category in builtinHighlightCatalog)
+        if (builtin[category.id] == false) category.id: false,
+    };
     setState(() => busy = true);
     try {
       repo.checkAuthority(authority);
@@ -102,6 +114,10 @@ class _HighlightDialogState extends State<HighlightDialog> {
         if (widget.hostId == null) {
           draft.highlightRules = nextRules;
           draft.highlightEnabled = nextEnabled;
+          // Every catalog category, generic or structured, is a real toggle.
+          draft.builtinHighlight
+            ..clear()
+            ..addAll(nextBuiltin);
         } else if (inherit) {
           draft.hostHighlight.remove(widget.hostId);
         } else {
@@ -122,6 +138,61 @@ class _HighlightDialogState extends State<HighlightDialog> {
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  Widget _builtinRow(BuiltinHighlightCategory category, AppLocalizations l10n) {
+    final structured = category.matcher == BuiltinHighlightMatcher.structured;
+    final label = l10n.localeName == 'zh' ? category.labelZh : category.label;
+    final matcherLabel = switch (category.matcher) {
+      BuiltinHighlightMatcher.regex => l10n.auxHighlightBuiltinRegex,
+      BuiltinHighlightMatcher.literalWords =>
+        l10n.auxHighlightBuiltinLiteralWords,
+      BuiltinHighlightMatcher.structured => l10n.auxHighlightBuiltinStructured,
+    };
+    return ListTile(
+      key: Key('highlight-builtin-row-${category.id}'),
+      leading: Icon(Icons.circle, color: Color(category.color), size: 14),
+      title: Text(label),
+      subtitle: structured
+          ? Text(l10n.auxHighlightBuiltinStructuredHint)
+          : Text(
+              category.specialized
+                  ? '$matcherLabel · ${l10n.auxHighlightBuiltinSpecializedHint}'
+                  : matcherLabel,
+            ),
+      trailing: Switch(
+        key: Key('highlight-builtin-${category.id}'),
+        value: builtin[category.id] != false,
+        onChanged: busy || inherit || !_editsBuiltin
+            ? null
+            : (v) => setState(() => builtin[category.id] = v),
+      ),
+    );
+  }
+
+  Widget _builtinSection(AppLocalizations l10n) {
+    final groups = [
+      (l10n.auxHighlightBuiltinGeneral, false),
+      (l10n.auxHighlightBuiltinSpecialized, true),
+    ];
+    return Column(
+      key: const Key('highlight-builtin-section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l10n.auxHighlightBuiltinTitle),
+        if (!_editsBuiltin)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(l10n.auxHighlightBuiltinHostHint),
+          ),
+        for (final (title, specialized) in groups) ...[
+          Padding(padding: const EdgeInsets.only(top: 12), child: Text(title)),
+          for (final category in builtinHighlightCatalog)
+            if (category.specialized == specialized)
+              _builtinRow(category, l10n),
+        ],
+      ],
+    );
   }
 
   @override
@@ -255,6 +326,9 @@ class _HighlightDialogState extends State<HighlightDialog> {
               ],
             ),
             if (error != null) Text('$error'),
+            const SizedBox(height: 16),
+            _builtinSection(l10n),
+            const SizedBox(height: 16),
             SizedBox(
               height: 150,
               child: ValueListenableBuilder<AppearanceSettings>(

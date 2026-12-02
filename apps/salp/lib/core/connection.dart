@@ -23,6 +23,7 @@ import 'session_log.dart';
 import 'ssh_agent.dart';
 import 'serial.dart';
 import 'highlight.dart';
+import 'highlight_presets.dart';
 
 typedef VerifyHost = Future<bool> Function(
   Host host,
@@ -260,7 +261,10 @@ class TerminalSession extends ChangeNotifier {
             (r) => Map<String, dynamic>.from(r as Map),
           );
     final rules = enabled
-        ? source.map(HighlightRule.fromJson).toList()
+        ? [
+            ...source.map(HighlightRule.fromJson),
+            ...builtinHighlightRules(repo.builtinHighlight),
+          ]
         : <HighlightRule>[];
     if (highlighter == null) {
       highlighter = TerminalHighlighter(terminal, rules);

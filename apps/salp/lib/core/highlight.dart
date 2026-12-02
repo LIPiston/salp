@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:xterm/xterm.dart';
 
 import '../l10n/localization.dart';
+import 'semantic_roles.dart';
 
 class HighlightRule {
   HighlightRule(
@@ -11,12 +13,29 @@ class HighlightRule {
     this.color, {
     this.regex = false,
     this.wholeLine = false,
+    this.builtin = false,
+    this.id,
+    this.role,
   });
   final String pattern;
   final int color;
   final bool regex, wholeLine;
+
+  /// Generated from [builtinHighlightCatalog]. Built-in patterns are longer
+  /// than the 256-character limit for user-edited rules and do not count
+  /// against the 64 custom-rule budget.
+  final bool builtin;
+
+  /// Stable NyaTerm category id for built-in rules; null for custom rules.
+  final String? id;
+
+  /// Structured category id. Structured rules carry no regex: the isolate
+  /// resolves them to logical-line role spans instead.
+  final String? role;
+
   void validate() {
-    if (pattern.isEmpty || pattern.length > 256) {
+    if (role != null) return;
+    if (pattern.isEmpty || (!builtin && pattern.length > 256)) {
       throw LocalizedFormatException(
         (l10n) => l10n.storageHighlightRuleLength,
       );
@@ -37,12 +56,18 @@ class HighlightRule {
     'color': color,
     'regex': regex,
     'wholeLine': wholeLine,
+    if (builtin) 'builtin': true,
+    if (id != null) 'id': id,
+    if (role != null) 'role': role,
   };
   factory HighlightRule.fromJson(Map<String, dynamic> j) => HighlightRule(
     j['pattern'] as String,
     j['color'] as int,
     regex: j['regex'] == true,
     wholeLine: j['wholeLine'] == true,
+    builtin: j['builtin'] == true,
+    id: j['id'] as String?,
+    role: j['role'] as String?,
   );
 }
 
@@ -79,7 +104,7 @@ class TerminalHighlighter {
   String? get error =>
       _failed ? appStrings.storageHighlightWorkerFailed : null;
   void update(List<HighlightRule> rules) {
-    if (rules.length > 64) {
+    if (rules.where((rule) => !rule.builtin).length > 64) {
       throw LocalizedFormatException((l10n) => l10n.storageHighlightTooManyRules);
     }
     for (final rule in rules) {
@@ -244,11 +269,23 @@ class TerminalHighlighter {
 void _match(List<Object> request) {
   final port = request[0] as SendPort, text = request[1] as String;
   final colors = List<int?>.filled(text.length, null);
-  var matches = 0;
+  final rules = <HighlightRule>[];
   for (final value in request[2] as List) {
-    final rule = HighlightRule.fromJson(
-      Map<String, dynamic>.from(value as Map),
-    );
+    rules.add(HighlightRule.fromJson(Map<String, dynamic>.from(value as Map)));
+  }
+  final enabled = <String>{};
+  final colorsById = <String, int>{};
+  for (final rule in rules) {
+    if (rule.id != null) {
+      enabled.add(rule.id!);
+      colorsById[rule.id!] = rule.color;
+    }
+  }
+  var matches = 0;
+
+  // Layer 1: generic built-in literal/regex rules.
+  for (final rule in rules) {
+    if (!rule.builtin || rule.role != null) continue;
     final pattern = rule.regex
         ? RegExp(rule.pattern)
         : RegExp(RegExp.escape(rule.pattern));
@@ -264,5 +301,73 @@ void _match(List<Object> request) {
     }
     if (matches > 2048) break;
   }
+
+  // Layer 2: NyaTerm structured logical-line semantics. Byte spans from the
+  // parser are validated and mapped onto the snapshot's UTF-16 offsets.
+  if (enabled.isNotEmpty) {
+    final byteMap = _byteToUtf16(text);
+    for (final field in structuredMatches(text, enabled: enabled)) {
+      if (++matches > 2048) break;
+      final start = byteMap[field.start];
+      final end = byteMap[field.end];
+      final color = colorsById[field.rule];
+      if (start < 0 || end < 0 || start >= end || color == null) {
+        continue;
+      }
+      for (var i = start; i < end; i++) {
+        colors[i] = color;
+      }
+    }
+  }
+
+  // Layer 3: custom user rules. The first matching custom rule owns an
+  // overlapping cell; custom rules always beat built-in categories.
+  final custom = List<bool>.filled(text.length, false);
+  for (final rule in rules) {
+    if (rule.builtin) continue;
+    final pattern = rule.regex
+        ? RegExp(rule.pattern)
+        : RegExp(RegExp.escape(rule.pattern));
+    for (final match in pattern.allMatches(text)) {
+      if (++matches > 2048) break;
+      if (match.start == match.end) continue;
+      final start = rule.wholeLine ? 0 : match.start,
+          end = rule.wholeLine ? text.length : match.end;
+      for (var i = start; i < end; i++) {
+        if (custom[i]) continue;
+        custom[i] = true;
+        colors[i] = rule.color;
+      }
+      if (rule.wholeLine) break;
+    }
+    if (matches > 2048) break;
+  }
   port.send(colors);
+}
+
+/// Maps UTF-8 byte offsets to UTF-16 code-unit offsets. Entries that fall
+/// inside a multi-byte character are -1, so an invalid span can never split a
+/// surrogate pair or a wide character.
+List<int> _byteToUtf16(String text) {
+  final bytes = utf8.encode(text);
+  final map = List<int>.filled(bytes.length + 1, -1);
+  map[0] = 0;
+  var byteOffset = 0;
+  var unitOffset = 0;
+  for (final rune in text.runes) {
+    final width = rune <= 0x7F
+        ? 1
+        : rune <= 0x7FF
+        ? 2
+        : rune <= 0xFFFF
+        ? 3
+        : 4;
+    for (var i = 1; i < width; i++) {
+      map[byteOffset + i] = -1;
+    }
+    byteOffset += width;
+    unitOffset += rune <= 0xFFFF ? 1 : 2;
+    map[byteOffset] = unitOffset;
+  }
+  return map;
 }

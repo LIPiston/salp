@@ -42,6 +42,9 @@ class Repository {
   String syncKeyPin = '';
   final mcpAgents = <Map<String, dynamic>>[];
   final hostHighlight = <String, Map<String, dynamic>>{};
+  // Built-in NyaTerm category toggles keyed by stable `builtin-*` id.
+  // Missing ids mean enabled. Local only; never part of syncEntries().
+  final builtinHighlight = <String, bool>{};
   bool highlightEnabled = true;
   List<Map<String, dynamic>> highlightRules = [
     {'pattern': 'ERROR', 'color': 0xffe98686},
@@ -152,6 +155,7 @@ class Repository {
     'highlightEnabled': highlightEnabled,
     'hostHighlight': hostHighlight,
     'highlightRules': highlightRules,
+    'builtinHighlight': builtinHighlight,
   };
 
   void _restore(Map<String, dynamic> data) {
@@ -226,6 +230,13 @@ class Repository {
           .map((j) => Map<String, dynamic>.from(j as Map))
           .toList();
     }
+    builtinHighlight
+      ..clear()
+      ..addAll(
+        (data['builtinHighlight'] as Map? ?? {}).map(
+          (k, v) => MapEntry(k as String, v == true),
+        ),
+      );
     mcpAgents
       ..clear()
       ..addAll(
