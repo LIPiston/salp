@@ -7,6 +7,7 @@ import 'package:salp/core/repository.dart';
 import 'package:salp/core/session_log.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:salp/l10n/localization.dart';
+import 'package:salp/ui/log_settings_dialog.dart';
 import 'package:salp/ui/logs_dialog.dart';
 import 'package:salp/core/vault_cipher.dart';
 
@@ -114,7 +115,16 @@ void main() {
     );
     await tester.runAsync(() async {
       await tester.tap(find.text('保存设置'));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final deadline = DateTime.now().add(const Duration(seconds: 10));
+      while (find.byType(LogSettingsDialog).evaluate().isNotEmpty) {
+        if (DateTime.now().isAfter(deadline)) {
+          throw TestFailure(
+            'log settings dialog did not close after the save completed',
+          );
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
     });
     await tester.pumpAndSettle();
     final reopened = Repository(dir, Uint8List(32));
