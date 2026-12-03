@@ -958,7 +958,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpErrorAllowedHosts => '允许的主机必须为明确IP或域名，不含端口、通配符或路径';
 
   @override
-  String get mcpErrorAllowedOrigins => '允许的Origin必须为完整http(s)来源，不含路径或通配符';
+  String get mcpErrorHostScopeMixed => 'ALL 必须是 agent 主机范围中唯一的条目';
 
   @override
   String get mcpErrorStartCancelled => 'MCP 启动已取消';
@@ -1206,7 +1206,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mcpYoloBody =>
-      'YOLO 仅作用于所选主机。agent 可发送任意远端命令，可能删除数据或访问远端网络；主机密钥和应用锁定仍生效。';
+      'YOLO 全局作用于所有 agent。agent 可发送任意远端命令，可能删除数据或访问远端网络；主机密钥和应用锁定仍生效。';
 
   @override
   String get mcpCreated => '已创建，只能访问勾选的主机';
@@ -1236,7 +1236,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mcpIntro =>
-      '默认监听本机回环地址，需要请求头密钥。非回环监听需另行确认。agent 使用专用终端及独立SSH/SFTP通道，无法操作本地 shell、串口或任意本地文件。服务默认关闭。审计只记录元数据，在本机加密保留7天，总量约20MiB。';
+      '默认监听127.0.0.1:7789，需要请求头密钥。非回环监听需另行确认。agent 使用专用终端及独立SSH/SFTP通道，无法操作本地 shell、串口或任意本地文件。所有 agent 共用一个全局权限等级。服务默认关闭。审计只记录元数据，在本机加密保留7天，总量约20MiB。';
 
   @override
   String get mcpListenIpLabel => '监听 IP';
@@ -1245,16 +1245,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpPortLabel => '端口（0 表示系统分配）';
 
   @override
-  String get mcpAllowedHostsLabel => '允许访问的主机名或 IP';
+  String get mcpAllowedHostsLabel => '实际访问的主机名或 IP';
 
   @override
-  String get mcpAllowedHostsHelper => '逗号分隔，不含端口。通常留空；监听0.0.0.0或::时必须填写实际访问地址。';
-
-  @override
-  String get mcpAllowedOriginsLabel => '额外允许的浏览器 Origin';
-
-  @override
-  String get mcpAllowedOriginsHelper => '通常留空；填写完整http(s)来源，逗号分隔，不含路径。';
+  String get mcpAllowedHostsHelper =>
+      '逗号分隔，不含端口。回环监听自动允许本机地址；监听0.0.0.0或::时必须填写实际访问地址。Host/Origin 校验由监听地址自动推导。';
 
   @override
   String get mcpStop => '停止 MCP 并关闭代理会话';
@@ -1280,7 +1275,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpNewAgentLabel => '新 agent 名称';
 
   @override
-  String get mcpApprovalModeLabel => '审批模式';
+  String get mcpGlobalModeLabel => '全局权限等级';
+
+  @override
+  String get mcpGlobalModeHelper =>
+      '对所有 agent 的下一次操作生效。approve 每次操作都审批，smart 仅结构化读取免审批，yolo 免逐次审批。';
 
   @override
   String get mcpModeApprove => '每次操作审批';
@@ -1289,10 +1288,54 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpModeSmart => '智能：读取免审批，输入仍审批';
 
   @override
-  String get mcpModeYolo => 'YOLO：所选主机免逐次审批';
+  String get mcpModeYolo => 'YOLO：免逐次审批';
 
   @override
-  String get mcpHostScopeLabel => '允许访问的主机（创建后扩大范围需要新建授权）';
+  String get mcpModeChangeFailed => '修改全局权限等级失败，请重试';
+
+  @override
+  String get mcpHostScopeLabel => '允许访问的主机（创建后可修改，修改前需解锁管理）';
+
+  @override
+  String get mcpAllHostsOption => '全部主机（含以后新增）';
+
+  @override
+  String get mcpAllHostsWarning =>
+      '风险：此 agent 可操作保险库中当前及以后新增的全部主机。除非完全信任该 agent，否则不要选择。';
+
+  @override
+  String get mcpAgentAllHosts => '全部主机';
+
+  @override
+  String mcpAgentHostCount(int count) {
+    return '$count 台主机';
+  }
+
+  @override
+  String mcpDeletedHostCount(int count) {
+    return '$count 个已删除的主机';
+  }
+
+  @override
+  String get mcpDeletedHost => '已删除的主机';
+
+  @override
+  String get mcpEditScope => '编辑主机范围';
+
+  @override
+  String get mcpSaveScope => '保存主机范围';
+
+  @override
+  String get mcpCleanDeletedHosts => '清理已删除的主机';
+
+  @override
+  String get mcpScopeUpdated => '主机范围已更新';
+
+  @override
+  String get mcpScopeEditFailed => '修改主机范围失败，请解锁管理后重试';
+
+  @override
+  String get mcpCreatedAllHosts => '已创建，可访问全部当前及以后新增的主机';
 
   @override
   String get mcpCreateAgent => '创建 agent 与随机密钥';

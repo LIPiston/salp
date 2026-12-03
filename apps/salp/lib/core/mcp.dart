@@ -12,25 +12,32 @@ import 'connection.dart';
 import 'host.dart';
 import 'repository.dart';
 import 'vault_cipher.dart';
+import 'mcp_mode.dart';
 import 'mcp_operations.dart';
 import 'session_log.dart';
 
-enum McpMode { approve, smart, yolo }
+export 'mcp_mode.dart' show McpMode;
 
 /// Validated, non-secret MCP listen settings that may be persisted locally.
+///
+/// The allowed Host headers and Origins are derived from the bind address and
+/// the actual listener port. Only non-loopback access host names are supplied
+/// by the user; there is no independent Origin allowlist.
 class McpListenConfig {
   McpListenConfig._({
     required this.bind,
     required this.port,
     required this.allowedHosts,
-    required this.allowedOrigins,
     required this.effectiveHosts,
   });
 
   final InternetAddress bind;
   final int port;
+
+  /// User-supplied access hosts; only meaningful for non-loopback binds.
   final List<String> allowedHosts;
-  final List<String> allowedOrigins;
+
+  /// Host names (without port) accepted in the Host header.
   final List<String> effectiveHosts;
 
   bool get isLoopback => bind.isLoopback;
@@ -39,40 +46,60 @@ class McpListenConfig {
     'address': bind.address,
     'port': port,
     'allowedHosts': [...allowedHosts],
-    'allowedOrigins': [...allowedOrigins],
   };
 }
 
 class McpAgent {
-  McpAgent(this.id, this.name, this.token, this.hostIds, this.mode);
-  factory McpAgent.create(
-    String name,
-    List<String> hosts, {
-    McpMode mode = McpMode.approve,
-  }) => McpAgent(
-    Host.newId(),
-    name,
-    base64Url.encode(VaultCipher.randomBytes(32)),
-    [...hosts],
-    mode,
-  );
+  McpAgent(this.id, this.name, this.token, this.hostIds);
+
+  /// Marker stored in the host scope that authorizes every current and future
+  /// host. It must be the only entry when present.
+  static const allHosts = 'ALL';
+
+  factory McpAgent.create(String name, List<String> hosts) {
+    validateHosts(hosts);
+    return McpAgent(
+      Host.newId(),
+      name,
+      base64Url.encode(VaultCipher.randomBytes(32)),
+      [...hosts],
+    );
+  }
+
   final String id, name, token;
   final List<String> hostIds;
-  final McpMode mode;
+
+  /// Authorization compares strings only. [allHosts] is special here and is
+  /// never looked up in the host table.
+  bool allowsHost(String hostId) =>
+      hostIds.contains(allHosts) || hostIds.contains(hostId);
+
+  static void validateHosts(List<String> hosts) {
+    if (hosts.contains(allHosts) && hosts.length != 1) {
+      throw LocalizedFormatException((l10n) => l10n.mcpErrorHostScopeMixed);
+    }
+  }
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'token': token,
     'hosts': hostIds,
-    'mode': mode.name,
   };
-  factory McpAgent.fromJson(Map<String, dynamic> j) => McpAgent(
-    j['id'] as String,
-    j['name'] as String,
-    j['token'] as String,
-    List<String>.from(j['hosts'] as List),
-    McpMode.values.byName(j['mode'] as String),
-  );
+
+  /// Migrates old records by keeping id/name/token/hosts and ignoring the
+  /// removed per-agent `mode` field. A missing or empty hosts list means no
+  /// host access, never all hosts.
+  factory McpAgent.fromJson(Map<String, dynamic> j) {
+    final hosts = List<String>.from(j['hosts'] as List? ?? const []);
+    validateHosts(hosts);
+    return McpAgent(
+      j['id'] as String,
+      j['name'] as String,
+      j['token'] as String,
+      hosts,
+    );
+  }
 }
 
 class McpApproval {
@@ -161,6 +188,7 @@ class McpServer extends ChangeNotifier {
   int _epoch = 0;
   String _url = '';
   Set<String> _allowedAuthorities = {}, _allowedOrigins = {};
+  static const defaultPort = 7789;
   String get url => running ? _url : '';
   bool get running => _server != null;
 
@@ -177,10 +205,9 @@ class McpServer extends ChangeNotifier {
   Future<void> get closed => _closing ?? _closed ?? Future<void>.value();
 
   Future<void> start({
-    int port = 0,
+    int port = defaultPort,
     String address = '127.0.0.1',
     List<String> allowedHosts = const [],
-    List<String> allowedOrigins = const [],
     bool confirmedNonLoopback = false,
   }) async {
     if (Platform.isAndroid) {
@@ -200,7 +227,6 @@ class McpServer extends ChangeNotifier {
       address: address,
       port: port,
       allowedHosts: allowedHosts,
-      allowedOrigins: allowedOrigins,
     );
     final hosts = config.effectiveHosts;
     final epoch = ++_epoch, authority = repository.epoch;
@@ -251,10 +277,9 @@ class McpServer extends ChangeNotifier {
         for (final h in hosts) _authority(h, listener.port),
       };
       _allowedOrigins = {
-        for (final h in _allowedAuthorities) 'http://$h',
-        ...allowedOrigins,
+        for (final authority in _allowedAuthorities) 'http://$authority',
       };
-      _url = 'http://${_allowedAuthorities.first}/mcp';
+      _url = 'http://${_authority(hosts.first, listener.port)}/mcp';
       _audit = audit;
       _server = listener;
       listener.listen((request) => _handle(request, epoch));
@@ -272,25 +297,40 @@ class McpServer extends ChangeNotifier {
     required String address,
     required int port,
     List<String> allowedHosts = const [],
-    List<String> allowedOrigins = const [],
   }) {
     final bind = InternetAddress.tryParse(address);
     if (bind == null || port < 0 || port > 65535) {
       throw LocalizedFormatException((l10n) => l10n.mcpErrorInvalidListen);
     }
-    final hosts = allowedHosts.isEmpty ? [bind.address] : [...allowedHosts];
+    final wildcard = bind.rawAddress.every((byte) => byte == 0);
+    late final List<String> hosts;
+    if (bind.isLoopback) {
+      // Loopback equivalents are derived, not configured. The actual port is
+      // appended when the listener has bound.
+      hosts = [
+        bind.address,
+        if (bind.address != 'localhost') 'localhost',
+        if (!bind.address.contains(':') && bind.address != '127.0.0.1')
+          '127.0.0.1',
+        if (bind.address.contains(':') && bind.address != '::1') '::1',
+      ];
+    } else if (wildcard) {
+      // A wildcard bind has no usable host name of its own. The request Host
+      // header must match the actual access address entered by the user.
+      if (allowedHosts.isEmpty) {
+        throw LocalizedFormatException((l10n) => l10n.mcpErrorAllowedHosts);
+      }
+      hosts = [...allowedHosts];
+    } else {
+      hosts = {bind.address, ...allowedHosts}.toList();
+    }
     if (hosts.length > 16 || hosts.any((h) => !_validHost(h))) {
       throw LocalizedFormatException((l10n) => l10n.mcpErrorAllowedHosts);
-    }
-    if (allowedOrigins.length > 16 ||
-        allowedOrigins.any((o) => !_validOrigin(o))) {
-      throw LocalizedFormatException((l10n) => l10n.mcpErrorAllowedOrigins);
     }
     return McpListenConfig._(
       bind: bind,
       port: port,
       allowedHosts: [...allowedHosts],
-      allowedOrigins: [...allowedOrigins],
       effectiveHosts: hosts,
     );
   }
@@ -316,20 +356,6 @@ class McpServer extends ChangeNotifier {
         );
   }
 
-  static bool _validOrigin(String origin) {
-    final uri = Uri.tryParse(origin);
-    return uri != null &&
-        (uri.scheme == 'http' || uri.scheme == 'https') &&
-        uri.userInfo.isEmpty &&
-        uri.path.isEmpty &&
-        !uri.hasQuery &&
-        !uri.hasFragment &&
-        _validHost(uri.host) &&
-        uri.port > 0 &&
-        uri.port <= 65535 &&
-        origin == uri.origin;
-  }
-
   bool _equal(String a, String b) {
     final x = utf8.encode(a), y = utf8.encode(b);
     var difference = x.length ^ y.length;
@@ -341,7 +367,17 @@ class McpServer extends ChangeNotifier {
 
   McpAgent? _authenticate(String authorization) {
     for (final json in repository.mcpAgents) {
-      final agent = McpAgent.fromJson(json);
+      late final McpAgent agent;
+      try {
+        agent = McpAgent.fromJson(json);
+      } on FormatException {
+        // A corrupt or mixed-ALL record must not authorize anything.
+        continue;
+      } on TypeError {
+        // A record with missing or wrongly typed fields must not authorize
+        // anything either; skip it instead of failing the request.
+        continue;
+      }
       if (!_revoked.contains(agent.id) &&
           agent.token.length >= 16 &&
           _equal(authorization, 'Bearer ${agent.token}')) {
@@ -533,15 +569,20 @@ class McpServer extends ChangeNotifier {
     }.contains(tool);
     final owned = _sessions[args['sessionId']];
     final target = tool == 'terminal_open' ? args['hostId'] : owned?.hostId;
+    // Only record a host that really exists in the vault (or is the host of
+    // the caller's own session), so caller-supplied names never reach audit.
+    final knownTarget =
+        target is String &&
+        agent.allowsHost(target) &&
+        (target == owned?.hostId ||
+            repository.hosts.any((host) => host.id == target));
     final context = _AuditContext();
     final timer = Stopwatch()..start();
     final id = Host.newId();
     Map<String, dynamic> row(String result) => {
       'requestId': id,
       'agentId': agent.id,
-      'hostId': target is String && agent.hostIds.contains(target)
-          ? target
-          : null,
+      'hostId': knownTarget ? target : null,
       'operation': allowedTool ? tool : 'unknown',
       'result': result,
       'approver': context.approver,
@@ -585,7 +626,7 @@ class McpServer extends ChangeNotifier {
     check();
     if (tool == 'hosts_list') {
       return repository.hosts
-          .where((h) => agent.hostIds.contains(h.id))
+          .where((h) => agent.allowsHost(h.id))
           .map(
             (h) => {'id': h.id, 'name': h.label, 'protocol': h.protocol.name},
           )
@@ -598,8 +639,11 @@ class McpServer extends ChangeNotifier {
         ? args['hostId'] as String?
         : owned?.hostId;
     if (hostId == null ||
-        !agent.hostIds.contains(hostId) ||
+        !agent.allowsHost(hostId) ||
         (id != null && owned?.owner != agent.id)) {
+      throw LocalizedStateError((l10n) => l10n.mcpErrorScope);
+    }
+    if (!repository.hosts.any((host) => host.id == hostId)) {
       throw LocalizedStateError((l10n) => l10n.mcpErrorScope);
     }
     final host = repository.host(hostId);
@@ -692,9 +736,10 @@ class McpServer extends ChangeNotifier {
         !structured) {
       throw LocalizedStateError((l10n) => l10n.mcpErrorToolMissing);
     }
+    final mode = repository.mcpMode;
     final needsApproval =
-        agent.mode == McpMode.approve ||
-        (agent.mode == McpMode.smart &&
+        mode == McpMode.approve ||
+        (mode == McpMode.smart &&
             !{
               'terminal_read',
               'exec_read',
@@ -709,7 +754,7 @@ class McpServer extends ChangeNotifier {
     }
     audit.approver = needsApproval
         ? 'human'
-        : agent.mode == McpMode.yolo
+        : mode == McpMode.yolo
         ? 'yolo'
         : 'read_rule';
     checkSession();

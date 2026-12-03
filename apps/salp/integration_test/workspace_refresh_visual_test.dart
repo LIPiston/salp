@@ -46,7 +46,8 @@ void main() {
         privateKey: await File('$fixture/client_key').readAsString(),
       );
       repo.knownHosts[host.endpoint] = 'ssh-ed25519 ${config['fingerprint']}';
-      final agent = McpAgent.create('本机助手', [host.id], mode: McpMode.yolo);
+      repo.mcpMode = McpMode.yolo;
+      final agent = McpAgent.create('本机助手', [host.id]);
       repo.mcpAgents.add(agent.toJson());
       await repo.save();
       tester.view.physicalSize = const Size(1440, 900);
@@ -116,7 +117,7 @@ void main() {
         await until(tester, () => repo.recentConnections.isNotEmpty);
         await state.close(0);
         await tester.pumpAndSettle();
-        await state.mcp.start();
+        await state.mcp.start(port: 0);
         await request('initialize', {
           'clientInfo': {'name': 'hermes-agent', 'version': '0.23.3'},
         });

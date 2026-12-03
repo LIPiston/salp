@@ -136,6 +136,10 @@ void main() {
     addTearDown(() => directory.deleteSync(recursive: true));
     final repo = Repository(directory, Uint8List(32));
     final server = await pumpDialog(tester, repo);
+    await tester.enterText(
+      find.widgetWithText(TextField, '端口（0 表示系统分配）'),
+      '0',
+    );
     final toggle = find.byKey(const Key('mcp-service-switch'));
     expect(tester.widget<Switch>(toggle).value, isFalse);
 
@@ -167,6 +171,8 @@ void main() {
     );
     expect(find.textContaining('重启后端口可能变化'), findsOneWidget);
 
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
     await tester.runAsync(() async {
       await tester.tap(toggle);
       for (
@@ -237,7 +243,7 @@ void main() {
         approve: (_) async => false,
         openSession: (h, t, authorize) async => TerminalSession(t, host: h),
       );
-      await tester.runAsync(() => server.start());
+      await tester.runAsync(() => server.start(port: 0));
       await pumpDialog(tester, repo, server: server);
       final toggle = find.byKey(const Key('mcp-service-switch'));
       expect(tester.widget<Switch>(toggle).value, isTrue);
@@ -477,7 +483,7 @@ void main() {
         approve: (_) async => false,
         openSession: (h, t, authorize) async => TerminalSession(t, host: h),
       );
-      await tester.runAsync(() => server.start());
+      await tester.runAsync(() => server.start(port: 0));
       await pumpDialog(tester, repo, server: server);
       final toggle = find.byKey(const Key('mcp-service-switch'));
       expect(server.running, isTrue);
@@ -526,6 +532,8 @@ void main() {
     );
     final toggle = find.byKey(const Key('mcp-service-switch'));
 
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
     await tester.runAsync(() async {
       await tester.tap(toggle);
       for (

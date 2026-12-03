@@ -14,6 +14,7 @@ import 'recent_connections.dart';
 import 'host.dart';
 import 'log_policy.dart';
 import 'master_password.dart';
+import 'mcp_mode.dart';
 import 'session_log.dart';
 import 'serial_profile.dart';
 import 'sensitive_authentication.dart';
@@ -63,6 +64,8 @@ class Repository {
   // stay local and are never part of syncEntries().
   bool mcpAutoStart = false;
   Map<String, dynamic> mcpListen = {};
+  // One global approval level for every agent. Local only, like the listener.
+  McpMode mcpMode = McpMode.approve;
   SensitiveAuthentication sensitiveAuthentication = SensitiveAuthentication();
   int autoLockMinutes = 15;
   bool locked = false;
@@ -149,6 +152,7 @@ class Repository {
     'duplicateLaunchChoice': duplicateLaunchChoice?.name,
     'mcpAutoStart': mcpAutoStart,
     'mcpListen': mcpListen,
+    'mcpMode': mcpMode.name,
     'sensitiveAuthentication': sensitiveAuthentication.toJson(),
     'autoLockMinutes': autoLockMinutes,
     'appearance': appearance.value.toJson(),
@@ -216,7 +220,14 @@ class Repository {
         ? duplicateLaunchChoiceFromStorage(data['duplicateLaunchChoice'])
         : null;
     mcpAutoStart = data['mcpAutoStart'] == true;
-    mcpListen = Map<String, dynamic>.from(data['mcpListen'] as Map? ?? {});
+    mcpListen = Map<String, dynamic>.from(data['mcpListen'] as Map? ?? {})
+      // The old independent Origin allowlist is retired; ignore it on read.
+      ..remove('allowedOrigins');
+    mcpMode = switch (data['mcpMode']) {
+      'smart' => McpMode.smart,
+      'yolo' => McpMode.yolo,
+      _ => McpMode.approve,
+    };
     sensitiveAuthentication = SensitiveAuthentication(
       Map<String, dynamic>.from(data['sensitiveAuthentication'] as Map? ?? {}),
     );
@@ -436,6 +447,11 @@ class Repository {
     }, authority: authority);
   }
 
+  Future<void> setMcpMode(McpMode mode, int authority) async {
+    checkAuthority(authority);
+    await update((draft) => draft.mcpMode = mode, authority: authority);
+  }
+
   /// Persists the MCP auto-start intent together with the non-secret listen
   /// configuration. Non-loopback approval is intentionally not accepted here:
   /// it is only valid for the current start and must be confirmed again.
@@ -464,7 +480,14 @@ class Repository {
     Map<String, dynamic> listen, {
     required bool requireConfig,
   }) {
-    const allowed = {'address', 'port', 'allowedHosts', 'allowedOrigins'};
+    // `allowedOrigins` is accepted only so an old persisted configuration can
+    // be rewritten without the retired field. It is never stored again.
+    const allowed = {
+      'address',
+      'port',
+      'allowedHosts',
+      'allowedOrigins',
+    };
     if (listen.keys.any((key) => !allowed.contains(key))) {
       throw const FormatException('MCP 监听配置包含不支持字段');
     }
@@ -472,7 +495,6 @@ class Repository {
     final address = listen['address'];
     final port = listen['port'];
     final hosts = listen['allowedHosts'];
-    final origins = listen['allowedOrigins'];
     if (address is! String ||
         address.trim().isEmpty ||
         address != address.trim()) {
@@ -485,19 +507,12 @@ class Repository {
         (hosts is! List || hosts.any((value) => value is! String))) {
       throw const FormatException('MCP 允许主机配置无效');
     }
-    if (origins != null &&
-        (origins is! List || origins.any((value) => value is! String))) {
-      throw const FormatException('MCP 允许 Origin 配置无效');
-    }
     return {
       'address': address,
       'port': port,
       'allowedHosts': hosts == null
           ? <String>[]
           : List<String>.from(hosts as List),
-      'allowedOrigins': origins == null
-          ? <String>[]
-          : List<String>.from(origins as List),
     };
   }
 

@@ -564,9 +564,6 @@ class _WorkbenchState extends State<Workbench>
         allowedHosts: (listen['allowedHosts'] as List? ?? const [])
             .whereType<String>()
             .toList(),
-        allowedOrigins: (listen['allowedOrigins'] as List? ?? const [])
-            .whereType<String>()
-            .toList(),
       );
     } catch (_) {
       return null;
@@ -600,7 +597,6 @@ class _WorkbenchState extends State<Workbench>
         port: config.port,
         address: config.bind.address,
         allowedHosts: config.allowedHosts,
-        allowedOrigins: config.allowedOrigins,
       );
       if (mounted) setState(() => _mcpAutoStartMessage = null);
     } catch (error) {

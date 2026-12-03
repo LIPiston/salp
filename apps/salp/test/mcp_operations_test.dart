@@ -34,7 +34,8 @@ void main() {
       privateKey: await File('$fixture/client_key').readAsString(),
     );
     repo.knownHosts[host.endpoint] = 'ssh-ed25519 ${config['fingerprint']}';
-    final agent = McpAgent.create('fixture', [host.id], mode: McpMode.smart);
+    repo.mcpMode = McpMode.smart;
+    final agent = McpAgent.create('fixture', [host.id]);
     repo.mcpAgents.add(agent.toJson());
     final approvals = <McpApproval>[];
     final visible = <TerminalSession>[];
@@ -83,7 +84,7 @@ void main() {
     }
 
     try {
-      await server.start();
+      await server.start(port: 0);
       final opened = await call('terminal_open', {'hostId': host.id});
       final id = opened['sessionId'];
       approvals.clear();

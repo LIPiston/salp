@@ -15,10 +15,9 @@ void main() {
       final dir = Directory.systemTemp.createTempSync('salp-mcp-client-');
       final repo = Repository(dir, Uint8List(32));
       repo.hosts.add(Host(id: 'host', name: 'fixture', address: 'localhost'));
-      final agent = McpAgent.create('Configured agent', [
-        'host',
-      ], mode: McpMode.yolo);
-      final other = McpAgent.create('Other', ['host'], mode: McpMode.yolo);
+      repo.mcpMode = McpMode.yolo;
+      final agent = McpAgent.create('Configured agent', ['host']);
+      final other = McpAgent.create('Other', ['host']);
       repo.mcpAgents.addAll([agent.toJson(), other.toJson()]);
       final labels = <String>[];
       final server = McpServer(
@@ -56,7 +55,7 @@ void main() {
       }
 
       try {
-        await server.start();
+        await server.start(port: 0);
         final a = await call('initialize', {
           'clientInfo': {'name': 'Alpha', 'version': '1.2'},
         });

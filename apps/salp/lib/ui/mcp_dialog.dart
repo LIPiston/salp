@@ -3,6 +3,7 @@ import 'form_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/host.dart';
 import '../core/mcp.dart';
 import '../core/repository.dart';
 import '../core/sensitive_authentication.dart';
@@ -93,9 +94,8 @@ class _McpDialogState extends State<McpDialog> {
   late final TextEditingController port;
   late final TextEditingController address;
   late final TextEditingController allowedHosts;
-  late final TextEditingController allowedOrigins;
   final hosts = <String>{};
-  McpMode mode = McpMode.approve;
+  bool allHosts = false;
   late final authority = widget.repository.epoch;
   bool busy = false;
   bool _clientsAuthorized = false;
@@ -115,13 +115,10 @@ class _McpDialogState extends State<McpDialog> {
           : '127.0.0.1',
     );
     port = TextEditingController(
-      text: '${listen['port'] is int ? listen['port'] : 0}',
+      text: '${listen['port'] is int ? listen['port'] : McpServer.defaultPort}',
     );
     allowedHosts = TextEditingController(
       text: _listText(listen['allowedHosts']),
-    );
-    allowedOrigins = TextEditingController(
-      text: _listText(listen['allowedOrigins']),
     );
   }
 
@@ -154,7 +151,6 @@ class _McpDialogState extends State<McpDialog> {
     port.dispose();
     address.dispose();
     allowedHosts.dispose();
-    allowedOrigins.dispose();
     super.dispose();
   }
 
@@ -178,7 +174,6 @@ class _McpDialogState extends State<McpDialog> {
       address: address.text.trim(),
       port: value,
       allowedHosts: _entries(allowedHosts.text),
-      allowedOrigins: _entries(allowedOrigins.text),
     );
   }
 
@@ -192,9 +187,6 @@ class _McpDialogState extends State<McpDialog> {
         address: savedAddress,
         port: savedPort,
         allowedHosts: (listen['allowedHosts'] as List? ?? const [])
-            .whereType<String>()
-            .toList(),
-        allowedOrigins: (listen['allowedOrigins'] as List? ?? const [])
             .whereType<String>()
             .toList(),
       );
@@ -256,7 +248,6 @@ class _McpDialogState extends State<McpDialog> {
             port: config.port,
             address: config.bind.address,
             allowedHosts: config.allowedHosts,
-            allowedOrigins: config.allowedOrigins,
             confirmedNonLoopback: confirmed,
           );
         } catch (error) {
@@ -349,7 +340,6 @@ class _McpDialogState extends State<McpDialog> {
         port: config.port,
         address: config.bind.address,
         allowedHosts: config.allowedHosts,
-        allowedOrigins: config.allowedOrigins,
         confirmedNonLoopback: confirmed,
       );
       widget.onStartupNoticeCleared?.call();
@@ -384,16 +374,9 @@ class _McpDialogState extends State<McpDialog> {
 
   Future<void> create() async {
     final repo = widget.repository;
-    if (hosts.isEmpty || name.text.trim().isEmpty) {
-      setState(() => message = '请填写 agent 名称并选择主机范围');
-      return;
-    }
-    if (mode == McpMode.yolo &&
-        !await confirmDialog(
-          context,
-          context.l10n.mcpYoloTitle,
-          context.l10n.mcpYoloBody,
-        )) {
+    final scope = allHosts ? [McpAgent.allHosts] : hosts.toList();
+    if (scope.isEmpty || name.text.trim().isEmpty) {
+      setState(() => message = context.l10n.mcpNameRequired);
       return;
     }
     if (!mounted) return;
@@ -401,11 +384,7 @@ class _McpDialogState extends State<McpDialog> {
     try {
       repo.checkAuthority(authority);
       _checkClientsGuard();
-      final agent = McpAgent.create(
-        name.text.trim(),
-        hosts.toList(),
-        mode: mode,
-      );
+      final agent = McpAgent.create(name.text.trim(), scope);
       await repo.update(
         (draft) => draft.mcpAgents.add(agent.toJson()),
         authority: authority,
@@ -414,13 +393,15 @@ class _McpDialogState extends State<McpDialog> {
       if (mounted) {
         setState(() {
           createdToken = agent.token;
-          message = '已创建，只能访问勾选的主机';
+          message = allHosts
+              ? context.l10n.mcpCreatedAllHosts
+              : context.l10n.mcpCreated;
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
-          message = '创建失败或授权已失效';
+          message = context.l10n.mcpCreateFailed;
           _clientsAuthorized = false;
           _clientsGuard = null;
           createdToken = null;
@@ -431,70 +412,173 @@ class _McpDialogState extends State<McpDialog> {
     }
   }
 
+  Future<void> _setMode(McpMode mode) async {
+    if (busy || mode == widget.repository.mcpMode) return;
+    final l10n = context.l10n;
+    if (mode == McpMode.yolo &&
+        !await confirmDialog(context, l10n.mcpYoloTitle, l10n.mcpYoloBody)) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      busy = true;
+      message = null;
+    });
+    try {
+      await widget.repository.setMcpMode(mode, authority);
+      if (mounted) setState(() {});
+    } catch (_) {
+      if (mounted) setState(() => message = l10n.mcpModeChangeFailed);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _editAgentScope(Map<String, dynamic> record) async {
+    final l10n = context.l10n;
+    try {
+      _checkClientsGuard();
+    } catch (_) {
+      setState(() {
+        message = l10n.mcpCreateFailed;
+        _clientsAuthorized = false;
+        _clientsGuard = null;
+      });
+      return;
+    }
+    final result = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => _AgentScopeDialog(
+        initial: List<String>.from(record['hosts'] as List? ?? const []),
+        hosts: widget.repository.hosts,
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() => busy = true);
+    try {
+      _checkClientsGuard();
+      await widget.repository.update((draft) {
+        final index = draft.mcpAgents.indexWhere(
+          (agent) => agent['id'] == record['id'],
+        );
+        if (index < 0) {
+          throw StateError(l10n.mcpScopeEditFailed);
+        }
+        final agent = draft.mcpAgents[index];
+        draft.mcpAgents[index] = {
+          'id': agent['id'],
+          'name': agent['name'],
+          'token': agent['token'],
+          'hosts': [...result],
+        };
+      }, authority: authority);
+      if (mounted) setState(() => message = l10n.mcpScopeUpdated);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          message = l10n.mcpScopeEditFailed;
+          _clientsAuthorized = false;
+          _clientsGuard = null;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  String _scopeSummary(Map<String, dynamic> record) {
+    final scope = List<String>.from(record['hosts'] as List? ?? const []);
+    if (scope.contains(McpAgent.allHosts)) {
+      return context.l10n.mcpAgentAllHosts;
+    }
+    final known = widget.repository.hosts.map((host) => host.id).toSet();
+    final deleted = scope.where((id) => !known.contains(id)).length;
+    final summary = context.l10n.mcpAgentHostCount(scope.length);
+    return deleted == 0
+        ? summary
+        : '$summary · ${context.l10n.mcpDeletedHostCount(deleted)}';
+  }
+
   List<Widget> _clientManagement() => [
     TextButton(
       onPressed: () => showDialog<void>(
         context: context,
         builder: (_) => LogsDialog(repository: widget.repository, audit: true),
       ),
-      child: const Text('查看本地审计'),
+      child: Text(context.l10n.mcpViewAudit),
     ),
     const Divider(),
     for (final record in widget.repository.mcpAgents)
       ListTile(
         title: Text(record['name'] as String),
-        subtitle: Text(
-          '${record['mode']} · ${(record['hosts'] as List).length} 台主机',
-        ),
-        trailing: IconButton(
-          tooltip: '撤销 agent',
-          icon: const Icon(Icons.delete_outline),
-          onPressed: busy
-              ? null
-              : () async {
-                  try {
-                    widget.repository.checkAuthority(authority);
-                    _checkClientsGuard();
-                    await widget.server.revoke(record['id'] as String);
-                    if (mounted) setState(() {});
-                  } catch (_) {
-                    if (mounted) {
-                      setState(() {
-                        message = '撤销未完成或授权已失效';
-                        _clientsAuthorized = false;
-                        _clientsGuard = null;
-                        createdToken = null;
-                      });
-                    }
-                  }
-                },
+        subtitle: Text(_scopeSummary(record)),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              key: ValueKey('mcp-edit-${record['id']}'),
+              tooltip: context.l10n.mcpEditScope,
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: busy ? null : () => _editAgentScope(record),
+            ),
+            IconButton(
+              tooltip: context.l10n.mcpRevokeAgent,
+              icon: const Icon(Icons.delete_outline),
+              onPressed: busy
+                  ? null
+                  : () async {
+                      try {
+                        widget.repository.checkAuthority(authority);
+                        _checkClientsGuard();
+                        await widget.server.revoke(record['id'] as String);
+                        if (mounted) setState(() {});
+                      } catch (_) {
+                        if (mounted) {
+                          setState(() {
+                            message = context.l10n.mcpRevokeFailed;
+                            _clientsAuthorized = false;
+                            _clientsGuard = null;
+                            createdToken = null;
+                          });
+                        }
+                      }
+                    },
+            ),
+          ],
         ),
       ),
     TextField(
       controller: name,
       enabled: !busy,
-      decoration: const InputDecoration(labelText: '新 agent 名称'),
+      decoration: InputDecoration(labelText: context.l10n.mcpNewAgentLabel),
     ),
     const SizedBox(height: 12),
-    DropdownButtonFormField<McpMode>(
-      initialValue: mode,
-      decoration: const InputDecoration(labelText: '审批模式'),
-      items: const [
-        DropdownMenuItem(value: McpMode.approve, child: Text('每次操作审批')),
-        DropdownMenuItem(value: McpMode.smart, child: Text('智能：读取免审批，输入仍审批')),
-        DropdownMenuItem(value: McpMode.yolo, child: Text('YOLO：所选主机免逐次审批')),
-      ],
-      onChanged: busy ? null : (v) => setState(() => mode = v!),
+    CheckboxListTile(
+      key: const Key('mcp-all-hosts'),
+      title: Text(context.l10n.mcpAllHostsOption),
+      subtitle: Text(context.l10n.mcpAllHostsWarning),
+      value: allHosts,
+      onChanged: busy
+          ? null
+          : (value) => setState(() => allHosts = value == true),
     ),
-    const Text('允许访问的主机（创建后扩大范围需要新建授权）'),
+    if (allHosts)
+      Padding(
+        padding: const EdgeInsetsDirectional.only(start: 16, bottom: 8),
+        child: Text(
+          context.l10n.mcpAllHostsWarning,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      ),
+    Text(context.l10n.mcpHostScopeLabel),
     for (final host in widget.repository.hosts.where(
       (h) => h.protocol.name == 'ssh' || h.protocol.name == 'mosh',
     ))
       CheckboxListTile(
         title: Text(host.label),
         subtitle: Text('${host.username}@${host.endpoint}'),
-        value: hosts.contains(host.id),
-        onChanged: busy
+        value: allHosts ? true : hosts.contains(host.id),
+        onChanged: busy || allHosts
             ? null
             : (v) => setState(() {
                 if (v == true) {
@@ -506,14 +590,14 @@ class _McpDialogState extends State<McpDialog> {
       ),
     OutlinedButton(
       onPressed: busy ? null : create,
-      child: const Text('创建 agent 与随机密钥'),
+      child: Text(context.l10n.mcpCreateAgent),
     ),
     if (createdToken != null) ...[
-      const Text('请保存此密钥，以 Authorization 请求头使用。此处只显示本次创建的密钥。'),
+      Text(context.l10n.mcpTokenWarning),
       SelectableText('Authorization: Bearer $createdToken'),
       TextButton(
         onPressed: () => Clipboard.setData(ClipboardData(text: createdToken!)),
-        child: const Text('复制密钥'),
+        child: Text(context.l10n.mcpCopyKey),
       ),
     ],
   ];
@@ -550,6 +634,33 @@ class _McpDialogState extends State<McpDialog> {
                 _runtimeText,
                 key: const Key('mcp-service-runtime'),
                 softWrap: true,
+              ),
+            ),
+            SettingsRow(
+              label: context.l10n.mcpGlobalModeLabel,
+              description: context.l10n.mcpGlobalModeHelper,
+              control: DropdownButton<McpMode>(
+                key: const Key('mcp-global-mode'),
+                value: widget.repository.mcpMode,
+                onChanged: busy
+                    ? null
+                    : (value) {
+                        if (value != null) _setMode(value);
+                      },
+                items: [
+                  DropdownMenuItem(
+                    value: McpMode.approve,
+                    child: Text(context.l10n.mcpModeApprove),
+                  ),
+                  DropdownMenuItem(
+                    value: McpMode.smart,
+                    child: Text(context.l10n.mcpModeSmart),
+                  ),
+                  DropdownMenuItem(
+                    value: McpMode.yolo,
+                    child: Text(context.l10n.mcpModeYolo),
+                  ),
+                ],
               ),
             ),
             if (busy) const LinearProgressIndicator(),
@@ -591,19 +702,10 @@ class _McpDialogState extends State<McpDialog> {
             TextField(
               controller: allowedHosts,
               enabled: !busy && !running,
-              decoration: const InputDecoration(
-                labelText: '允许访问的主机名或 IP',
-                helperText: '逗号分隔，不含端口。通常留空；监听0.0.0.0或::时必须填写实际访问地址。',
-                helperMaxLines: 3,
-              ),
-            ),
-            TextField(
-              controller: allowedOrigins,
-              enabled: !busy && !running,
-              decoration: const InputDecoration(
-                labelText: '额外允许的浏览器 Origin',
-                helperText: '通常留空；填写完整http(s)来源，逗号分隔，不含路径。',
-                helperMaxLines: 2,
+              decoration: InputDecoration(
+                labelText: context.l10n.mcpAllowedHostsLabel,
+                helperText: context.l10n.mcpAllowedHostsHelper,
+                helperMaxLines: 4,
               ),
             ),
           ],
@@ -663,6 +765,125 @@ class _McpDialogState extends State<McpDialog> {
               ? null
               : widget.onClose ?? () => Navigator.pop(context),
           child: const Text('关闭'),
+        ),
+      ],
+    );
+  }
+}
+
+class _AgentScopeDialog extends StatefulWidget {
+  const _AgentScopeDialog({required this.initial, required this.hosts});
+
+  final List<String> initial;
+  final List<Host> hosts;
+
+  @override
+  State<_AgentScopeDialog> createState() => _AgentScopeDialogState();
+}
+
+class _AgentScopeDialogState extends State<_AgentScopeDialog> {
+  late bool all;
+  late final Set<String> selected;
+
+  @override
+  void initState() {
+    super.initState();
+    all = widget.initial.contains(McpAgent.allHosts);
+    selected = {
+      for (final id in widget.initial)
+        if (id != McpAgent.allHosts) id,
+    };
+  }
+
+  List<String> get _deleted {
+    final known = widget.hosts.map((host) => host.id).toSet();
+    return selected.where((id) => !known.contains(id)).toList()..sort();
+  }
+
+  void _save() {
+    final scope = all ? [McpAgent.allHosts] : selected.toList();
+    Navigator.pop(context, scope);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: Text(l10n.mcpEditScope),
+      content: SizedBox(
+        width: 520,
+        height: 420,
+        child: ListView(
+          children: [
+            CheckboxListTile(
+              key: const Key('mcp-edit-all-hosts'),
+              title: Text(l10n.mcpAllHostsOption),
+              subtitle: Text(
+                l10n.mcpAllHostsWarning,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+              value: all,
+              onChanged: (value) => setState(() => all = value == true),
+            ),
+            Text(l10n.mcpHostScopeLabel),
+            for (final host in widget.hosts)
+              CheckboxListTile(
+                title: Text(host.label),
+                subtitle: Text('${host.username}@${host.endpoint}'),
+                value: all || selected.contains(host.id),
+                onChanged: all
+                    ? null
+                    : (value) => setState(() {
+                        if (value == true) {
+                          selected.add(host.id);
+                        } else {
+                          selected.remove(host.id);
+                        }
+                      }),
+              ),
+            for (final id in _deleted)
+              CheckboxListTile(
+                key: ValueKey('mcp-deleted-$id'),
+                title: Text(l10n.mcpDeletedHost),
+                subtitle: Text(id),
+                value: all || selected.contains(id),
+                onChanged: all
+                    ? null
+                    : (value) => setState(() {
+                        if (value == true) {
+                          selected.add(id);
+                        } else {
+                          selected.remove(id);
+                        }
+                      }),
+              ),
+            if (_deleted.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: const Key('mcp-clean-deleted-hosts'),
+                  onPressed: all
+                      ? null
+                      : () => setState(() {
+                          for (final id in _deleted) {
+                            selected.remove(id);
+                          }
+                        }),
+                  child: Text(l10n.mcpCleanDeletedHosts),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.auxCommonCancel),
+        ),
+        FilledButton(
+          onPressed: _save,
+          child: Text(l10n.mcpSaveScope),
         ),
       ],
     );

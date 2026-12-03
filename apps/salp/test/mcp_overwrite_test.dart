@@ -507,9 +507,8 @@ class _Fixture {
       privateKey: await File('$fixture/client_key').readAsString(),
     );
     repo.knownHosts[host.endpoint] = 'ssh-ed25519 ${config['fingerprint']}';
-    final agent = McpAgent.create('overwrite-fixture', [
-      host.id,
-    ], mode: McpMode.smart);
+    repo.mcpMode = McpMode.smart;
+    final agent = McpAgent.create('overwrite-fixture', [host.id]);
     repo.mcpAgents.add(agent.toJson());
     final f = _Fixture(root.path, repo, host, agent);
     f.server = McpServer(
@@ -530,7 +529,7 @@ class _Fixture {
         return terminal;
       },
     );
-    await f.server.start();
+    await f.server.start(port: 0);
     final opened = await f.rpc('tools/call', {
       'name': 'terminal_open',
       'arguments': {'hostId': host.id},

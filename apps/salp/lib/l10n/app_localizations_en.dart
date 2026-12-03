@@ -1026,8 +1026,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allowed hosts must be explicit IPs or domain names without port, wildcard, or path';
 
   @override
-  String get mcpErrorAllowedOrigins =>
-      'Allowed origins must be complete http(s) origins without path or wildcard';
+  String get mcpErrorHostScopeMixed =>
+      'ALL must be the only host in an agent\'s host scope';
 
   @override
   String get mcpErrorStartCancelled => 'MCP startup was cancelled';
@@ -1307,7 +1307,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpYoloBody =>
-      'YOLO applies only to the selected hosts. The agent can send arbitrary remote commands that may delete data or access remote networks; host keys and app lock still apply.';
+      'YOLO applies globally to every agent. Agents can send arbitrary remote commands that may delete data or access remote networks; host keys and app lock still apply.';
 
   @override
   String get mcpCreated => 'Created; it can access only the selected hosts';
@@ -1339,7 +1339,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpIntro =>
-      'Listens on the local loopback address by default and requires a header key. Non-loopback listening needs separate confirmation. Agents use dedicated terminals and independent SSH/SFTP channels and cannot operate a local shell, serial port, or arbitrary local files. The service is off by default. The audit log records metadata only, is encrypted locally for 7 days, and totals about 20 MiB.';
+      'Listens on 127.0.0.1:7789 by default and requires a header key. Non-loopback listening needs separate confirmation. Agents use dedicated terminals and independent SSH/SFTP channels and cannot operate a local shell, serial port, or arbitrary local files. One global approval level applies to every agent. The service is off by default. The audit log records metadata only, is encrypted locally for 7 days, and totals about 20 MiB.';
 
   @override
   String get mcpListenIpLabel => 'Listen IP';
@@ -1348,18 +1348,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpPortLabel => 'Port (0 lets the system assign one)';
 
   @override
-  String get mcpAllowedHostsLabel => 'Allowed host names or IPs';
+  String get mcpAllowedHostsLabel => 'Actual access host names or IPs';
 
   @override
   String get mcpAllowedHostsHelper =>
-      'Comma-separated, no port. Usually leave blank; when listening on 0.0.0.0 or ::, enter the actual access addresses.';
-
-  @override
-  String get mcpAllowedOriginsLabel => 'Extra allowed browser origins';
-
-  @override
-  String get mcpAllowedOriginsHelper =>
-      'Usually leave blank; enter complete http(s) origins, comma-separated, without paths.';
+      'Comma-separated, no port. Loopback listeners derive localhost automatically; when listening on 0.0.0.0 or ::, enter the actual access addresses. Host and Origin checks are derived from the listen address.';
 
   @override
   String get mcpStop => 'Stop MCP and close agent sessions';
@@ -1392,7 +1385,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpNewAgentLabel => 'New agent name';
 
   @override
-  String get mcpApprovalModeLabel => 'Approval mode';
+  String get mcpGlobalModeLabel => 'Global permission level';
+
+  @override
+  String get mcpGlobalModeHelper =>
+      'Applies to every agent on its next operation. Approve asks for every action, Smart skips structured reads only, and YOLO skips per-operation approval.';
 
   @override
   String get mcpModeApprove => 'Approve every operation';
@@ -1401,11 +1398,71 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpModeSmart => 'Smart: reads need no approval, input still does';
 
   @override
-  String get mcpModeYolo => 'YOLO: no per-operation approval on selected hosts';
+  String get mcpModeYolo => 'YOLO: no per-operation approval';
+
+  @override
+  String get mcpModeChangeFailed =>
+      'Could not change the global permission level; try again';
 
   @override
   String get mcpHostScopeLabel =>
-      'Allowed hosts (expanding the scope later requires a new authorization)';
+      'Allowed hosts (editable after creation; unlock management first)';
+
+  @override
+  String get mcpAllHostsOption => 'All hosts (including future ones)';
+
+  @override
+  String get mcpAllHostsWarning =>
+      'Risk: this agent can operate every current and future host in the vault. Do not use it unless the agent is fully trusted.';
+
+  @override
+  String get mcpAgentAllHosts => 'All hosts';
+
+  @override
+  String mcpAgentHostCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hosts',
+      one: '1 host',
+      zero: 'No hosts',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mcpDeletedHostCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count deleted hosts',
+      one: '1 deleted host',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mcpDeletedHost => 'Deleted host';
+
+  @override
+  String get mcpEditScope => 'Edit host scope';
+
+  @override
+  String get mcpSaveScope => 'Save host scope';
+
+  @override
+  String get mcpCleanDeletedHosts => 'Remove deleted host entries';
+
+  @override
+  String get mcpScopeUpdated => 'Host scope updated';
+
+  @override
+  String get mcpScopeEditFailed =>
+      'Could not update the host scope; unlock management and try again';
+
+  @override
+  String get mcpCreatedAllHosts =>
+      'Created; it can access all current and future hosts';
 
   @override
   String get mcpCreateAgent => 'Create agent and random key';

@@ -55,7 +55,8 @@ void main() {
     repo.hosts.add(
       Host(id: 'allowed', name: 'fixture', address: 'fixture.invalid'),
     );
-    final agent = McpAgent.create('fixture', ['allowed'], mode: McpMode.yolo);
+    repo.mcpMode = McpMode.yolo;
+    final agent = McpAgent.create('fixture', ['allowed']);
     repo.mcpAgents.add(agent.toJson());
     var opened = 0;
     final server = McpServer(
@@ -68,7 +69,7 @@ void main() {
     );
     final http = HttpClient();
     try {
-      await server.start();
+      await server.start(port: 0);
       final file = (await Directory(
         '${dir.path}/mcp-audit',
       ).list().toList()).single;
@@ -116,10 +117,10 @@ void main() {
     }
   });
 
-  test('MCP network listening requires confirmation and exact Host/Origin allowlists', () async {
+  test('MCP network listening requires confirmation and derives exact Host/Origin allowlists', () async {
     final dir = await Directory.systemTemp.createTemp('salp-mcp-bind-');
     final repo = Repository(dir, Uint8List(32));
-    final agent = McpAgent.create('fixture', [], mode: McpMode.yolo);
+    final agent = McpAgent.create('fixture', []);
     repo.mcpAgents.add(agent.toJson());
     final server = McpServer(
       repo,
@@ -140,9 +141,9 @@ void main() {
       await server.start(
         address: '0.0.0.0',
         allowedHosts: ['127.0.0.1'],
-        allowedOrigins: ['https://agent.example'],
         confirmedNonLoopback: true,
       );
+      var port = Uri.parse(server.url).port;
       Future<int> call({
         String? host,
         String? origin,
@@ -166,15 +167,22 @@ void main() {
       expect(await call(token: false), 401);
       expect(await call(host: 'attacker.example'), 403);
       expect(await call(host: '127.0.0.1:1'), 403);
-      expect(await call(origin: 'https://agent.example.evil'), 403);
+      expect(await call(host: 'localhost:$port'), 403);
+      expect(await call(origin: 'https://127.0.0.1:$port'), 403);
+      expect(await call(origin: 'http://127.0.0.1:1'), 403);
       expect(await call(origin: 'null'), 403);
-      expect(await call(origin: 'https://agent.example'), 200);
+      expect(await call(origin: 'http://127.0.0.1:$port'), 200);
+
+      // A loopback listener derives localhost at the actual bound port.
       await server.close();
-      await server.start();
+      await server.start(port: 0);
+      port = Uri.parse(server.url).port;
+      expect(await call(host: 'localhost:$port'), 200);
+      expect(await call(origin: 'http://localhost:$port'), 200);
       expect(
-        await call(origin: 'https://agent.example'),
+        await call(origin: 'http://127.0.0.1:1'),
         403,
-        reason: 'allowlists from a previous run must not persist',
+        reason: 'origins from a previous run must not persist',
       );
     } finally {
       http.close(force: true);
@@ -193,7 +201,8 @@ void main() {
       repo.hosts.add(
         Host(id: 'allowed', name: 'fixture', address: 'fixture.invalid'),
       );
-      final agent = McpAgent.create('fixture', ['allowed'], mode: McpMode.yolo);
+      repo.mcpMode = McpMode.yolo;
+    final agent = McpAgent.create('fixture', ['allowed']);
       repo.mcpAgents.add(agent.toJson());
       var opened = 0;
       final server = McpServer(
@@ -221,7 +230,7 @@ void main() {
       }
 
       try {
-        await server.start();
+        await server.start(port: 0);
         var blocked = false;
         for (var i = 0; i < 2500; i++) {
           if ((await call('hosts_list', {}))['error'] != null) {
@@ -241,7 +250,7 @@ void main() {
                 as File;
         expect(await file.length(), lessThanOrEqualTo(1024 * 1024));
         expect(await SessionLog.read(file, repo.key), isNotEmpty);
-        await server.start();
+        await server.start(port: 0);
         expect(
           (await call('terminal_open', {'hostId': 'allowed'}))['error'],
           isNull,
@@ -268,7 +277,7 @@ void main() {
         openSession: (h, t, authorize) async => TerminalSession(t, host: h),
       );
       try {
-        final starting = expectLater(server.start(), throwsStateError);
+        final starting = expectLater(server.start(port: 0), throwsStateError);
         await server.close();
         await starting;
         expect(server.running, false);
@@ -299,7 +308,7 @@ void main() {
     final http = HttpClient();
     final logs = Directory('${dir.path}/mcp-audit');
     try {
-      await server.start();
+      await server.start(port: 0);
       final firstFile = (await logs.list().toList()).single.path;
       final request = await http.postUrl(Uri.parse(server.url));
       request.headers.set('authorization', 'Bearer ${agent.token}');
@@ -319,7 +328,7 @@ void main() {
       }, onError: (Object _) {});
       await entered.future;
       await server.close();
-      await server.start();
+      await server.start(port: 0);
       decision.complete(true);
       await response;
       // Flush the old approval continuation and HTTP error response.
@@ -348,7 +357,8 @@ void main() {
     repo.hosts.add(
       Host(id: 'allowed', name: 'allowed', address: 'fixture.invalid'),
     );
-    final agent = McpAgent.create('fixture', ['allowed'], mode: McpMode.yolo);
+    repo.mcpMode = McpMode.yolo;
+    final agent = McpAgent.create('fixture', ['allowed']);
     repo.mcpAgents.add(agent.toJson());
     final pending = Completer<void>(), started = Completer<void>();
     var opened = 0;
@@ -366,7 +376,7 @@ void main() {
     );
     final http = HttpClient();
     try {
-      await server.start();
+      await server.start(port: 0);
       Future<Map<String, dynamic>> open() async {
         final request = await http.postUrl(Uri.parse(server.url));
         request.headers.set('authorization', 'Bearer ${agent.token}');
@@ -427,7 +437,7 @@ void main() {
         return TerminalSession(label, host: host);
       },
     );
-    await server.start();
+    await server.start(port: 0);
     final client = HttpClient();
     Future<(int, Map<String, dynamic>)> call(
       String tool,
@@ -518,10 +528,10 @@ void main() {
       repo.hosts.add(
         Host(id: 'allowed', name: 'fixture', address: 'fixture.invalid'),
       );
+      repo.mcpMode = McpMode.yolo;
       final agent = McpAgent.create(
         'fixture',
         ['allowed'],
-        mode: McpMode.yolo,
       );
       repo.mcpAgents.add(agent.toJson());
       final session = _FailingCloseSession('fixture', host: repo.hosts.first);
@@ -533,7 +543,7 @@ void main() {
       );
       final http = HttpClient();
       try {
-        await server.start();
+        await server.start(port: 0);
         final request = await http.postUrl(Uri.parse(server.url));
         request.headers.set('authorization', 'Bearer ${agent.token}');
         request.write(

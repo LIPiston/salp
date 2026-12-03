@@ -41,9 +41,8 @@ void main() {
         repo.knownHosts[host.endpoint] = 'ssh-ed25519 ${config['fingerprint']}';
       });
       test('authenticated MCP owns a real SSH terminal and cannot read while locked', () async {
-        final agent = McpAgent.create('fixture-agent', [
-          host.id,
-        ], mode: McpMode.yolo);
+        repo.mcpMode = McpMode.yolo;
+        final agent = McpAgent.create('fixture-agent', [host.id]);
         repo.mcpAgents.add(agent.toJson());
         final server = McpServer(
           repo,
@@ -59,7 +58,7 @@ void main() {
             return terminal;
           },
         );
-        await server.start();
+        await server.start(port: 0);
         final http = HttpClient();
         Future<Map<String, dynamic>> call(
           String name,

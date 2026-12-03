@@ -502,7 +502,7 @@
   "mcpErrorInvalidListen": "Enter a valid listen IP and port",
   "mcpErrorNonLoopbackConfirmation": "Listening on a non-loopback address requires confirming the plaintext risk",
   "mcpErrorAllowedHosts": "Allowed hosts must be explicit IPs or domain names without port, wildcard, or path",
-  "mcpErrorAllowedOrigins": "Allowed origins must be complete http(s) origins without path or wildcard",
+  "mcpErrorHostScopeMixed": "ALL must be the only host in an agent's host scope",
   "mcpErrorStartCancelled": "MCP startup was cancelled",
   "mcpErrorLocked": "Unlock salp to continue",
   "mcpErrorStopped": "MCP service has stopped",
@@ -625,7 +625,7 @@
   "mcpApproveOnce": "Approve once",
   "mcpNameRequired": "Enter an agent name and select a host scope",
   "mcpYoloTitle": "Allow these hosts without per-operation approval?",
-  "mcpYoloBody": "YOLO applies only to the selected hosts. The agent can send arbitrary remote commands that may delete data or access remote networks; host keys and app lock still apply.",
+  "mcpYoloBody": "YOLO applies globally to every agent. Agents can send arbitrary remote commands that may delete data or access remote networks; host keys and app lock still apply.",
   "mcpCreated": "Created; it can access only the selected hosts",
   "mcpCreateFailed": "Creation failed or the authorization expired",
   "mcpInvalidPort": "Invalid port",
@@ -647,13 +647,11 @@
   },
   "mcpServiceOpFailed": "Service operation failed; check the address, port, and authorization state",
   "mcpTitle": "MCP service and clients",
-  "mcpIntro": "Listens on the local loopback address by default and requires a header key. Non-loopback listening needs separate confirmation. Agents use dedicated terminals and independent SSH/SFTP channels and cannot operate a local shell, serial port, or arbitrary local files. The service is off by default. The audit log records metadata only, is encrypted locally for 7 days, and totals about 20 MiB.",
+  "mcpIntro": "Listens on 127.0.0.1:7789 by default and requires a header key. Non-loopback listening needs separate confirmation. Agents use dedicated terminals and independent SSH/SFTP channels and cannot operate a local shell, serial port, or arbitrary local files. One global approval level applies to every agent. The service is off by default. The audit log records metadata only, is encrypted locally for 7 days, and totals about 20 MiB.",
   "mcpListenIpLabel": "Listen IP",
   "mcpPortLabel": "Port (0 lets the system assign one)",
-  "mcpAllowedHostsLabel": "Allowed host names or IPs",
-  "mcpAllowedHostsHelper": "Comma-separated, no port. Usually leave blank; when listening on 0.0.0.0 or ::, enter the actual access addresses.",
-  "mcpAllowedOriginsLabel": "Extra allowed browser origins",
-  "mcpAllowedOriginsHelper": "Usually leave blank; enter complete http(s) origins, comma-separated, without paths.",
+  "mcpAllowedHostsLabel": "Actual access host names or IPs",
+  "mcpAllowedHostsHelper": "Comma-separated, no port. Loopback listeners derive localhost automatically; when listening on 0.0.0.0 or ::, enter the actual access addresses. Host and Origin checks are derived from the listen address.",
   "mcpStop": "Stop MCP and close agent sessions",
   "mcpStart": "Start MCP",
   "mcpViewAudit": "View local audit",
@@ -671,11 +669,39 @@
   "mcpRevokeAgent": "Revoke agent",
   "mcpRevokeFailed": "Revocation did not complete; try again",
   "mcpNewAgentLabel": "New agent name",
-  "mcpApprovalModeLabel": "Approval mode",
+  "mcpGlobalModeLabel": "Global permission level",
+  "mcpGlobalModeHelper": "Applies to every agent on its next operation. Approve asks for every action, Smart skips structured reads only, and YOLO skips per-operation approval.",
   "mcpModeApprove": "Approve every operation",
   "mcpModeSmart": "Smart: reads need no approval, input still does",
-  "mcpModeYolo": "YOLO: no per-operation approval on selected hosts",
-  "mcpHostScopeLabel": "Allowed hosts (expanding the scope later requires a new authorization)",
+  "mcpModeYolo": "YOLO: no per-operation approval",
+  "mcpModeChangeFailed": "Could not change the global permission level; try again",
+  "mcpHostScopeLabel": "Allowed hosts (editable after creation; unlock management first)",
+  "mcpAllHostsOption": "All hosts (including future ones)",
+  "mcpAllHostsWarning": "Risk: this agent can operate every current and future host in the vault. Do not use it unless the agent is fully trusted.",
+  "mcpAgentAllHosts": "All hosts",
+  "mcpAgentHostCount": "{count, plural, =0{No hosts} one{1 host} other{{count} hosts}}",
+  "@mcpAgentHostCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpDeletedHostCount": "{count, plural, one{1 deleted host} other{{count} deleted hosts}}",
+  "@mcpDeletedHostCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpDeletedHost": "Deleted host",
+  "mcpEditScope": "Edit host scope",
+  "mcpSaveScope": "Save host scope",
+  "mcpCleanDeletedHosts": "Remove deleted host entries",
+  "mcpScopeUpdated": "Host scope updated",
+  "mcpScopeEditFailed": "Could not update the host scope; unlock management and try again",
+  "mcpCreatedAllHosts": "Created; it can access all current and future hosts",
   "mcpCreateAgent": "Create agent and random key",
   "mcpTokenWarning": "Save this key and use it in the Authorization header. It is shown only for this creation.",
   "mcpCopyKey": "Copy key",

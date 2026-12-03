@@ -198,7 +198,7 @@ void main() {
       openSession: (_, _, _) async => throw UnsupportedError('unused'),
     );
     try {
-      await server.start();
+      await server.start(port: 0);
       final first = server.close();
       final second = server.close();
       expect(identical(first, second), isTrue);
@@ -228,7 +228,7 @@ void main() {
 
       final state = tester.state<State<Workbench>>(find.byType(Workbench));
       final mcp = (state as dynamic).mcpServer as McpServer;
-      await tester.runAsync(() => mcp.start());
+      await tester.runAsync(() => mcp.start(port: 0));
       var closes = 0;
       mcp.addListener(() {
         if (!mcp.running) closes++;
@@ -264,7 +264,7 @@ void main() {
 
       final state = tester.state<State<Workbench>>(find.byType(Workbench));
       final mcp = (state as dynamic).mcpServer as McpServer;
-      await tester.runAsync(() => mcp.start());
+      await tester.runAsync(() => mcp.start(port: 0));
       expect(mcp.running, isTrue);
       var closed = false;
       mcp.addListener(() {

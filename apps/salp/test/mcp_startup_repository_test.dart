@@ -52,16 +52,13 @@ void main() {
           'address': '127.0.0.1',
           'port': 0,
           'allowedHosts': <String>[],
-          'allowedOrigins': <String>['http://127.0.0.1:4321'],
         };
         await repository.setMcpStartup(true, listen, repository.epoch);
 
         expect(repository.mcpAutoStart, isTrue);
         expect(repository.mcpListen['address'], '127.0.0.1');
         expect(repository.mcpListen['port'], 0);
-        expect(repository.mcpListen['allowedOrigins'], [
-          'http://127.0.0.1:4321',
-        ]);
+        expect(repository.mcpListen.containsKey('allowedOrigins'), isFalse);
         expect(
           repository.mcpListen.containsKey('confirmedNonLoopback'),
           isFalse,

@@ -187,7 +187,7 @@ void main() {
       }
 
       try {
-        await server.start();
+        await server.start(port: 0);
         var currentId = await open();
         await executeMarker(sessions.last, 0);
         for (var round = 1; round <= 20; round++) {

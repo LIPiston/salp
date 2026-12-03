@@ -319,9 +319,8 @@ void main() {
           repo.hosts.add(host);
           repo.credentials[host.id] = const Credential(useAgent: true);
           repo.knownHosts[host.endpoint] = fingerprint;
-          final agent = McpAgent.create('fixture', [
-            host.id,
-          ], mode: McpMode.yolo);
+          repo.mcpMode = McpMode.yolo;
+          final agent = McpAgent.create('fixture', [host.id]);
           repo.mcpAgents.add(agent.toJson());
           TerminalSession? terminal;
           final server = McpServer(
@@ -340,7 +339,7 @@ void main() {
           );
           final http = HttpClient();
           try {
-            await server.start();
+            await server.start(port: 0);
             final request = await http.postUrl(Uri.parse(server.url));
             request.headers.set('authorization', 'Bearer ${agent.token}');
             request.write(
@@ -366,7 +365,7 @@ void main() {
               await server.revoke(agent.id);
             } else {
               await server.close();
-              await server.start();
+              await server.start(port: 0);
             }
             gate.release.complete();
             await response.timeout(const Duration(seconds: 5));

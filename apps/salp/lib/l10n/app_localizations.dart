@@ -1844,11 +1844,11 @@ abstract class AppLocalizations {
   /// **'Allowed hosts must be explicit IPs or domain names without port, wildcard, or path'**
   String get mcpErrorAllowedHosts;
 
-  /// No description provided for @mcpErrorAllowedOrigins.
+  /// No description provided for @mcpErrorHostScopeMixed.
   ///
   /// In en, this message translates to:
-  /// **'Allowed origins must be complete http(s) origins without path or wildcard'**
-  String get mcpErrorAllowedOrigins;
+  /// **'ALL must be the only host in an agent\'s host scope'**
+  String get mcpErrorHostScopeMixed;
 
   /// No description provided for @mcpErrorStartCancelled.
   ///
@@ -2315,7 +2315,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpYoloBody.
   ///
   /// In en, this message translates to:
-  /// **'YOLO applies only to the selected hosts. The agent can send arbitrary remote commands that may delete data or access remote networks; host keys and app lock still apply.'**
+  /// **'YOLO applies globally to every agent. Agents can send arbitrary remote commands that may delete data or access remote networks; host keys and app lock still apply.'**
   String get mcpYoloBody;
 
   /// No description provided for @mcpCreated.
@@ -2369,7 +2369,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpIntro.
   ///
   /// In en, this message translates to:
-  /// **'Listens on the local loopback address by default and requires a header key. Non-loopback listening needs separate confirmation. Agents use dedicated terminals and independent SSH/SFTP channels and cannot operate a local shell, serial port, or arbitrary local files. The service is off by default. The audit log records metadata only, is encrypted locally for 7 days, and totals about 20 MiB.'**
+  /// **'Listens on 127.0.0.1:7789 by default and requires a header key. Non-loopback listening needs separate confirmation. Agents use dedicated terminals and independent SSH/SFTP channels and cannot operate a local shell, serial port, or arbitrary local files. One global approval level applies to every agent. The service is off by default. The audit log records metadata only, is encrypted locally for 7 days, and totals about 20 MiB.'**
   String get mcpIntro;
 
   /// No description provided for @mcpListenIpLabel.
@@ -2387,26 +2387,14 @@ abstract class AppLocalizations {
   /// No description provided for @mcpAllowedHostsLabel.
   ///
   /// In en, this message translates to:
-  /// **'Allowed host names or IPs'**
+  /// **'Actual access host names or IPs'**
   String get mcpAllowedHostsLabel;
 
   /// No description provided for @mcpAllowedHostsHelper.
   ///
   /// In en, this message translates to:
-  /// **'Comma-separated, no port. Usually leave blank; when listening on 0.0.0.0 or ::, enter the actual access addresses.'**
+  /// **'Comma-separated, no port. Loopback listeners derive localhost automatically; when listening on 0.0.0.0 or ::, enter the actual access addresses. Host and Origin checks are derived from the listen address.'**
   String get mcpAllowedHostsHelper;
-
-  /// No description provided for @mcpAllowedOriginsLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Extra allowed browser origins'**
-  String get mcpAllowedOriginsLabel;
-
-  /// No description provided for @mcpAllowedOriginsHelper.
-  ///
-  /// In en, this message translates to:
-  /// **'Usually leave blank; enter complete http(s) origins, comma-separated, without paths.'**
-  String get mcpAllowedOriginsHelper;
 
   /// No description provided for @mcpStop.
   ///
@@ -2450,11 +2438,17 @@ abstract class AppLocalizations {
   /// **'New agent name'**
   String get mcpNewAgentLabel;
 
-  /// No description provided for @mcpApprovalModeLabel.
+  /// No description provided for @mcpGlobalModeLabel.
   ///
   /// In en, this message translates to:
-  /// **'Approval mode'**
-  String get mcpApprovalModeLabel;
+  /// **'Global permission level'**
+  String get mcpGlobalModeLabel;
+
+  /// No description provided for @mcpGlobalModeHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to every agent on its next operation. Approve asks for every action, Smart skips structured reads only, and YOLO skips per-operation approval.'**
+  String get mcpGlobalModeHelper;
 
   /// No description provided for @mcpModeApprove.
   ///
@@ -2471,14 +2465,92 @@ abstract class AppLocalizations {
   /// No description provided for @mcpModeYolo.
   ///
   /// In en, this message translates to:
-  /// **'YOLO: no per-operation approval on selected hosts'**
+  /// **'YOLO: no per-operation approval'**
   String get mcpModeYolo;
+
+  /// No description provided for @mcpModeChangeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change the global permission level; try again'**
+  String get mcpModeChangeFailed;
 
   /// No description provided for @mcpHostScopeLabel.
   ///
   /// In en, this message translates to:
-  /// **'Allowed hosts (expanding the scope later requires a new authorization)'**
+  /// **'Allowed hosts (editable after creation; unlock management first)'**
   String get mcpHostScopeLabel;
+
+  /// No description provided for @mcpAllHostsOption.
+  ///
+  /// In en, this message translates to:
+  /// **'All hosts (including future ones)'**
+  String get mcpAllHostsOption;
+
+  /// No description provided for @mcpAllHostsWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Risk: this agent can operate every current and future host in the vault. Do not use it unless the agent is fully trusted.'**
+  String get mcpAllHostsWarning;
+
+  /// No description provided for @mcpAgentAllHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'All hosts'**
+  String get mcpAgentAllHosts;
+
+  /// No description provided for @mcpAgentHostCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No hosts} one{1 host} other{{count} hosts}}'**
+  String mcpAgentHostCount(int count);
+
+  /// No description provided for @mcpDeletedHostCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 deleted host} other{{count} deleted hosts}}'**
+  String mcpDeletedHostCount(int count);
+
+  /// No description provided for @mcpDeletedHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted host'**
+  String get mcpDeletedHost;
+
+  /// No description provided for @mcpEditScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit host scope'**
+  String get mcpEditScope;
+
+  /// No description provided for @mcpSaveScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Save host scope'**
+  String get mcpSaveScope;
+
+  /// No description provided for @mcpCleanDeletedHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove deleted host entries'**
+  String get mcpCleanDeletedHosts;
+
+  /// No description provided for @mcpScopeUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Host scope updated'**
+  String get mcpScopeUpdated;
+
+  /// No description provided for @mcpScopeEditFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update the host scope; unlock management and try again'**
+  String get mcpScopeEditFailed;
+
+  /// No description provided for @mcpCreatedAllHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Created; it can access all current and future hosts'**
+  String get mcpCreatedAllHosts;
 
   /// No description provided for @mcpCreateAgent.
   ///

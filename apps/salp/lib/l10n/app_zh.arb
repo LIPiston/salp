@@ -502,7 +502,7 @@
   "mcpErrorInvalidListen": "请输入有效监听IP与端口",
   "mcpErrorNonLoopbackConfirmation": "非回环监听需要确认明文传输风险",
   "mcpErrorAllowedHosts": "允许的主机必须为明确IP或域名，不含端口、通配符或路径",
-  "mcpErrorAllowedOrigins": "允许的Origin必须为完整http(s)来源，不含路径或通配符",
+  "mcpErrorHostScopeMixed": "ALL 必须是 agent 主机范围中唯一的条目",
   "mcpErrorStartCancelled": "MCP 启动已取消",
   "mcpErrorLocked": "需要解锁 salp",
   "mcpErrorStopped": "MCP 服务已停止",
@@ -625,7 +625,7 @@
   "mcpApproveOnce": "仅批准这一次",
   "mcpNameRequired": "请填写 agent 名称并选择主机范围",
   "mcpYoloTitle": "允许这些主机免逐次审批？",
-  "mcpYoloBody": "YOLO 仅作用于所选主机。agent 可发送任意远端命令，可能删除数据或访问远端网络；主机密钥和应用锁定仍生效。",
+  "mcpYoloBody": "YOLO 全局作用于所有 agent。agent 可发送任意远端命令，可能删除数据或访问远端网络；主机密钥和应用锁定仍生效。",
   "mcpCreated": "已创建，只能访问勾选的主机",
   "mcpCreateFailed": "创建失败或授权已失效",
   "mcpInvalidPort": "端口无效",
@@ -647,13 +647,11 @@
   },
   "mcpServiceOpFailed": "服务操作失败，请检查地址、端口与授权状态",
   "mcpTitle": "MCP 服务与客户端",
-  "mcpIntro": "默认监听本机回环地址，需要请求头密钥。非回环监听需另行确认。agent 使用专用终端及独立SSH/SFTP通道，无法操作本地 shell、串口或任意本地文件。服务默认关闭。审计只记录元数据，在本机加密保留7天，总量约20MiB。",
+  "mcpIntro": "默认监听127.0.0.1:7789，需要请求头密钥。非回环监听需另行确认。agent 使用专用终端及独立SSH/SFTP通道，无法操作本地 shell、串口或任意本地文件。所有 agent 共用一个全局权限等级。服务默认关闭。审计只记录元数据，在本机加密保留7天，总量约20MiB。",
   "mcpListenIpLabel": "监听 IP",
   "mcpPortLabel": "端口（0 表示系统分配）",
-  "mcpAllowedHostsLabel": "允许访问的主机名或 IP",
-  "mcpAllowedHostsHelper": "逗号分隔，不含端口。通常留空；监听0.0.0.0或::时必须填写实际访问地址。",
-  "mcpAllowedOriginsLabel": "额外允许的浏览器 Origin",
-  "mcpAllowedOriginsHelper": "通常留空；填写完整http(s)来源，逗号分隔，不含路径。",
+  "mcpAllowedHostsLabel": "实际访问的主机名或 IP",
+  "mcpAllowedHostsHelper": "逗号分隔，不含端口。回环监听自动允许本机地址；监听0.0.0.0或::时必须填写实际访问地址。Host/Origin 校验由监听地址自动推导。",
   "mcpStop": "停止 MCP 并关闭代理会话",
   "mcpStart": "启动 MCP",
   "mcpViewAudit": "查看本地审计",
@@ -671,11 +669,39 @@
   "mcpRevokeAgent": "撤销 agent",
   "mcpRevokeFailed": "撤销未完成，请重试",
   "mcpNewAgentLabel": "新 agent 名称",
-  "mcpApprovalModeLabel": "审批模式",
+  "mcpGlobalModeLabel": "全局权限等级",
+  "mcpGlobalModeHelper": "对所有 agent 的下一次操作生效。approve 每次操作都审批，smart 仅结构化读取免审批，yolo 免逐次审批。",
   "mcpModeApprove": "每次操作审批",
   "mcpModeSmart": "智能：读取免审批，输入仍审批",
-  "mcpModeYolo": "YOLO：所选主机免逐次审批",
-  "mcpHostScopeLabel": "允许访问的主机（创建后扩大范围需要新建授权）",
+  "mcpModeYolo": "YOLO：免逐次审批",
+  "mcpModeChangeFailed": "修改全局权限等级失败，请重试",
+  "mcpHostScopeLabel": "允许访问的主机（创建后可修改，修改前需解锁管理）",
+  "mcpAllHostsOption": "全部主机（含以后新增）",
+  "mcpAllHostsWarning": "风险：此 agent 可操作保险库中当前及以后新增的全部主机。除非完全信任该 agent，否则不要选择。",
+  "mcpAgentAllHosts": "全部主机",
+  "mcpAgentHostCount": "{count} 台主机",
+  "@mcpAgentHostCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpDeletedHostCount": "{count} 个已删除的主机",
+  "@mcpDeletedHostCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpDeletedHost": "已删除的主机",
+  "mcpEditScope": "编辑主机范围",
+  "mcpSaveScope": "保存主机范围",
+  "mcpCleanDeletedHosts": "清理已删除的主机",
+  "mcpScopeUpdated": "主机范围已更新",
+  "mcpScopeEditFailed": "修改主机范围失败，请解锁管理后重试",
+  "mcpCreatedAllHosts": "已创建，可访问全部当前及以后新增的主机",
   "mcpCreateAgent": "创建 agent 与随机密钥",
   "mcpTokenWarning": "请保存此密钥，以 Authorization 请求头使用。此处只显示本次创建的密钥。",
   "mcpCopyKey": "复制密钥",
