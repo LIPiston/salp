@@ -7,6 +7,9 @@
 #ifndef AppVersion
   #define AppVersion "0.1.0"
 #endif
+#ifndef LanguageFile
+  #error LanguageFile must point to the downloaded ChineseSimplified.isl
+#endif
 
 [Setup]
 AppId={{8E1D0C49-6E9C-42D1-BBD1-64BA5E6352FB}
@@ -32,7 +35,7 @@ RestartApplications=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "chinesesimplified"; MessagesFile: "{#LanguageFile}"
 
 [CustomMessages]
 english.CreateDesktopShortcut=Create a desktop shortcut
