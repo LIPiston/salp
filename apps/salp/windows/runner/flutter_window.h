@@ -10,6 +10,11 @@
 
 #include "win32_window.h"
 
+// Cross-process notification sent by a second launcher. WM_APP is safe to
+// post between processes and carries no payload: the primary instance owns
+// both the window state and the remembered preference.
+constexpr UINT kSalpDuplicateLaunchMessage = WM_APP + 0x51;
+
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
  public:
@@ -28,6 +33,9 @@ class FlutterWindow : public Win32Window {
   // The project to run.
   flutter::DartProject project_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> lock_channel_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      duplicate_launch_channel_;
+  bool duplicate_launch_pending_ = false;
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;

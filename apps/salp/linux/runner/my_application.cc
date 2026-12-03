@@ -8,10 +8,13 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  GtkWindow* window;
   FlMethodChannel* lock_channel;
+  FlMethodChannel* duplicate_launch_channel;
   GDBusConnection* lock_bus;
   guint lock_subscription;
   guint gnome_lock_subscription;
+  gboolean duplicate_launch_pending;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -35,6 +38,16 @@ static void screensaver_changed(GDBusConnection*, const gchar*, const gchar*,
                                       nullptr, nullptr, nullptr);
     }
   }
+}
+
+static void notify_duplicate_launch(MyApplication* self) {
+  if (self->duplicate_launch_channel == nullptr) {
+    self->duplicate_launch_pending = TRUE;
+    return;
+  }
+  fl_method_channel_invoke_method(self->duplicate_launch_channel,
+                                  "duplicateLaunch", nullptr, nullptr, nullptr,
+                                  nullptr);
 }
 
 static void create_view(GtkWindow* window) {
@@ -63,6 +76,15 @@ static void create_view(GtkWindow* window) {
   self->lock_channel = fl_method_channel_new(
       fl_engine_get_binary_messenger(fl_view_get_engine(view)),
       "dev.salp/session-lock", FL_METHOD_CODEC(lock_codec));
+  g_autoptr(FlStandardMethodCodec) duplicate_codec =
+      fl_standard_method_codec_new();
+  self->duplicate_launch_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "dev.salp/duplicate-launch", FL_METHOD_CODEC(duplicate_codec));
+  if (self->duplicate_launch_pending) {
+    self->duplicate_launch_pending = FALSE;
+    notify_duplicate_launch(self);
+  }
   self->lock_bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
   if (self->lock_bus) {
     self->lock_subscription = g_dbus_connection_signal_subscribe(
@@ -79,12 +101,30 @@ static void create_view(GtkWindow* window) {
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
+static void my_application_window_destroyed(GtkWidget*, gpointer user_data) {
+  auto* self = MY_APPLICATION(user_data);
+  self->window = nullptr;
+  self->duplicate_launch_pending = FALSE;
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
+  MyApplication* self = MY_APPLICATION(application);
+  if (self->window != nullptr) {
+    // A repeated launch becomes a D-Bus activation on the primary instance.
+    // Do not create a second window or engine; let Dart decide whether the
+    // hidden window should be shown, focused or left in the tray.
+    notify_duplicate_launch(self);
+    return;
+  }
+
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   gtk_window_set_default_size(window, 1280, 720);
   gtk_window_set_title(window, "salp");
+  self->window = window;
+  g_signal_connect(window, "destroy",
+                   G_CALLBACK(my_application_window_destroyed), self);
 
   salp_window_start(window, create_view);
 }
@@ -138,6 +178,7 @@ static void my_application_dispose(GObject* object) {
     g_dbus_connection_signal_unsubscribe(self->lock_bus, self->gnome_lock_subscription);
   }
   g_clear_object(&self->lock_channel);
+  g_clear_object(&self->duplicate_launch_channel);
   g_clear_object(&self->lock_bus);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
@@ -163,5 +204,5 @@ MyApplication* my_application_new() {
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     G_APPLICATION_DEFAULT_FLAGS, nullptr));
 }

@@ -30,6 +30,15 @@ bool FlutterWindow::OnCreate() {
   lock_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       flutter_controller_->engine()->messenger(), "dev.salp/session-lock",
       &flutter::StandardMethodCodec::GetInstance());
+  duplicate_launch_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "dev.salp/duplicate-launch",
+          &flutter::StandardMethodCodec::GetInstance());
+  if (duplicate_launch_pending_) {
+    duplicate_launch_pending_ = false;
+    duplicate_launch_channel_->InvokeMethod("duplicateLaunch", nullptr);
+  }
   WTSRegisterSessionNotification(GetHandle(), NOTIFY_FOR_THIS_SESSION);
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
@@ -48,6 +57,8 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   WTSUnRegisterSessionNotification(GetHandle());
   lock_channel_.reset();
+  duplicate_launch_channel_.reset();
+  duplicate_launch_pending_ = false;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -59,6 +70,14 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == kSalpDuplicateLaunchMessage) {
+    if (duplicate_launch_channel_) {
+      duplicate_launch_channel_->InvokeMethod("duplicateLaunch", nullptr);
+    } else {
+      duplicate_launch_pending_ = true;
+    }
+    return 0;
+  }
   if (message == WM_WTSSESSION_CHANGE && lock_channel_ &&
       (wparam == WTS_SESSION_LOCK || wparam == WTS_SESSION_UNLOCK)) {
     lock_channel_->InvokeMethod(wparam == WTS_SESSION_LOCK ? "lock" : "unlock", nullptr);
