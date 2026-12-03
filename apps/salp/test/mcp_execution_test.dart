@@ -170,4 +170,96 @@ void main() {
     expect(record.framed(), contains('╭─ AI #7 · p'));
     expect(output.toString(), contains('╭─ AI #7 · p\r\n'));
   });
+  test('terminal mirror decodes a rune split across append chunks', () {
+    final record = McpExecutionRecord(
+      8,
+      'true',
+      const McpClientIdentity('a', 'p'),
+    );
+    final output = StringBuffer();
+    final mirror = McpExecutionMirror(
+      record: record,
+      write: (text) {
+        output.write(text);
+        return true;
+      },
+      columns: 80,
+    );
+    mirror.start();
+    final bytes = utf8.encode('中\n');
+    mirror.append(Uint8List.fromList(bytes.sublist(0, 2)));
+    mirror.append(Uint8List.fromList(bytes.sublist(2)));
+    final text = output.toString();
+    expect(text, contains('│ 中\r\n'));
+    expect(text, isNot(contains('\ufffd')));
+  });
+  test('terminal mirror keeps CR out of the terminal stream', () {
+    final record = McpExecutionRecord(
+      9,
+      'true',
+      const McpClientIdentity('a', 'p'),
+    );
+    final output = StringBuffer();
+    final mirror = McpExecutionMirror(
+      record: record,
+      write: (text) {
+        output.write(text);
+        return true;
+      },
+      columns: 80,
+    );
+    mirror.start();
+    mirror.append(
+      Uint8List.fromList(utf8.encode('alpha\r\nbeta\rgamma\n')),
+    );
+    final text = output.toString();
+    expect(text, contains('│ alpha\r\n'));
+    expect(text, contains('│ beta\r\n│ gamma\r\n'));
+    expect(text, isNot(contains('beta\rgamma')));
+    expect(RegExp(r'\r(?!\n)').hasMatch(text), isFalse);
+  });
+  test('terminal mirror ignores writes rejected by the terminal', () {
+    final record = McpExecutionRecord(
+      10,
+      'true',
+      const McpClientIdentity('a', 'p'),
+    );
+    final mirror = McpExecutionMirror(
+      record: record,
+      write: (_) => false,
+      columns: 80,
+    );
+    expect(() {
+      mirror.start();
+      mirror.append(Uint8List.fromList(utf8.encode('one\ntwo')));
+      mirror.finish();
+    }, returnsNormally);
+  });
+  test('terminal mirror bounds a newline-free blob and resumes after LF', () {
+    final record = McpExecutionRecord(
+      11,
+      'blob',
+      const McpClientIdentity('a', 'p'),
+    );
+    final output = StringBuffer();
+    final mirror = McpExecutionMirror(
+      record: record,
+      write: (text) {
+        output.write(text);
+        return true;
+      },
+      columns: 80,
+    );
+    mirror.start();
+    final chunk = Uint8List(64 * 1024)..fillRange(0, 64 * 1024, 0x78);
+    for (var index = 0; index < 5; index++) {
+      mirror.append(chunk);
+    }
+    mirror.append(Uint8List.fromList(utf8.encode('\nafter-newline\n')));
+    mirror.finish();
+    final text = output.toString();
+    expect(text, contains('… [truncated]'));
+    expect(text, contains('│ after-newline\r\n'));
+    expect(text.length, lessThan(300000));
+  });
 }

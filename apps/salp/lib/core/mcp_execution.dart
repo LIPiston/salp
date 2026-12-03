@@ -278,26 +278,61 @@ class McpExecutionMirror {
 
 /// Splits bytes on LF so only complete lines reach the terminal. A trailing CR
 /// belongs to the line ending and is dropped before UTF-8 decoding.
+///
+/// A partial line is capped at [_maxLineBytes] so a stream without LF cannot
+/// grow the buffer without bound or make each chunk copy the whole remainder.
+/// Once the cap is reached the capped line is emitted with [_truncatedMarker]
+/// and the rest of that line is discarded up to the next LF.
 class _LineBuffer {
+  static const _maxLineBytes = 262144;
+  static const _truncatedMarker = ' … [truncated]';
+
   final _pending = BytesBuilder(copy: false);
+  bool _discarding = false;
 
   List<String> add(Uint8List bytes) {
-    _pending.add(bytes);
-    final data = _pending.takeBytes();
     final lines = <String>[];
-    var start = 0;
-    for (var index = 0; index < data.length; index++) {
-      if (data[index] != 0x0a) continue;
-      lines.add(_decode(data, start, index));
-      start = index + 1;
+    var index = 0;
+    while (index < bytes.length) {
+      if (_discarding) {
+        final newline = bytes.indexOf(0x0a, index);
+        if (newline < 0) return lines;
+        _discarding = false;
+        index = newline + 1;
+        continue;
+      }
+      final newline = bytes.indexOf(0x0a, index);
+      final end = newline < 0 ? bytes.length : newline;
+      final segment = end - index;
+      final room = _maxLineBytes - _pending.length;
+      if (segment <= room) {
+        _pending.add(Uint8List.sublistView(bytes, index, end));
+        if (newline < 0) return lines;
+        lines.add(_takeLine());
+        index = newline + 1;
+      } else {
+        if (room > 0) {
+          _pending.add(Uint8List.sublistView(bytes, index, index + room));
+        }
+        lines.add('${_takeLine()}$_truncatedMarker');
+        if (newline < 0) {
+          _discarding = true;
+          return lines;
+        }
+        index = newline + 1;
+      }
     }
-    if (start < data.length) _pending.add(data.sublist(start));
     return lines;
   }
 
   List<String> flush() {
     final data = _pending.takeBytes();
     return data.isEmpty ? const [] : [_decode(data, 0, data.length)];
+  }
+
+  String _takeLine() {
+    final data = _pending.takeBytes();
+    return _decode(data, 0, data.length);
   }
 
   static String _decode(Uint8List data, int start, int end) {
