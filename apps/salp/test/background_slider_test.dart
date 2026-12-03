@@ -180,6 +180,39 @@ Future<void> _pumpPanel(WidgetTester tester, Repository repository) async {
   // outside the fake clock. Layout is ready after the first frame.
   await tester.pump();
   await tester.pump();
+  // The widget's FileImage reads fixture.image asynchronously. Let that read
+  // finish before the test ends: Windows keeps the file handle open while the
+  // load is in flight, so the tearDown directory delete would fail with
+  // errno 32. Resolving the same cache key lets us wait for the real read to
+  // close; the loop pumps the fake zone while yielding to actual file I/O.
+  final file = repository.appearance.value.background.file;
+  if (file == null) return;
+  final stream = FileImage(
+    File('${repository.directory.path}/backgrounds/$file'),
+  ).resolve(ImageConfiguration.empty);
+  var loaded = false;
+  Object? failure;
+  late final ImageStreamListener listener;
+  listener = ImageStreamListener(
+    (_, _) => loaded = true,
+    onError: (Object error, StackTrace? _) {
+      failure = error;
+      loaded = true;
+    },
+  );
+  stream.addListener(listener);
+  try {
+    for (var i = 0; i < 200 && !loaded; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+    }
+  } finally {
+    stream.removeListener(listener);
+  }
+  if (!loaded) {
+    throw StateError('preview image did not finish loading');
+  }
+  if (failure != null) throw failure!;
 }
 
 Slider _slider(WidgetTester tester, int index) =>

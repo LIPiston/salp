@@ -266,6 +266,21 @@ class _WorkbenchState extends State<Workbench>
   String? get mcpAutoStartMessage => _mcpAutoStartMessage;
   @visibleForTesting
   Future<void>? get mcpAutoStartTask => _mcpAutoStartTask;
+
+  /// Opens terminal/SFTP tabs with their host metadata but without dialing
+  /// either endpoint. Quick-switch tests need the tabs' labels and keywords,
+  /// not a live transport, and a real SSH connect would leave its 15-second
+  /// timeout pending in the fake test zone after the widget is gone.
+  @visibleForTesting
+  void openSessionForTesting({Host? terminal, Host? files}) {
+    if (files != null) openTab(_Tab.files(SftpSession(files)));
+    if (terminal != null) {
+      final session = TerminalSession(terminal.label, host: terminal);
+      session.configureHighlight(repo);
+      openTab(_Tab.terminal(session));
+    }
+  }
+
   bool _approving = false;
   bool _recoveryReported = false;
   int _authGeneration = 0;

@@ -373,8 +373,12 @@ void main() {
         ),
       ]);
       final dynamic workbench = tester.state(find.byType(Workbench));
-      workbench.files(repo.hosts[repo.hosts.length - 2]);
-      await workbench.terminal(repo.hosts.last);
+      // Keep the tab metadata real but do not dial the fixtures: a real SSH
+      // connect would leave its timeout pending in the fake test zone.
+      workbench.openSessionForTesting(
+        files: repo.hosts[repo.hosts.length - 2],
+        terminal: repo.hosts.last,
+      );
       await tester.pump();
       expect((workbench.tabs as List).length, 2);
       final filesTitle = workbench.tabs.first.title as String;

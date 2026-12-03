@@ -266,16 +266,25 @@ void main() {
       final mcp = (state as dynamic).mcpServer as McpServer;
       await tester.runAsync(() => mcp.start());
       expect(mcp.running, isTrue);
+      var closed = false;
+      mcp.addListener(() {
+        if (!mcp.running) closed = true;
+      });
 
       await tester.pumpWidget(const SizedBox());
-      for (var i = 0; i < 200 && mcp.running; i++) {
-        await tester.pump(const Duration(milliseconds: 10));
-      }
       expect(mcp.running, isFalse);
-      // `running` only means the listener stopped accepting requests. Wait for
-      // the audit/session handles too so the temp directory can be removed on
-      // Windows without errno 32.
-      await tester.runAsync(() => mcp.closed);
+      // Dispose starts close inside the fake test zone. `mcp.closed` therefore
+      // completes through that zone's microtasks, so awaiting it inside
+      // runAsync would wait on a fake-zone future from the real zone and
+      // deadlock. Instead yield to real I/O and pump the fake zone until the
+      // close notification confirms the audit/session handles are released.
+      for (var i = 0; i < 200 && !closed; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+      }
+      expect(closed, isTrue);
+      // Already complete: this also verifies the shared close future itself.
+      await mcp.closed;
     },
   );
 }
