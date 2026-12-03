@@ -195,6 +195,12 @@ static void my_application_class_init(MyApplicationClass* klass) {
 
 static void my_application_init(MyApplication* self) {}
 
+#if GLIB_CHECK_VERSION(2, 74, 0)
+#define SALP_APPLICATION_DEFAULT_FLAGS G_APPLICATION_DEFAULT_FLAGS
+#else
+#define SALP_APPLICATION_DEFAULT_FLAGS G_APPLICATION_FLAGS_NONE
+#endif
+
 MyApplication* my_application_new() {
   // Set the program name to the application ID, which helps various systems
   // like GTK and desktop environments map this running application to its
@@ -204,5 +210,5 @@ MyApplication* my_application_new() {
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_DEFAULT_FLAGS, nullptr));
+                                     SALP_APPLICATION_DEFAULT_FLAGS, nullptr));
 }
