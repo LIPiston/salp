@@ -928,6 +928,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get auxTrayQuit => '退出';
 
   @override
+  String get duplicateLaunchTitle => 'salp 已在运行';
+
+  @override
+  String get duplicateLaunchDescription => '已有一个 salp 实例隐藏在托盘。请选择如何处理它的窗口。';
+
+  @override
+  String get duplicateLaunchClose => '关闭弹窗';
+
+  @override
+  String get duplicateLaunchOpen => '打开已有的 salp';
+
+  @override
+  String get duplicateLaunchRemember => '记住下次的做法';
+
+  @override
   String get mcpErrorAndroidUnsupported => 'Android 不提供 MCP';
 
   @override
@@ -2406,7 +2421,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeSearchMcp => 'MCP 服务 客户端 agent 监听 审批 密钥';
 
   @override
-  String get themeSearchGeneral => '常规 关闭 窗口 系统托盘 关于 版本 许可证';
+  String get themeSearchGeneral => '常规 关闭 窗口 系统托盘 重复启动 双开 实例 关于 版本 许可证';
 
   @override
   String get themeStatusSyncLocal => '连接配置仅保存在本机';
@@ -2500,6 +2515,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get themeTraySettingsFailed => '保留托盘设置未保存，已恢复上一值';
+
+  @override
+  String get themeDuplicateLaunchTitle => '重复启动';
+
+  @override
+  String get themeDuplicateLaunchDescription =>
+      '再次启动 salp 不会打开第二个进程，而是由已运行的实例处理。';
+
+  @override
+  String get themeDuplicateLaunchRemember => '记住下次的做法';
+
+  @override
+  String get themeDuplicateLaunchRememberOn => '从托盘隐藏状态再次启动时，会直接执行上次在提示中选择的操作。';
+
+  @override
+  String get themeDuplicateLaunchRememberOff => '隐藏到托盘后再次启动会显示提示。';
+
+  @override
+  String get themeDuplicateLaunchSettingsFailed => '重复启动设置未保存，已恢复上一值';
 
   @override
   String get themeAboutTitle => '关于 salp';

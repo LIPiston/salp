@@ -7,9 +7,11 @@ import 'package:flutter/services.dart';
 
 import 'core/appearance.dart';
 import 'core/desktop_tray.dart';
+import 'core/duplicate_launch.dart';
 import 'core/repository.dart';
 import 'l10n/localization.dart';
 import 'ui/app_theme.dart';
+import 'ui/duplicate_launch_dialog.dart';
 import 'ui/workbench.dart';
 
 void main() {
@@ -45,12 +47,20 @@ class _SalpRepositoryAppState extends State<SalpRepositoryApp>
     with WidgetsBindingObserver {
   bool _quitting = false;
   final _workbenchShutdown = WorkbenchShutdown();
+  final _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.desktop?.onQuit = _exitFromTray;
+    widget.desktop?.showDuplicateLaunchPrompt = _showDuplicateLaunchPrompt;
+  }
+
+  Future<DuplicateLaunchDialogResult?> _showDuplicateLaunchPrompt() async {
+    final context = _navigatorKey.currentContext;
+    if (!mounted || context == null) return null;
+    return showDuplicateLaunchDialog(context);
   }
 
   @override
@@ -69,7 +79,9 @@ class _SalpRepositoryAppState extends State<SalpRepositoryApp>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.desktop != widget.desktop) {
       oldWidget.desktop?.onQuit = null;
+      oldWidget.desktop?.showDuplicateLaunchPrompt = null;
       widget.desktop?.onQuit = _exitFromTray;
+      widget.desktop?.showDuplicateLaunchPrompt = _showDuplicateLaunchPrompt;
     }
   }
 
@@ -92,6 +104,7 @@ class _SalpRepositoryAppState extends State<SalpRepositoryApp>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.desktop?.onQuit = null;
+    widget.desktop?.showDuplicateLaunchPrompt = null;
     super.dispose();
   }
 
@@ -106,6 +119,7 @@ class _SalpRepositoryAppState extends State<SalpRepositoryApp>
           final strings = LocaleController.synchronize(appearance.language);
           return MaterialApp(
             title: strings.appName,
+            navigatorKey: _navigatorKey,
             debugShowCheckedModeBanner: false,
             locale: LocaleController.preferredLocale(appearance.language),
             localizationsDelegates: salpLocalizationDelegates,

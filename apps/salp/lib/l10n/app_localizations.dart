@@ -1784,6 +1784,36 @@ abstract class AppLocalizations {
   /// **'Quit'**
   String get auxTrayQuit;
 
+  /// No description provided for @duplicateLaunchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'salp is already running'**
+  String get duplicateLaunchTitle;
+
+  /// No description provided for @duplicateLaunchDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'An existing salp instance is hidden in the tray. Choose what to do with its window.'**
+  String get duplicateLaunchDescription;
+
+  /// No description provided for @duplicateLaunchClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close prompt'**
+  String get duplicateLaunchClose;
+
+  /// No description provided for @duplicateLaunchOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open existing salp'**
+  String get duplicateLaunchOpen;
+
+  /// No description provided for @duplicateLaunchRemember.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember my choice next time'**
+  String get duplicateLaunchRemember;
+
   /// No description provided for @mcpErrorAndroidUnsupported.
   ///
   /// In en, this message translates to:
@@ -4479,7 +4509,7 @@ abstract class AppLocalizations {
   /// No description provided for @themeSearchGeneral.
   ///
   /// In en, this message translates to:
-  /// **'general close window system tray about version license'**
+  /// **'general close window system tray repeated launch duplicate instance about version license'**
   String get themeSearchGeneral;
 
   /// No description provided for @themeStatusSyncLocal.
@@ -4655,6 +4685,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tray setting was not saved; the previous value was restored'**
   String get themeTraySettingsFailed;
+
+  /// No description provided for @themeDuplicateLaunchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeated launches'**
+  String get themeDuplicateLaunchTitle;
+
+  /// No description provided for @themeDuplicateLaunchDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Launching salp again does not start a second process; the existing instance handles the request.'**
+  String get themeDuplicateLaunchDescription;
+
+  /// No description provided for @themeDuplicateLaunchRemember.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember my choice next time'**
+  String get themeDuplicateLaunchRemember;
+
+  /// No description provided for @themeDuplicateLaunchRememberOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Launching while hidden in the tray performs the action chosen in the previous prompt.'**
+  String get themeDuplicateLaunchRememberOn;
+
+  /// No description provided for @themeDuplicateLaunchRememberOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Launching while hidden in the tray shows the prompt.'**
+  String get themeDuplicateLaunchRememberOff;
+
+  /// No description provided for @themeDuplicateLaunchSettingsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeated-launch setting was not saved; the previous value was restored'**
+  String get themeDuplicateLaunchSettingsFailed;
 
   /// No description provided for @themeAboutTitle.
   ///

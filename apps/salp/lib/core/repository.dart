@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'appearance.dart';
+import 'duplicate_launch.dart';
 import 'system_fonts.dart';
 import 'recent_connections.dart';
 import 'host.dart';
@@ -55,6 +56,9 @@ class Repository {
   // Close-to-tray is a desktop window preference. It stays local and is not
   // part of syncEntries().
   bool closeToTray = false;
+  // Repeated-launch handling is also a local desktop window preference.
+  bool duplicateLaunchRemember = false;
+  DuplicateLaunchChoice? duplicateLaunchChoice;
   // MCP auto-start intent and the last non-secret listen configuration. Both
   // stay local and are never part of syncEntries().
   bool mcpAutoStart = false;
@@ -141,6 +145,8 @@ class Repository {
     'masterPassword': masterPassword,
     'startupAuthentication': startupAuthentication,
     'closeToTray': closeToTray,
+    'duplicateLaunchRemember': duplicateLaunchRemember,
+    'duplicateLaunchChoice': duplicateLaunchChoice?.name,
     'mcpAutoStart': mcpAutoStart,
     'mcpListen': mcpListen,
     'sensitiveAuthentication': sensitiveAuthentication.toJson(),
@@ -205,6 +211,10 @@ class Repository {
     );
     startupAuthentication = data['startupAuthentication'] == true;
     closeToTray = data['closeToTray'] == true;
+    duplicateLaunchRemember = data['duplicateLaunchRemember'] == true;
+    duplicateLaunchChoice = duplicateLaunchRemember
+        ? duplicateLaunchChoiceFromStorage(data['duplicateLaunchChoice'])
+        : null;
     mcpAutoStart = data['mcpAutoStart'] == true;
     mcpListen = Map<String, dynamic>.from(data['mcpListen'] as Map? ?? {});
     sensitiveAuthentication = SensitiveAuthentication(
@@ -253,10 +263,31 @@ class Repository {
     void Function(Repository draft) change, {
     int? authority,
     void Function()? authorize,
+  }) => _update(change, authority: authority, authorize: authorize);
+
+  /// Shared write pipeline. [allowWhenLocked] is reserved for the local
+  /// duplicate-launch window preference (see
+  /// [setDuplicateLaunchPreference]); every other caller leaves it false.
+  Future<void> _update(
+    void Function(Repository draft) change, {
+    int? authority,
+    void Function()? authorize,
+    bool allowWhenLocked = false,
   }) {
     final captured = authority ?? epoch;
+    // Keep calling checkAuthority so subclasses that simulate a cancellation
+    // still observe each check. Only the locked gate is skipped for the
+    // dedicated preference write; a changed epoch is always rejected.
+    void check() {
+      try {
+        checkAuthority(captured);
+      } on StateError {
+        if (!(allowWhenLocked && locked && captured == epoch)) rethrow;
+      }
+    }
+
     final write = _writes.then((_) async {
-      checkAuthority(captured);
+      check();
       authorize?.call();
       final draft = Repository(directory, key);
       draft._restore(
@@ -276,7 +307,7 @@ class Repository {
       // No await between authority check, rename and publishing memory: a lock
       // cannot run in the middle of this commit on the Dart event loop.
       try {
-        checkAuthority(captured);
+        check();
         authorize?.call();
         temporary.renameSync('${directory.path}/vault.salp');
       } catch (_) {
@@ -290,6 +321,20 @@ class Repository {
     _writes = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return write;
   }
+
+  /// Persists the repeated-launch window preference even while the vault is
+  /// locked. These two fields only drive local window behavior; they are not
+  /// vault secrets and never enter [syncEntries]. The vault key comes from the
+  /// OS keystore rather than the master password, so writing them needs no
+  /// password. Only the `locked` gate is skipped here: the epoch guard still
+  /// rejects a stale update queued across a lock or session change.
+  Future<void> setDuplicateLaunchPreference(
+    bool remember,
+    DuplicateLaunchChoice? choice,
+  ) => _update((draft) {
+    draft.duplicateLaunchRemember = remember;
+    draft.duplicateLaunchChoice = remember ? choice : null;
+  }, allowWhenLocked: true);
 
   /// Persist initial in-memory data. Runtime edits use update() so uncommitted
   /// data is never shared with connections or another pending transaction.

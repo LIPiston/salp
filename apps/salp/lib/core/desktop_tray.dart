@@ -6,6 +6,7 @@ import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../l10n/localization.dart';
+import 'duplicate_launch.dart';
 import 'repository.dart';
 
 enum WindowCloseAction { hide, allowClose }
@@ -24,10 +25,58 @@ WindowCloseAction decideWindowClose({
 
 bool closeToTraySupported({required bool isAndroid}) => !isAndroid;
 
+/// The window surface the tray runtime needs. Production wraps the platform
+/// [Window]; tests provide a fake so the repeated-launch orchestration can run
+/// without the native bindings. This does not change production behavior.
+abstract interface class TrayWindow {
+  bool get isVisible;
+  void show();
+  void hide();
+  void focus();
+  ListenerId addListener(FutureOr<void> Function(WindowEvent) callback);
+  bool removeListener(ListenerId listenerId);
+  void close();
+}
+
+class _NativeTrayWindow implements TrayWindow {
+  _NativeTrayWindow(this._window);
+
+  final Window _window;
+
+  @override
+  bool get isVisible => _window.isVisible;
+
+  @override
+  void show() => _window.show();
+
+  @override
+  void hide() => _window.hide();
+
+  @override
+  void focus() => _window.focus();
+
+  @override
+  ListenerId addListener(FutureOr<void> Function(WindowEvent) callback) =>
+      _window.addListener(callback);
+
+  @override
+  bool removeListener(ListenerId listenerId) =>
+      _window.removeListener(listenerId);
+
+  @override
+  void close() => _window.close();
+}
+
 /// Owns the desktop window close interception and tray lifecycle. Android
 /// never constructs this runtime.
 class DesktopTrayRuntime with WidgetsBindingObserver {
   DesktopTrayRuntime(this.repository);
+
+  /// Test seam: attaches a window without starting the native tray or window
+  /// bindings. Production always constructs via [DesktopTrayRuntime].
+  @visibleForTesting
+  DesktopTrayRuntime.withWindow(this.repository, TrayWindow window)
+    : _window = window;
 
   static const iconAsset = 'assets/icons/tray.png';
 
@@ -37,7 +86,16 @@ class DesktopTrayRuntime with WidgetsBindingObserver {
   /// workbench so its dispose path can close MCP and sessions.
   Future<void> Function()? onQuit;
 
-  Window? _window;
+  /// Presents the repeated-launch prompt owned by the app root. Until it is
+  /// installed the event is held, because the native activation can arrive
+  /// while the repository is still opening.
+  Future<DuplicateLaunchDialogResult?> Function()? _showDuplicateLaunchPrompt;
+
+  bool _duplicateLaunchListening = false;
+  bool _duplicateLaunchPending = false;
+  bool _handlingDuplicateLaunch = false;
+
+  TrayWindow? _window;
   TrayIcon? _trayIcon;
   Menu? _menu;
   MenuItem? _openItem;
@@ -53,6 +111,19 @@ class DesktopTrayRuntime with WidgetsBindingObserver {
   bool get enabled => _enabled;
   bool get trayReady => _trayReady;
 
+  Future<DuplicateLaunchDialogResult?> Function()?
+  get showDuplicateLaunchPrompt => _showDuplicateLaunchPrompt;
+
+  set showDuplicateLaunchPrompt(
+    Future<DuplicateLaunchDialogResult?> Function()? value,
+  ) {
+    _showDuplicateLaunchPrompt = value;
+    if (value != null && _duplicateLaunchPending) {
+      _duplicateLaunchPending = false;
+      unawaited(handleDuplicateLaunch());
+    }
+  }
+
   /// The native API is synchronous, so the close listener is registered before
   /// any setting-dependent work. A request is never cancelled before the tray
   /// exists; a failed tray attempt leaves the default close path untouched.
@@ -66,8 +137,8 @@ class DesktopTrayRuntime with WidgetsBindingObserver {
         final windows = WindowManager.instance.getAll();
         if (windows.length == 1) window = windows.single;
       }
-      _window = window;
-      if (_window == null) return;
+      if (window == null) return;
+      _window = _NativeTrayWindow(window);
       _windowListener = _window!.addListener(_onWindowEvent);
     } catch (_) {
       // Without the window API the default native close path stays intact.
@@ -80,6 +151,17 @@ class DesktopTrayRuntime with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _observingLocale = true;
     _applyEnabled(repository.closeToTray);
+    _listenForDuplicateLaunch();
+  }
+
+  void _listenForDuplicateLaunch() {
+    if (_duplicateLaunchListening) return;
+    _duplicateLaunchListening = true;
+    duplicateLaunchChannel.setMethodCallHandler((call) async {
+      if (call.method == 'duplicateLaunch') {
+        await handleDuplicateLaunch();
+      }
+    });
   }
 
   void _settingsChanged() {
@@ -216,6 +298,61 @@ class DesktopTrayRuntime with WidgetsBindingObserver {
     _menu = null;
     _openItem = null;
     _quitItem = null;
+  }
+
+  /// Reacts to a repeated launch forwarded by the native single-instance
+  /// runner. The native side never decides visibility: a hidden window is
+  /// temporarily shown for the prompt, and the remembered action is applied
+  /// only after the user picks it.
+  Future<void> handleDuplicateLaunch() async {
+    final window = _window;
+    if (window == null || _quitting || _handlingDuplicateLaunch) return;
+    final decision = decideDuplicateLaunch(
+      windowVisible: window.isVisible,
+      rememberEnabled: repository.duplicateLaunchRemember,
+      remembered: repository.duplicateLaunchChoice,
+    );
+    if (decision == DuplicateLaunchDecision.showDialog &&
+        _showDuplicateLaunchPrompt == null) {
+      _duplicateLaunchPending = true;
+      return;
+    }
+    _handlingDuplicateLaunch = true;
+    try {
+      switch (decision) {
+        case DuplicateLaunchDecision.focusExisting:
+          showWindow();
+        case DuplicateLaunchDecision.hideExisting:
+          window.hide();
+        case DuplicateLaunchDecision.showExisting:
+          showWindow();
+        case DuplicateLaunchDecision.showDialog:
+          final wasVisible = window.isVisible;
+          showWindow();
+          final result = await _showDuplicateLaunchPrompt?.call();
+          if (result == null) {
+            if (!wasVisible) window.hide();
+            return;
+          }
+          if (result.remember) {
+            try {
+              await repository.setDuplicateLaunchPreference(
+                true,
+                result.choice,
+              );
+            } catch (_) {
+              // The window still follows the chosen action if saving fails.
+            }
+          }
+          if (result.choice == DuplicateLaunchChoice.open) {
+            showWindow();
+          } else {
+            window.hide();
+          }
+      }
+    } finally {
+      _handlingDuplicateLaunch = false;
+    }
   }
 
   void showWindow() {

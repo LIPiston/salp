@@ -72,7 +72,8 @@ enum _SettingsError {
   masterSetupFailed,
   startupProtectionFailed,
   autoLockFailed,
-  trayFailed;
+  trayFailed,
+  duplicateLaunchFailed;
 
   String message(AppLocalizations l10n) => switch (this) {
     _SettingsError.saveFailed => l10n.themeStatusSaveFailed,
@@ -82,6 +83,8 @@ enum _SettingsError {
     _SettingsError.startupProtectionFailed => l10n.themeStartupProtectionFailed,
     _SettingsError.autoLockFailed => l10n.themeAutoLockFailed,
     _SettingsError.trayFailed => l10n.themeTraySettingsFailed,
+    _SettingsError.duplicateLaunchFailed =>
+      l10n.themeDuplicateLaunchSettingsFailed,
   };
 }
 
@@ -803,6 +806,26 @@ class SettingsPageState extends State<SettingsPage> {
             ),
           ],
         ),
+      if (closeToTraySupported(isAndroid: Platform.isAndroid))
+        SettingsGroup(
+          key: _anchors.putIfAbsent('general.duplicateLaunch', GlobalKey.new),
+          title: l10n.themeDuplicateLaunchTitle,
+          description: l10n.themeDuplicateLaunchDescription,
+          children: [
+            SettingsRow(
+              label: l10n.themeDuplicateLaunchRemember,
+              description: widget.repository.duplicateLaunchRemember
+                  ? l10n.themeDuplicateLaunchRememberOn
+                  : l10n.themeDuplicateLaunchRememberOff,
+              controlWidth: 64,
+              control: Switch(
+                key: const Key('settings-duplicate-launch-remember'),
+                value: widget.repository.duplicateLaunchRemember,
+                onChanged: busy ? null : _setDuplicateLaunchRemember,
+              ),
+            ),
+          ],
+        ),
       SettingsGroup(
         key: _anchors.putIfAbsent('general.about', GlobalKey.new),
         title: l10n.themeAboutTitle,
@@ -1216,6 +1239,16 @@ class SettingsPageState extends State<SettingsPage> {
         authority: authority,
       ),
       _SettingsError.trayFailed,
+    );
+  }
+
+  Future<void> _setDuplicateLaunchRemember(bool value) async {
+    await _securityWrite(
+      () => widget.repository.update((draft) {
+        draft.duplicateLaunchRemember = value;
+        if (!value) draft.duplicateLaunchChoice = null;
+      }, authority: authority),
+      _SettingsError.duplicateLaunchFailed,
     );
   }
 

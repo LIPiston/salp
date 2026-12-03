@@ -992,6 +992,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auxTrayQuit => 'Quit';
 
   @override
+  String get duplicateLaunchTitle => 'salp is already running';
+
+  @override
+  String get duplicateLaunchDescription =>
+      'An existing salp instance is hidden in the tray. Choose what to do with its window.';
+
+  @override
+  String get duplicateLaunchClose => 'Close prompt';
+
+  @override
+  String get duplicateLaunchOpen => 'Open existing salp';
+
+  @override
+  String get duplicateLaunchRemember => 'Remember my choice next time';
+
+  @override
   String get mcpErrorAndroidUnsupported => 'MCP is not available on Android';
 
   @override
@@ -2616,7 +2632,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeSearchGeneral =>
-      'general close window system tray about version license';
+      'general close window system tray repeated launch duplicate instance about version license';
 
   @override
   String get themeStatusSyncLocal =>
@@ -2719,6 +2735,28 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get themeTraySettingsFailed =>
       'Tray setting was not saved; the previous value was restored';
+
+  @override
+  String get themeDuplicateLaunchTitle => 'Repeated launches';
+
+  @override
+  String get themeDuplicateLaunchDescription =>
+      'Launching salp again does not start a second process; the existing instance handles the request.';
+
+  @override
+  String get themeDuplicateLaunchRemember => 'Remember my choice next time';
+
+  @override
+  String get themeDuplicateLaunchRememberOn =>
+      'Launching while hidden in the tray performs the action chosen in the previous prompt.';
+
+  @override
+  String get themeDuplicateLaunchRememberOff =>
+      'Launching while hidden in the tray shows the prompt.';
+
+  @override
+  String get themeDuplicateLaunchSettingsFailed =>
+      'Repeated-launch setting was not saved; the previous value was restored';
 
   @override
   String get themeAboutTitle => 'About salp';
