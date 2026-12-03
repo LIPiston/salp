@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 // Reuse the vendored terminal's cell-width table for copied character frames.
@@ -80,6 +81,16 @@ class McpExecutionRecord extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Header shared by the records panel and the visible terminal mirror.
+  String get header {
+    final name = displayText(client.agentName).replaceAll('\n', ' ').trim();
+    return appStrings.mcpExecutionHeader(
+      name.isEmpty ? 'AI' : name,
+      sequence,
+      client.display,
+    );
+  }
+
   String get resultLabel {
     if (interactive) {
       final state = interrupted
@@ -119,15 +130,13 @@ class McpExecutionRecord extends ChangeNotifier {
       return lines;
     }
 
-    final header = wrap(
-      appStrings.mcpExecutionHeader(sequence, client.display),
-    );
+    final headerLines = wrap(header);
     final body = [
-      ...header.skip(1),
+      ...headerLines.skip(1),
       ...wrap(output),
       if (truncated) '… ${appStrings.mcpExecutionTruncated}',
     ];
-    final label = header.first;
+    final label = headerLines.first;
     return '${wrap(command).join('\n')}\n╭─ $label\n'
         '${body.expand(wrap).map((line) => '│ $line').join('\n')}\n'
         '${wrap(resultLabel).map((line) => '╰─ $line').join('\n')}';
@@ -192,4 +201,129 @@ class McpExecutionLog extends ChangeNotifier {
       record.finish(interrupted: true);
     }
   }
+}
+
+/// Streams an execution into the visible terminal the way a person would see
+/// it typed and run. Output is buffered per line, control sequences are
+/// removed, and writes are best effort: [write] may silently reject a closed
+/// or locked terminal.
+class McpExecutionMirror {
+  McpExecutionMirror({
+    required this.record,
+    required this.write,
+    required int columns,
+  }) : columns = columns < 1 ? 80 : columns;
+
+  final McpExecutionRecord record;
+  final bool Function(String text) write;
+  final int columns;
+  final _stdout = _LineBuffer(), _stderr = _LineBuffer();
+  bool _started = false, _finished = false;
+
+  void start({bool atLineStart = true}) {
+    if (_started) return;
+    _started = true;
+    final buffer = StringBuffer();
+    if (!atLineStart) buffer.write('\r\n');
+    for (final line in _commandLines()) {
+      buffer
+        ..write(line)
+        ..write('\r\n');
+    }
+    buffer
+      ..write('╭─ ')
+      ..write(record.header)
+      ..write('\r\n');
+    _write(buffer.toString());
+  }
+
+  void append(Uint8List bytes, {bool stderr = false}) {
+    if (!_started || _finished) return;
+    for (final line in (stderr ? _stderr : _stdout).add(bytes)) {
+      _writeLine('│ ', line);
+    }
+  }
+
+  void finish() {
+    if (!_started || _finished) return;
+    _finished = true;
+    for (final line in [..._stdout.flush(), ..._stderr.flush()]) {
+      _writeLine('│ ', line);
+    }
+    _writeLine('╰─ ', record.resultLabel);
+  }
+
+  Iterable<String> _commandLines() {
+    final lines = <String>[];
+    for (final source in displayText(record.command).split('\n')) {
+      final wrapped = _wrap(source, columns - 2);
+      for (var index = 0; index < wrapped.length; index++) {
+        lines.add('${index == 0 ? '\$ ' : '  '}${wrapped[index]}');
+      }
+    }
+    return lines;
+  }
+
+  void _writeLine(String prefix, String text) {
+    final cleaned = displayText(text);
+    for (final line in cleaned.split('\n')) {
+      _write('$prefix$line\r\n');
+    }
+  }
+
+  void _write(String text) {
+    if (text.isNotEmpty) write(text);
+  }
+}
+
+/// Splits bytes on LF so only complete lines reach the terminal. A trailing CR
+/// belongs to the line ending and is dropped before UTF-8 decoding.
+class _LineBuffer {
+  final _pending = BytesBuilder(copy: false);
+
+  List<String> add(Uint8List bytes) {
+    _pending.add(bytes);
+    final data = _pending.takeBytes();
+    final lines = <String>[];
+    var start = 0;
+    for (var index = 0; index < data.length; index++) {
+      if (data[index] != 0x0a) continue;
+      lines.add(_decode(data, start, index));
+      start = index + 1;
+    }
+    if (start < data.length) _pending.add(data.sublist(start));
+    return lines;
+  }
+
+  List<String> flush() {
+    final data = _pending.takeBytes();
+    return data.isEmpty ? const [] : [_decode(data, 0, data.length)];
+  }
+
+  static String _decode(Uint8List data, int start, int end) {
+    final stop = end > start && data[end - 1] == 0x0d ? end - 1 : end;
+    return utf8.decode(
+      Uint8List.sublistView(data, start, stop),
+      allowMalformed: true,
+    );
+  }
+}
+
+/// Wraps [source] at [width] display cells, keeping wide characters intact.
+List<String> _wrap(String source, int width) {
+  final limit = width < 1 ? 1 : width;
+  final lines = <String>[];
+  var line = StringBuffer(), count = 0;
+  for (final rune in source.runes) {
+    final size = unicodeV11.wcwidth(rune);
+    if (count > 0 && count + size > limit) {
+      lines.add(line.toString());
+      line = StringBuffer();
+      count = 0;
+    }
+    line.writeCharCode(rune);
+    count += size;
+  }
+  lines.add(line.toString());
+  return lines;
 }

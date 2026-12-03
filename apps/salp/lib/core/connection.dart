@@ -383,6 +383,25 @@ class TerminalSession extends ChangeNotifier {
     }
   }
 
+  /// Width used to lay out MCP-owned terminal text, falling back to 80 when
+  /// the view has not been measured yet.
+  int get executionColumns => terminal.viewWidth > 0 ? terminal.viewWidth : 80;
+
+  /// Whether the cursor sits at the start of a line.
+  bool get executionAtLineStart => terminal.buffer.cursorX == 0;
+
+  /// Best-effort write for MCP execution mirrors. A closed or locked session
+  /// silently drops the text instead of throwing or leaking into hidden input.
+  bool writeExecution(String text) {
+    if (closed || input.locked) return false;
+    try {
+      terminal.write(text);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   void _listen(Stream<List<int>> stream) {
     _subscriptions.add(
       stream

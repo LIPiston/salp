@@ -584,9 +584,12 @@
       }
     }
   },
-  "mcpExecutionHeader": "AI #{sequence} · {client}",
+  "mcpExecutionHeader": "{agent} #{sequence} · {client}",
   "@mcpExecutionHeader": {
     "placeholders": {
+      "agent": {
+        "type": "String"
+      },
       "sequence": {
         "type": "int"
       },

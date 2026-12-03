@@ -68,6 +68,12 @@ class McpOperations {
         text,
         identity ?? const McpClientIdentity('', 'MCP'),
       );
+      final mirror = McpExecutionMirror(
+        record: record,
+        write: terminal.writeExecution,
+        columns: terminal.executionColumns,
+      );
+      mirror.start(atLineStart: terminal.executionAtLineStart);
       var valid = true;
       final deadline = DateTime.now().add(const Duration(seconds: 20));
       void check() {
@@ -86,7 +92,7 @@ class McpOperations {
           rethrow;
         }
         final id = record.id;
-        commands[id] = _Command(session, record);
+        commands[id] = _Command(session, record, mirror);
         return {
           'commandId': id,
           'status': 'Submitted; use exec_read to read the result',
@@ -94,6 +100,7 @@ class McpOperations {
         };
       } catch (_) {
         record.finish(interrupted: true);
+        mirror.finish();
         rethrow;
       } finally {
         valid = false;
@@ -619,11 +626,12 @@ class _Upload {
 }
 
 class _Command {
-  _Command(this.session, this.record) {
+  _Command(this.session, this.record, this.mirror) {
     _stdout = session.stdout.listen(
       (bytes) {
         append(out, bytes);
         record.append(bytes);
+        mirror.append(bytes);
       },
       onError: (Object _) {
         failed = true;
@@ -637,6 +645,7 @@ class _Command {
       (bytes) {
         append(err, bytes);
         record.append(bytes, stderr: true);
+        mirror.append(bytes, stderr: true);
       },
       onError: (Object _) {
         failed = true;
@@ -668,10 +677,12 @@ class _Command {
   }
   final SSHSession session;
   final McpExecutionRecord record;
+  final McpExecutionMirror mirror;
   bool channelDone = false;
   void complete() {
     if (stdoutDone && stderrDone && channelDone) {
       record.finish(exitCode: session.exitCode, interrupted: failed);
+      mirror.finish();
     }
   }
 
@@ -716,6 +727,7 @@ class _Command {
 
   void close() {
     record.finish(interrupted: true);
+    mirror.finish();
     session.channel.destroy();
     unawaited(_stdout.cancel());
     unawaited(_stderr.cancel());

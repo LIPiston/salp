@@ -2255,8 +2255,8 @@ abstract class AppLocalizations {
   /// No description provided for @mcpExecutionHeader.
   ///
   /// In en, this message translates to:
-  /// **'AI #{sequence} · {client}'**
-  String mcpExecutionHeader(int sequence, String client);
+  /// **'{agent} #{sequence} · {client}'**
+  String mcpExecutionHeader(String agent, int sequence, String client);
 
   /// No description provided for @mcpExecutionTruncated.
   ///

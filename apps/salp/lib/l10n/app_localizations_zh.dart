@@ -1167,8 +1167,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String mcpExecutionHeader(int sequence, String client) {
-    return 'AI #$sequence · $client';
+  String mcpExecutionHeader(String agent, int sequence, String client) {
+    return '$agent #$sequence · $client';
   }
 
   @override

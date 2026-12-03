@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salp/core/connection.dart';
+import 'package:salp/core/mcp_execution.dart';
 import 'package:salp/core/mcp_identity.dart';
 import 'package:salp/l10n/localization.dart';
 
@@ -82,5 +83,91 @@ void main() {
     expect(long.byteLength, 262144);
     expect(long.truncated, isTrue);
     expect(long.resultLabel, contains(appStrings.mcpExecutionExitUnknown));
+  });
+  test('terminal mirror streams command, buffered lines and result', () {
+    final log = McpExecutionLog();
+    final record = log.begin(
+      'printf hello',
+      const McpClientIdentity('a', 'p', version: '0', agentName: 'starxn'),
+    );
+    final output = StringBuffer();
+    final mirror = McpExecutionMirror(
+      record: record,
+      write: (text) {
+        output.write(text);
+        return true;
+      },
+      columns: 80,
+    );
+    mirror.start();
+    mirror.append(Uint8List.fromList(utf8.encode('hel')));
+    mirror.append(Uint8List.fromList(utf8.encode('lo\x1b[31m\x07\nwor')));
+    record.finish(exitCode: 0);
+    mirror.append(Uint8List.fromList(utf8.encode('ld\npartial')));
+    mirror.finish();
+    final text = output.toString();
+    expect(text, startsWith('\$ printf hello\r\n'));
+    expect(text, contains('╭─ starxn #1 · p 0\r\n'));
+    expect(text, contains('│ hello\r\n'));
+    expect(text, contains('│ world\r\n'));
+    expect(text, contains('│ partial\r\n'));
+    expect(text, isNot(contains('\x1b')));
+    expect(text, isNot(contains('\x07')));
+    expect(text, contains('╰─ ✓ exit 0 ·'));
+  });
+  test('terminal mirror starts a new line when the cursor is mid-line', () {
+    final record = McpExecutionRecord(
+      2,
+      'true',
+      const McpClientIdentity('a', 'p'),
+    );
+    final output = StringBuffer();
+    McpExecutionMirror(
+      record: record,
+      write: (text) {
+        output.write(text);
+        return true;
+      },
+      columns: 80,
+    ).start(atLineStart: false);
+    expect(output.toString(), startsWith('\r\n\$ true\r\n'));
+  });
+  test('execution header uses the agent name', () {
+    const identity = McpClientIdentity(
+      'a',
+      'p',
+      version: '0',
+      agentName: 'sta\x1b[31mrx\x07n',
+    );
+    final record = McpExecutionRecord(6, 'true', identity);
+    final output = StringBuffer();
+    McpExecutionMirror(
+      record: record,
+      write: (text) {
+        output.write(text);
+        return true;
+      },
+      columns: 80,
+    ).start();
+    expect(record.framed(), contains('╭─ starxn #6 · p 0'));
+    expect(output.toString(), contains('╭─ starxn #6 · p 0\r\n'));
+  });
+  test('execution header falls back to AI without an agent name', () {
+    final record = McpExecutionRecord(
+      7,
+      'true',
+      const McpClientIdentity('a', 'p'),
+    );
+    final output = StringBuffer();
+    McpExecutionMirror(
+      record: record,
+      write: (text) {
+        output.write(text);
+        return true;
+      },
+      columns: 80,
+    ).start();
+    expect(record.framed(), contains('╭─ AI #7 · p'));
+    expect(output.toString(), contains('╭─ AI #7 · p\r\n'));
   });
 }

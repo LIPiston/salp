@@ -460,6 +460,7 @@ class McpServer extends ChangeNotifier {
       var identity = McpClientIdentity(
         agent.id,
         McpClientIdentity.clean(agent.name),
+        agentName: McpClientIdentity.clean(agent.name),
       );
       if (contextId != null && method != 'initialize') {
         final client = _clients[contextId];
@@ -495,6 +496,7 @@ class McpServer extends ChangeNotifier {
           name.isEmpty ? McpClientIdentity.clean(agent.name) : name,
           version: version,
           contextId: id,
+          agentName: McpClientIdentity.clean(agent.name),
         );
         _clients[id] = (
           identity: identity,
