@@ -13,7 +13,144 @@ import 'package:salp/core/host.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/core/vault_cipher.dart';
 
+/// Injects a failure while a token is built, after a rule has matched. The
+/// redactor must fail closed rather than echo the unredacted line.
+class _ThrowingRandom implements Random {
+  @override
+  bool nextBool() => throw StateError('injected token failure');
+  @override
+  double nextDouble() => throw StateError('injected token failure');
+  @override
+  int nextInt(int max) => throw StateError('injected token failure');
+}
+
 void main() {
+  test(
+    'redaction failure emits a marker instead of the original line',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('salp-redact-failure-');
+      final key = Uint8List(32);
+      final log = await SessionLog.start(
+        dir,
+        key,
+        policy: LogPolicy(redact: true, redactRules: [r'TOKEN=\S+']),
+        random: _ThrowingRandom(),
+      );
+      try {
+        expect(log.append('prefix TOKEN=abc-secret\r\n'), true);
+        await log.close();
+        final actual = (await SessionLog.read(
+          log.file,
+          key,
+        )).map((row) => row['text']).join();
+        expect(actual, '<redaction-failed>\r\n');
+        expect(actual, isNot(contains('prefix')));
+        expect(actual, isNot(contains('abc-secret')));
+      } finally {
+        await log.close();
+        await dir.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
+    'a secret split across a forced flush is still fully redacted',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('salp-flush-split-');
+      final key = Uint8List(32);
+      final log = await SessionLog.start(
+        dir,
+        key,
+        policy: LogPolicy(redact: true, redactRules: [r'TOKEN=[A-Za-z-]+']),
+        random: Random(21),
+      );
+      try {
+        // 4094 filler bytes put the first half of the secret at the 4096
+        // boundary; the first append is long enough to force a flush there.
+        expect(log.append('${'x' * 4094}TOKEN=ab'), true);
+        expect(log.append('c-secret'), true);
+        await log.close();
+        final actual = (await SessionLog.read(
+          log.file,
+          key,
+        )).map((row) => row['text']).join();
+        expect(actual, startsWith('x' * 100));
+        expect(actual, isNot(contains('abc-secret')));
+        expect(actual, isNot(contains('abc-')));
+        expect(actual, isNot(contains('secret')));
+        expect(RegExp(r'<[^<>]{6,12}>').allMatches(actual), hasLength(1));
+      } finally {
+        await log.close();
+        await dir.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
+    'a long line keeps the pending buffer bounded without losing bytes',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('salp-pending-bound-');
+      final key = Uint8List(32);
+      final log = await SessionLog.start(
+        dir,
+        key,
+        policy: LogPolicy(redact: true, redactRules: ['secret']),
+        random: Random(22),
+      );
+      try {
+        final source = StringBuffer();
+        for (var index = 0; index < 64; index++) {
+          final part = 'x' * 1024;
+          source.write(part);
+          expect(log.append(part), true);
+        }
+        final emitted = (await SessionLog.read(
+          log.file,
+          key,
+        )).map((row) => row['text']).join();
+        // A forced flush may retain a bounded tail, never the whole line.
+        expect(emitted.length, greaterThanOrEqualTo(source.length - 4096));
+        await log.close();
+        final complete = (await SessionLog.read(
+          log.file,
+          key,
+        )).map((row) => row['text']).join();
+        expect(complete, source.toString());
+      } finally {
+        await log.close();
+        await dir.delete(recursive: true);
+      }
+    },
+  );
+
+  test('final flush emits every remaining non-sensitive byte', () async {
+    final dir = await Directory.systemTemp.createTemp('salp-final-chunk-');
+    final key = Uint8List(32);
+    final log = await SessionLog.start(
+      dir,
+      key,
+      policy: LogPolicy(redact: true, redactRules: ['secret']),
+      random: Random(23),
+    );
+    try {
+      for (final part in ['alpha ', 'beta ', 'secret', ' gamma ', 'delta']) {
+        expect(log.append(part), true);
+      }
+      log.flush();
+      final actual = (await SessionLog.read(
+        log.file,
+        key,
+      )).map((row) => row['text']).join();
+      expect(actual, startsWith('alpha beta <'));
+      expect(actual, endsWith('> gamma delta'));
+      expect(actual, isNot(contains('secret')));
+      expect(RegExp(r'<[^<>]{6,12}>').allMatches(actual), hasLength(1));
+    } finally {
+      await log.close();
+      await dir.delete(recursive: true);
+    }
+  });
+
   test('empty regex rules leave the log content unchanged', () async {
     final dir = await Directory.systemTemp.createTemp('salp-no-rules-');
     final key = Uint8List(32);

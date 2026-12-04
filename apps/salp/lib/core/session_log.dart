@@ -361,8 +361,9 @@ class SessionLog {
 }
 
 /// Applies each regex to a complete line. A line is emitted only after its LF
-/// arrives, the log closes, or the pending buffer exceeds [_maxPending]: a
-/// match never spans lines, and a forced flush can split a would-be match.
+/// arrives, the log closes, or the pending buffer exceeds [_maxPending]. A
+/// match never spans lines, and a forced flush keeps a tail overlap so a match
+/// cut by the flush is completed with later text instead of leaking a half.
 ///
 /// Every rule runs against the original line. All matches are pooled before
 /// any replacement, so no rule can ever match text produced by another rule.
@@ -379,6 +380,16 @@ class _RegexRedactor {
   }
 
   static const _maxPending = 4096;
+
+  /// A forced flush cuts this far from the end and keeps the rest buffered.
+  /// Typical secrets are much shorter, so a match straddling the cut is kept
+  /// whole (or, when longer than this window, emitted as one token). The
+  /// retained tail stays below [_maxPending]: at most 2 * [_overlap] - 1.
+  static const _overlap = 1024;
+
+  /// Emitted instead of the original text when redaction itself fails. It has
+  /// no relation to the input, so a failing rule cannot leak the line.
+  static const _failedToken = '<redaction-failed>';
   static const _alphabet = '0123456789!@#\$%^&*()-_=+[]{};:,.?/（）！＠＃＆＊￥';
 
   final Random _random;
@@ -403,42 +414,76 @@ class _RegexRedactor {
       start = newline + 1;
     }
     if (start > 0) _pending = _pending.substring(start);
-    if (_pending.isNotEmpty && (finalChunk || _pending.length > _maxPending)) {
-      output.write(_redact(_pending));
-      _pending = '';
+    if (_pending.isNotEmpty) {
+      if (finalChunk) {
+        output.write(_redact(_pending));
+        _pending = '';
+      } else if (_pending.length > _maxPending) {
+        output.write(_flushPending());
+      }
     }
     return output.toString();
+  }
+
+  /// Emits the safe prefix of an over-long buffer and keeps the tail for the
+  /// next chunk. The cut never falls inside a match: a short straddling match
+  /// stays whole in the tail, while one longer than [_overlap] is emitted as a
+  /// single token so the buffer cannot grow without bound.
+  String _flushPending() {
+    final total = _pending.length;
+    var cut = total - _overlap;
+    try {
+      for (final match in _matches(_pending)) {
+        if (match.start < cut && cut < match.end) {
+          cut = match.end - match.start > _overlap ? match.end : match.start;
+          break;
+        }
+      }
+    } catch (_) {
+      // Fail closed: the buffer may hold anything, so never echo it.
+      _pending = '';
+      return _failedToken;
+    }
+    final output = _redact(_pending.substring(0, cut));
+    _pending = _pending.substring(cut);
+    return output;
+  }
+
+  /// Chosen, non-overlapping intervals for [line]. Every rule runs against the
+  /// untouched line, so a later rule never sees a token an earlier rule emitted.
+  List<({int start, int end})> _matches(String line) {
+    final matches = <({int start, int end})>[];
+    for (final rule in _rules) {
+      for (final match in rule.allMatches(line)) {
+        if (match.start == match.end) continue;
+        matches.add((start: match.start, end: match.end));
+      }
+    }
+    if (matches.isEmpty) return matches;
+    // Earlier starts win; at the same start the longer match is kept. A match
+    // overlapping one already chosen is dropped, so each interval yields one
+    // independent token.
+    matches.sort((a, b) {
+      final byStart = a.start.compareTo(b.start);
+      return byStart != 0 ? byStart : b.end.compareTo(a.end);
+    });
+    final chosen = <({int start, int end})>[];
+    var consumed = 0;
+    var lastStart = -1;
+    for (final match in matches) {
+      if (match.start == lastStart || match.start < consumed) continue;
+      chosen.add(match);
+      lastStart = match.start;
+      consumed = match.end;
+    }
+    return chosen;
   }
 
   String _redact(String line) {
     if (_rules.isEmpty) return line;
     try {
-      // Collect every rule's matches against the untouched line. A later rule
-      // therefore never sees a token an earlier rule emitted.
-      final matches = <({int start, int end})>[];
-      for (final rule in _rules) {
-        for (final match in rule.allMatches(line)) {
-          if (match.start == match.end) continue;
-          matches.add((start: match.start, end: match.end));
-        }
-      }
-      if (matches.isEmpty) return line;
-      // Earlier starts win; at the same start the longer match is kept. A match
-      // overlapping one already chosen is dropped, so each interval yields one
-      // independent token.
-      matches.sort((a, b) {
-        final byStart = a.start.compareTo(b.start);
-        return byStart != 0 ? byStart : b.end.compareTo(a.end);
-      });
-      final chosen = <({int start, int end})>[];
-      var consumed = 0;
-      var lastStart = -1;
-      for (final match in matches) {
-        if (match.start == lastStart || match.start < consumed) continue;
-        chosen.add(match);
-        lastStart = match.start;
-        consumed = match.end;
-      }
+      final chosen = _matches(line);
+      if (chosen.isEmpty) return line;
       final result = StringBuffer();
       var cursor = 0;
       for (final match in chosen) {
@@ -449,8 +494,8 @@ class _RegexRedactor {
       result.write(line.substring(cursor));
       return result.toString();
     } catch (_) {
-      // A failing match must never break terminal logging.
-      return line;
+      // Fail closed: never echo a line that could not be fully redacted.
+      return _failedToken;
     }
   }
 
