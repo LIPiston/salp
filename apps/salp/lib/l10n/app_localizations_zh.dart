@@ -2560,6 +2560,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeTraySettingsFailed => '保留托盘设置未保存，已恢复上一值';
 
   @override
+  String get themeStartupTitle => '登录时启动';
+
+  @override
+  String get themeStartupDescription => '仅桌面端。登录系统后自动启动 salp。';
+
+  @override
+  String get themeLaunchOnStartup => '登录系统时自动启动';
+
+  @override
+  String get themeLaunchOnStartupOn => '已创建当前用户的启动项。';
+
+  @override
+  String get themeLaunchOnStartupOff => '不会随系统登录启动。';
+
+  @override
+  String get themeSilentStartup => '静默启动';
+
+  @override
+  String get themeSilentStartupOn => '启动后隐藏到系统托盘；可从托盘菜单重新显示窗口。';
+
+  @override
+  String get themeSilentStartupOff => '启动时显示主窗口。';
+
+  @override
+  String get themeSilentStartupRequires => '需要先开启“登录系统时自动启动”。';
+
+  @override
+  String get themeStartupSettingsFailed => '登录启动设置未保存，已恢复上一值';
+
+  @override
   String get themeDuplicateLaunchTitle => '重复启动';
 
   @override

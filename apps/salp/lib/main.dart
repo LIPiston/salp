@@ -9,12 +9,13 @@ import 'core/appearance.dart';
 import 'core/desktop_tray.dart';
 import 'core/duplicate_launch.dart';
 import 'core/repository.dart';
+import 'core/startup_launch.dart';
 import 'l10n/localization.dart';
 import 'ui/app_theme.dart';
 import 'ui/duplicate_launch_dialog.dart';
 import 'ui/workbench.dart';
 
-void main() {
+void main([List<String> arguments = const []]) {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
     for (final name in ['FreeRDP', 'OpenSSL']) {
@@ -23,13 +24,14 @@ void main() {
       ], await rootBundle.loadString('assets/licenses/$name.txt'));
     }
   });
-  runApp(const SalpApp());
+  runApp(SalpApp(startup: StartupLaunchOptions.fromArguments(arguments)));
 }
 
 class SalpApp extends StatelessWidget {
-  const SalpApp({super.key});
+  const SalpApp({super.key, this.startup = const StartupLaunchOptions()});
+  final StartupLaunchOptions startup;
   @override
-  Widget build(BuildContext context) => const Bootstrap();
+  Widget build(BuildContext context) => Bootstrap(startup: startup);
 }
 
 /// The loaded application boundary. Theme rebuilds keep one MaterialApp and
@@ -137,7 +139,8 @@ class _SalpRepositoryAppState extends State<SalpRepositoryApp>
 }
 
 class Bootstrap extends StatefulWidget {
-  const Bootstrap({super.key});
+  const Bootstrap({super.key, this.startup = const StartupLaunchOptions()});
+  final StartupLaunchOptions startup;
   @override
   State<Bootstrap> createState() => _BootstrapState();
 }
@@ -150,7 +153,10 @@ class _BootstrapState extends State<Bootstrap> {
     final repo = await Repository.open();
     if (!closeToTraySupported(isAndroid: Platform.isAndroid)) return repo;
     final previous = _desktop;
-    final desktop = DesktopTrayRuntime(repo);
+    final desktop = DesktopTrayRuntime(
+      repo,
+      startHidden: widget.startup.silent,
+    );
     try {
       // The window listener is installed before any tray work, but a close
       // request is cancelled only once the tray is ready. A failed tray leaves

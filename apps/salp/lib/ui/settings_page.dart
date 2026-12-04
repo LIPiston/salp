@@ -16,6 +16,7 @@ import '../core/appearance.dart';
 import '../core/desktop_tray.dart';
 import '../core/repository.dart';
 import '../core/master_password.dart';
+import '../core/startup_launch.dart';
 import '../core/sync_service.dart';
 import '../l10n/localization.dart';
 import 'app_theme.dart';
@@ -73,6 +74,7 @@ enum _SettingsError {
   startupProtectionFailed,
   autoLockFailed,
   trayFailed,
+  startupLaunchFailed,
   duplicateLaunchFailed;
 
   String message(AppLocalizations l10n) => switch (this) {
@@ -83,6 +85,7 @@ enum _SettingsError {
     _SettingsError.startupProtectionFailed => l10n.themeStartupProtectionFailed,
     _SettingsError.autoLockFailed => l10n.themeAutoLockFailed,
     _SettingsError.trayFailed => l10n.themeTraySettingsFailed,
+    _SettingsError.startupLaunchFailed => l10n.themeStartupSettingsFailed,
     _SettingsError.duplicateLaunchFailed =>
       l10n.themeDuplicateLaunchSettingsFailed,
   };
@@ -100,6 +103,7 @@ class SettingsPage extends StatefulWidget {
     this.mcpServer,
     this.mcpStartupMessage,
     this.onMcpStartupNoticeCleared,
+    this.startupStore,
   });
   final McpServer? mcpServer;
   final String? mcpStartupMessage;
@@ -110,6 +114,10 @@ class SettingsPage extends StatefulWidget {
   final SettingsSection initialSection;
   final bool initialDetail;
   final Repository repository;
+
+  /// Test seam for the platform autostart file. Production uses the real
+  /// shell:startup or XDG autostart location.
+  final StartupEntryStore? startupStore;
   @override
   State<SettingsPage> createState() => SettingsPageState();
 }
@@ -123,6 +131,7 @@ class SettingsPageState extends State<SettingsPage> {
   final _pending = <Future<bool>>{};
   final _syncKey = GlobalKey<SyncPanelState>();
   bool _syncVisited = false;
+  late final StartupLaunchService _startup;
   final _scroll = {
     for (final value in SettingsSection.values) value: ScrollController(),
   };
@@ -177,6 +186,10 @@ class SettingsPageState extends State<SettingsPage> {
     _categoryDetail = widget.initialDetail;
     _syncVisited = section == SettingsSection.sync;
     _appearance = widget.repository.appearance.value;
+    _startup = StartupLaunchService(
+      widget.repository,
+      store: widget.startupStore,
+    );
     uiFont.text = _appearance.uiFontFamily ?? '';
     terminalFont.text = _appearance.terminalFontFamily ?? '';
     uiFont.addListener(_draftChanged);
@@ -786,6 +799,44 @@ class SettingsPageState extends State<SettingsPage> {
   List<Widget> _general() {
     final l10n = context.l10n;
     return [
+      if (launchOnStartupSupported(isAndroid: Platform.isAndroid))
+        SettingsGroup(
+          key: _anchors.putIfAbsent('general.startup', GlobalKey.new),
+          title: l10n.themeStartupTitle,
+          description: l10n.themeStartupDescription,
+          children: [
+            SettingsRow(
+              label: l10n.themeLaunchOnStartup,
+              description: widget.repository.launchOnStartup
+                  ? l10n.themeLaunchOnStartupOn
+                  : l10n.themeLaunchOnStartupOff,
+              controlWidth: 64,
+              control: Switch(
+                key: const Key('settings-launch-on-startup'),
+                value: widget.repository.launchOnStartup,
+                onChanged: busy ? null : _setLaunchOnStartup,
+              ),
+            ),
+            SettingsRow(
+              label: l10n.themeSilentStartup,
+              description: !widget.repository.launchOnStartup
+                  ? l10n.themeSilentStartupRequires
+                  : widget.repository.silentStartup
+                  ? l10n.themeSilentStartupOn
+                  : l10n.themeSilentStartupOff,
+              controlWidth: 64,
+              control: Switch(
+                key: const Key('settings-silent-startup'),
+                value:
+                    widget.repository.launchOnStartup &&
+                    widget.repository.silentStartup,
+                onChanged: busy || !widget.repository.launchOnStartup
+                    ? null
+                    : _setSilentStartup,
+              ),
+            ),
+          ],
+        ),
       if (closeToTraySupported(isAndroid: Platform.isAndroid))
         SettingsGroup(
           key: _anchors.putIfAbsent('general.window', GlobalKey.new),
@@ -1239,6 +1290,20 @@ class SettingsPageState extends State<SettingsPage> {
         authority: authority,
       ),
       _SettingsError.trayFailed,
+    );
+  }
+
+  Future<void> _setLaunchOnStartup(bool value) async {
+    await _securityWrite(
+      () => _startup.setLaunchOnStartup(value, authority: authority),
+      _SettingsError.startupLaunchFailed,
+    );
+  }
+
+  Future<void> _setSilentStartup(bool value) async {
+    await _securityWrite(
+      () => _startup.setSilentStartup(value, authority: authority),
+      _SettingsError.startupLaunchFailed,
     );
   }
 

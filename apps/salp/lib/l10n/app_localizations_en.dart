@@ -2794,6 +2794,41 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tray setting was not saved; the previous value was restored';
 
   @override
+  String get themeStartupTitle => 'Start at login';
+
+  @override
+  String get themeStartupDescription =>
+      'Desktop only. Start salp automatically after you sign in.';
+
+  @override
+  String get themeLaunchOnStartup => 'Start salp when I sign in';
+
+  @override
+  String get themeLaunchOnStartupOn =>
+      'A startup entry exists for the current user.';
+
+  @override
+  String get themeLaunchOnStartupOff => 'salp does not start with the system.';
+
+  @override
+  String get themeSilentStartup => 'Start silently';
+
+  @override
+  String get themeSilentStartupOn =>
+      'Start hidden in the system tray; use the tray menu to show the window again.';
+
+  @override
+  String get themeSilentStartupOff => 'Show the main window on startup.';
+
+  @override
+  String get themeSilentStartupRequires =>
+      'Enable “Start salp when I sign in” first.';
+
+  @override
+  String get themeStartupSettingsFailed =>
+      'Startup setting was not saved; the previous value was restored';
+
+  @override
   String get themeDuplicateLaunchTitle => 'Repeated launches';
 
   @override

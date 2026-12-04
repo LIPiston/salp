@@ -57,6 +57,10 @@ class Repository {
   // Close-to-tray is a desktop window preference. It stays local and is not
   // part of syncEntries().
   bool closeToTray = false;
+  // Login autostart is a local desktop preference. Silent startup is only
+  // meaningful while launchOnStartup is true.
+  bool launchOnStartup = false;
+  bool silentStartup = false;
   // Repeated-launch handling is also a local desktop window preference.
   bool duplicateLaunchRemember = false;
   DuplicateLaunchChoice? duplicateLaunchChoice;
@@ -148,6 +152,8 @@ class Repository {
     'masterPassword': masterPassword,
     'startupAuthentication': startupAuthentication,
     'closeToTray': closeToTray,
+    'launchOnStartup': launchOnStartup,
+    'silentStartup': silentStartup,
     'duplicateLaunchRemember': duplicateLaunchRemember,
     'duplicateLaunchChoice': duplicateLaunchChoice?.name,
     'mcpAutoStart': mcpAutoStart,
@@ -215,6 +221,8 @@ class Repository {
     );
     startupAuthentication = data['startupAuthentication'] == true;
     closeToTray = data['closeToTray'] == true;
+    launchOnStartup = data['launchOnStartup'] == true;
+    silentStartup = launchOnStartup && data['silentStartup'] == true;
     duplicateLaunchRemember = data['duplicateLaunchRemember'] == true;
     duplicateLaunchChoice = duplicateLaunchRemember
         ? duplicateLaunchChoiceFromStorage(data['duplicateLaunchChoice'])
@@ -305,6 +313,9 @@ class Repository {
         jsonDecode(jsonEncode(_snapshot())) as Map<String, dynamic>,
       );
       change(draft);
+      // Silent startup depends on login autostart; a draft can never persist
+      // the dependent switch while its parent is off.
+      if (!draft.launchOnStartup) draft.silentStartup = false;
       draft.recentConnections.removeWhere(
         (r) => !draft.hosts.any((h) => h.id == r.hostId),
       );
@@ -346,6 +357,17 @@ class Repository {
     draft.duplicateLaunchRemember = remember;
     draft.duplicateLaunchChoice = remember ? choice : null;
   }, allowWhenLocked: true);
+
+  /// Persist the dependent login/silent startup pair. The silent value is
+  /// forced off whenever the parent switch is off.
+  Future<void> setStartupPreference({
+    required bool launchOnStartup,
+    required bool silentStartup,
+    int? authority,
+  }) => update((draft) {
+    draft.launchOnStartup = launchOnStartup;
+    draft.silentStartup = launchOnStartup && silentStartup;
+  }, authority: authority);
 
   /// Persist initial in-memory data. Runtime edits use update() so uncommitted
   /// data is never shared with connections or another pending transaction.

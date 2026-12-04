@@ -4758,6 +4758,66 @@ abstract class AppLocalizations {
   /// **'Tray setting was not saved; the previous value was restored'**
   String get themeTraySettingsFailed;
 
+  /// No description provided for @themeStartupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start at login'**
+  String get themeStartupTitle;
+
+  /// No description provided for @themeStartupDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop only. Start salp automatically after you sign in.'**
+  String get themeStartupDescription;
+
+  /// No description provided for @themeLaunchOnStartup.
+  ///
+  /// In en, this message translates to:
+  /// **'Start salp when I sign in'**
+  String get themeLaunchOnStartup;
+
+  /// No description provided for @themeLaunchOnStartupOn.
+  ///
+  /// In en, this message translates to:
+  /// **'A startup entry exists for the current user.'**
+  String get themeLaunchOnStartupOn;
+
+  /// No description provided for @themeLaunchOnStartupOff.
+  ///
+  /// In en, this message translates to:
+  /// **'salp does not start with the system.'**
+  String get themeLaunchOnStartupOff;
+
+  /// No description provided for @themeSilentStartup.
+  ///
+  /// In en, this message translates to:
+  /// **'Start silently'**
+  String get themeSilentStartup;
+
+  /// No description provided for @themeSilentStartupOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Start hidden in the system tray; use the tray menu to show the window again.'**
+  String get themeSilentStartupOn;
+
+  /// No description provided for @themeSilentStartupOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the main window on startup.'**
+  String get themeSilentStartupOff;
+
+  /// No description provided for @themeSilentStartupRequires.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable “Start salp when I sign in” first.'**
+  String get themeSilentStartupRequires;
+
+  /// No description provided for @themeStartupSettingsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Startup setting was not saved; the previous value was restored'**
+  String get themeStartupSettingsFailed;
+
   /// No description provided for @themeDuplicateLaunchTitle.
   ///
   /// In en, this message translates to:

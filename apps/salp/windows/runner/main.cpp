@@ -41,9 +41,20 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
 
+  const auto has_argument = [&command_line_arguments](const char* value) {
+    for (const auto& argument : command_line_arguments) {
+      if (argument == value) return true;
+    }
+    return false;
+  };
+  // Only an autostart entry may hide the initial window. A normal manual
+  // launch must stay visible even when silent startup is saved in the vault.
+  const bool start_hidden =
+      has_argument("--startup") && has_argument("--silent");
+
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
-  FlutterWindow window(project);
+  FlutterWindow window(project, start_hidden);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(L"salp", origin, size)) {

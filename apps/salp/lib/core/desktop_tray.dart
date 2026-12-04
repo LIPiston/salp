@@ -25,6 +25,21 @@ WindowCloseAction decideWindowClose({
 
 bool closeToTraySupported({required bool isAndroid}) => !isAndroid;
 
+/// A silent login launch hides the initial window only after a tray exists.
+/// Without a tray the window must stay visible so the app remains reachable.
+bool hideWindowForStartup({
+  required bool silentStartup,
+  required bool trayReady,
+}) => silentStartup && trayReady;
+
+/// A silent login session needs a tray even when close-to-tray itself is off.
+/// This decides only whether the tray exists; [decideWindowClose] still uses
+/// closeToTray, so normal close behavior is unchanged.
+bool trayRequiredForStartup({
+  required bool closeToTray,
+  required bool silentStartup,
+}) => closeToTray || silentStartup;
+
 /// The window surface the tray runtime needs. Production wraps the platform
 /// [Window]; tests provide a fake so the repeated-launch orchestration can run
 /// without the native bindings. This does not change production behavior.
@@ -70,17 +85,25 @@ class _NativeTrayWindow implements TrayWindow {
 /// Owns the desktop window close interception and tray lifecycle. Android
 /// never constructs this runtime.
 class DesktopTrayRuntime with WidgetsBindingObserver {
-  DesktopTrayRuntime(this.repository);
+  DesktopTrayRuntime(this.repository, {this.startHidden = false});
 
   /// Test seam: attaches a window without starting the native tray or window
   /// bindings. Production always constructs via [DesktopTrayRuntime].
   @visibleForTesting
-  DesktopTrayRuntime.withWindow(this.repository, TrayWindow window)
-    : _window = window;
+  DesktopTrayRuntime.withWindow(
+    this.repository,
+    TrayWindow window, {
+    this.startHidden = false,
+  }) : _window = window;
 
   static const iconAsset = 'assets/icons/tray.png';
 
   final Repository repository;
+
+  /// True when this process was started by a silent autostart entry. It never
+  /// reads the persisted silent preference: a normal manual launch must show
+  /// the window even if silent startup is enabled for future logins.
+  final bool startHidden;
 
   /// Runs before the native window is closed. The app uses it to unmount the
   /// workbench so its dispose path can close MCP and sessions.
@@ -150,7 +173,20 @@ class DesktopTrayRuntime with WidgetsBindingObserver {
     _observingAppearance = true;
     WidgetsBinding.instance.addObserver(this);
     _observingLocale = true;
-    _applyEnabled(repository.closeToTray);
+    _applyEnabled();
+    if (startHidden) {
+      if (hideWindowForStartup(silentStartup: true, trayReady: _trayReady)) {
+        try {
+          _window?.hide();
+        } catch (_) {
+          // A failed hide leaves the normal visible window in place.
+          _window?.show();
+        }
+      } else {
+        // No recovery entry exists without a tray; never strand the app.
+        _window?.show();
+      }
+    }
     _listenForDuplicateLaunch();
   }
 
@@ -166,7 +202,7 @@ class DesktopTrayRuntime with WidgetsBindingObserver {
 
   void _settingsChanged() {
     if (_quitting) return;
-    _applyEnabled(repository.closeToTray);
+    _applyEnabled();
   }
 
   /// Native menu labels are rebuilt from the active language instead of
@@ -210,10 +246,17 @@ class DesktopTrayRuntime with WidgetsBindingObserver {
     // Otherwise the request stays pending and the platform closes the window.
   }
 
-  void _applyEnabled(bool enabled) {
+  void _applyEnabled() {
     if (_window == null || _quitting) return;
-    _enabled = enabled;
-    if (enabled && !_trayReady) {
+    _enabled = repository.closeToTray;
+    // A silent login session needs the tray as its only recovery entry even
+    // while close-to-tray itself is off. Close interception still follows
+    // closeToTray, so the original close behavior is unchanged.
+    final trayRequired = trayRequiredForStartup(
+      closeToTray: _enabled,
+      silentStartup: startHidden,
+    );
+    if (trayRequired && !_trayReady) {
       try {
         _createTray();
         _trayReady = true;
@@ -221,7 +264,7 @@ class DesktopTrayRuntime with WidgetsBindingObserver {
         _trayReady = false;
         _disposeTrayObjects();
       }
-    } else if (!enabled && _trayReady) {
+    } else if (!trayRequired && _trayReady) {
       _disposeTrayObjects();
       _trayReady = false;
     }

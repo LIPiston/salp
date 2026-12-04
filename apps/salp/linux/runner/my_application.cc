@@ -15,12 +15,20 @@ struct _MyApplication {
   guint lock_subscription;
   guint gnome_lock_subscription;
   gboolean duplicate_launch_pending;
+  gboolean start_hidden;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
-static void first_frame_cb(MyApplication*, FlView* view) {
-  gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+static void first_frame_cb(MyApplication* self, FlView* view) {
+  // The Wayland startup path maps the GTK parent so Flutter can render; hide
+  // it again before presenting the first actual frame for a silent autostart.
+  auto* toplevel = gtk_widget_get_toplevel(GTK_WIDGET(view));
+  if (self->start_hidden) {
+    gtk_widget_hide(toplevel);
+  } else {
+    gtk_widget_show(toplevel);
+  }
 }
 
 // ScreenSaver ActiveChanged is emitted by GNOME/KDE/freedesktop lockers.
@@ -136,6 +144,16 @@ static gboolean my_application_local_command_line(GApplication* application,
   MyApplication* self = MY_APPLICATION(application);
   // Strip out the first argument as it is the binary name.
   self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
+
+  gboolean has_startup = FALSE;
+  gboolean has_silent = FALSE;
+  for (gchar** arg = self->dart_entrypoint_arguments; arg && *arg; ++arg) {
+    if (g_strcmp0(*arg, "--startup") == 0) has_startup = TRUE;
+    if (g_strcmp0(*arg, "--silent") == 0) has_silent = TRUE;
+  }
+  // Only an autostart entry hides the initial window. A normal manual launch
+  // stays visible even when silent startup is saved in the vault.
+  self->start_hidden = has_startup && has_silent;
 
   g_autoptr(GError) error = nullptr;
   if (!g_application_register(application, nullptr, &error)) {
