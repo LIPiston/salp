@@ -44,8 +44,10 @@ def stage(bundle, root, prefix):
          root / prefix / 'share/applications' / f'{APP_ID}.desktop')
     copy(APP / 'packaging/linux' / f'{APP_ID}.metainfo.xml',
          root / prefix / 'share/metainfo' / f'{APP_ID}.metainfo.xml')
-    copy(APP / 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png',
-         root / prefix / 'share/icons/hicolor/192x192/apps' / f'{APP_ID}.png')
+    icons = APP / 'packaging/linux/icons/hicolor'
+    for icon in sorted(icons.glob('*/apps/*.png')):
+        copy(icon, root / prefix / 'share/icons/hicolor' / icon.parent.parent.name
+             / 'apps' / f'{APP_ID}.png')
     return target
 
 
