@@ -177,6 +177,7 @@ jobs:
             echo 'Android APKs use the persistent nightly signing key; desktop packages are not code-signed.'
             echo 'Linux native packages require glibc 2.35+, GTK 3 and Secret Service; Flatpak uses GNOME 49.'
             echo 'The Flatpak local terminal runs inside its sandbox.'
+            echo 'On Linux, the title bar follows the system light/dark setting only where GTK draws it (Wayland without server-side decorations). On X11 or with server-side decorations the window manager draws it and it does not change. On Windows the title bar follows the Apps light/dark mode setting.'
             echo 'Desktop packages include build-info.json, source archives and third-party licenses.'
             if ((${#present[@]} > 0)); then
               echo 'Verify the download using the attached SHA256SUMS file.'

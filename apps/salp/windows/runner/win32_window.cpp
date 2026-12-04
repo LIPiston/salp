@@ -3,6 +3,8 @@
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
+#include <cwchar>
+
 #include "resource.h"
 
 namespace {
@@ -211,6 +213,19 @@ Win32Window::MessageHandler(HWND hwnd,
       if (child_content_ != nullptr) {
         SetFocus(child_content_);
       }
+      return 0;
+
+    case WM_SETTINGCHANGE:
+      if (lparam != 0 &&
+          wcscmp(reinterpret_cast<const wchar_t*>(lparam),
+                 L"ImmersiveColorSet") == 0) {
+        UpdateTheme(hwnd);
+        return 0;
+      }
+      break;
+
+    case WM_THEMECHANGED:
+      UpdateTheme(hwnd);
       return 0;
 
     case WM_DWMCOLORIZATIONCOLORCHANGED:

@@ -14,6 +14,9 @@ struct _MyApplication {
   GDBusConnection* lock_bus;
   guint lock_subscription;
   guint gnome_lock_subscription;
+  GDBusConnection* portal_bus;
+  guint appearance_subscription;
+  GCancellable* portal_cancellable;
   gboolean duplicate_launch_pending;
   gboolean start_hidden;
 };
@@ -45,6 +48,148 @@ static void screensaver_changed(GDBusConnection*, const gchar*, const gchar*,
       fl_method_channel_invoke_method(self->lock_channel, active ? "lock" : "unlock", nullptr,
                                       nullptr, nullptr, nullptr);
     }
+  }
+}
+
+// Tracks the system color scheme through the desktop portal and mirrors it
+// onto the GTK CSD title bar. Flutter draws the content area itself, so only
+// the window decoration follows the system preference.
+typedef struct {
+  GWeakRef app;
+} ColorSchemeRequest;
+
+static ColorSchemeRequest* color_scheme_request_new(MyApplication* self) {
+  auto* request = g_new0(ColorSchemeRequest, 1);
+  g_weak_ref_init(&request->app, G_OBJECT(self));
+  return request;
+}
+
+static void color_scheme_request_free(ColorSchemeRequest* request) {
+  g_weak_ref_clear(&request->app);
+  g_free(request);
+}
+
+static gboolean color_scheme_variant_to_value(GVariant* value,
+                                              guint32* scheme) {
+  GVariant* current = g_variant_ref(value);
+  while (g_variant_is_of_type(current, G_VARIANT_TYPE_VARIANT)) {
+    GVariant* inner = g_variant_get_variant(current);
+    g_variant_unref(current);
+    current = inner;
+  }
+  gboolean found = g_variant_is_of_type(current, G_VARIANT_TYPE_UINT32);
+  if (found) {
+    *scheme = g_variant_get_uint32(current);
+  }
+  g_variant_unref(current);
+  return found;
+}
+
+static void apply_titlebar_color_scheme(guint32 scheme) {
+  GtkSettings* settings = gtk_settings_get_default();
+  if (settings == nullptr) {
+    return;
+  }
+  g_object_set(settings, "gtk-application-prefer-dark-theme", scheme == 1,
+               nullptr);
+}
+
+static void apply_titlebar_color_scheme_from_reply(GVariant* reply) {
+  if (reply == nullptr || g_variant_n_children(reply) < 1) {
+    return;
+  }
+  g_autoptr(GVariant) value = g_variant_get_child_value(reply, 0);
+  guint32 scheme = 0;
+  if (color_scheme_variant_to_value(value, &scheme)) {
+    apply_titlebar_color_scheme(scheme);
+  }
+}
+
+static void titlebar_read_scheme_cb(GObject* source_object,
+                                    GAsyncResult* result, gpointer user_data) {
+  auto* request = static_cast<ColorSchemeRequest*>(user_data);
+  g_autoptr(GError) error = nullptr;
+  g_autoptr(GVariant) reply = g_dbus_connection_call_finish(
+      G_DBUS_CONNECTION(source_object), result, &error);
+  if (reply != nullptr) {
+    apply_titlebar_color_scheme_from_reply(reply);
+  } else {
+    g_debug("Failed to read color-scheme from portal: %s",
+            error != nullptr ? error->message : "unknown error");
+  }
+  color_scheme_request_free(request);
+}
+
+static void titlebar_read_one_cb(GObject* source_object, GAsyncResult* result,
+                                 gpointer user_data) {
+  auto* request = static_cast<ColorSchemeRequest*>(user_data);
+  g_autoptr(GError) error = nullptr;
+  g_autoptr(GVariant) reply = g_dbus_connection_call_finish(
+      G_DBUS_CONNECTION(source_object), result, &error);
+  if (reply != nullptr) {
+    apply_titlebar_color_scheme_from_reply(reply);
+    color_scheme_request_free(request);
+    return;
+  }
+
+  if (!g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED)) {
+    g_debug("ReadOne for color-scheme failed, falling back to Read: %s",
+            error != nullptr ? error->message : "unknown error");
+    GObject* app = G_OBJECT(g_weak_ref_get(&request->app));
+    if (app != nullptr) {
+      MyApplication* self = MY_APPLICATION(app);
+      if (self->portal_bus != nullptr) {
+        g_dbus_connection_call(
+            self->portal_bus, "org.freedesktop.portal.Desktop",
+            "/org/freedesktop/portal/desktop",
+            "org.freedesktop.portal.Settings", "Read",
+            g_variant_new("(ss)", "org.freedesktop.appearance",
+                          "color-scheme"),
+            G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, -1,
+            self->portal_cancellable, titlebar_read_scheme_cb,
+            color_scheme_request_new(self));
+      }
+      g_object_unref(app);
+    }
+  }
+  color_scheme_request_free(request);
+}
+
+static void titlebar_read_color_scheme(MyApplication* self) {
+  if (self->portal_bus == nullptr) {
+    return;
+  }
+  g_dbus_connection_call(
+      self->portal_bus, "org.freedesktop.portal.Desktop",
+      "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Settings",
+      "ReadOne",
+      g_variant_new("(ss)", "org.freedesktop.appearance", "color-scheme"),
+      G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, -1,
+      self->portal_cancellable, titlebar_read_one_cb,
+      color_scheme_request_new(self));
+}
+
+static void appearance_setting_changed(GDBusConnection*, const gchar*,
+                                       const gchar*, const gchar*,
+                                       const gchar*, GVariant* parameters,
+                                       gpointer) {
+  if (!g_variant_is_of_type(parameters, G_VARIANT_TYPE("(ssv)"))) {
+    return;
+  }
+  g_autoptr(GVariant) namespace_value =
+      g_variant_get_child_value(parameters, 0);
+  g_autoptr(GVariant) key_value = g_variant_get_child_value(parameters, 1);
+  g_autoptr(GVariant) setting_value =
+      g_variant_get_child_value(parameters, 2);
+  const gchar* name_space = g_variant_get_string(namespace_value, nullptr);
+  const gchar* key = g_variant_get_string(key_value, nullptr);
+  if (g_strcmp0(name_space, "org.freedesktop.appearance") != 0 ||
+      g_strcmp0(key, "color-scheme") != 0) {
+    return;
+  }
+  guint32 scheme = 0;
+  if (color_scheme_variant_to_value(setting_value, &scheme)) {
+    apply_titlebar_color_scheme(scheme);
   }
 }
 
@@ -134,6 +279,21 @@ static void my_application_activate(GApplication* application) {
   g_signal_connect(window, "destroy",
                    G_CALLBACK(my_application_window_destroyed), self);
 
+  if (self->portal_cancellable == nullptr) {
+    self->portal_cancellable = g_cancellable_new();
+  }
+  if (self->portal_bus == nullptr) {
+    self->portal_bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
+    if (self->portal_bus != nullptr) {
+      self->appearance_subscription = g_dbus_connection_signal_subscribe(
+          self->portal_bus, "org.freedesktop.portal.Desktop",
+          "org.freedesktop.portal.Settings", "SettingChanged",
+          "/org/freedesktop/portal/desktop", nullptr, G_DBUS_SIGNAL_FLAGS_NONE,
+          appearance_setting_changed, self, nullptr);
+      titlebar_read_color_scheme(self);
+    }
+  }
+
   salp_window_start(window, create_view);
 }
 
@@ -189,6 +349,15 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
+  if (self->portal_cancellable) {
+    g_cancellable_cancel(self->portal_cancellable);
+  }
+  if (self->portal_bus && self->appearance_subscription) {
+    g_dbus_connection_signal_unsubscribe(self->portal_bus,
+                                         self->appearance_subscription);
+  }
+  g_clear_object(&self->portal_cancellable);
+  g_clear_object(&self->portal_bus);
   if (self->lock_bus && self->lock_subscription) {
     g_dbus_connection_signal_unsubscribe(self->lock_bus, self->lock_subscription);
   }
