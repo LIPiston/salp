@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
+import 'package:salp/core/connection.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/master_password.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,6 +43,44 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets(
+    'failed connection overlay opens the matching host in the vault editor',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repo = Repository(Directory.systemTemp, Uint8List(32));
+      final host = Host(
+        id: 'failed-host',
+        name: '连接失败主机',
+        address: 'failed.test',
+        username: 'deploy',
+      );
+      repo.hosts.add(host);
+      await tester.pumpWidget(
+        localizedTestApp(home: Workbench(repository: repo)),
+      );
+      await tester.pumpAndSettle();
+
+      final dynamic state = tester.state(find.byType(Workbench));
+      state.openSessionForTesting(terminal: host);
+      await tester.pump();
+      final dynamic session = state.tabs.first.terminal;
+      session.setPhaseForTesting(TerminalConnectionPhase.failed);
+      await tester.pump();
+
+      final edit = find.byKey(const Key('connection-overlay-edit-host'));
+      expect(edit, findsOneWidget);
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('host-editor')), findsOneWidget);
+      expect(find.widgetWithText(TextField, '地址'), findsOneWidget);
+      expect(find.text('连接失败主机'), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
   testWidgets(
     'OS lock gates the app even with no master password and only OS unlock restores it',
     (tester) async {

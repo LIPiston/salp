@@ -15,16 +15,21 @@ TerminalSession _session() => TerminalSession(
   host: Host(id: 'one', name: 'test', address: 'example.com', username: 'me'),
 );
 
-Widget _app(TerminalSession session, {bool reduceMotion = false}) =>
-    localizedTestApp(
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
-        child: child!,
-      ),
-      home: Scaffold(
-        body: Stack(children: [ConnectionOverlay(session: session)]),
-      ),
-    );
+Widget _app(
+  TerminalSession session, {
+  bool reduceMotion = false,
+  VoidCallback? onEditHost,
+}) => localizedTestApp(
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+    child: child!,
+  ),
+  home: Scaffold(
+    body: Stack(
+      children: [ConnectionOverlay(session: session, onEditHost: onEditHost)],
+    ),
+  ),
+);
 
 void main() {
   test('connection steps stay bounded and collapse adjacent duplicates', () {
@@ -149,6 +154,40 @@ void main() {
     session.setPhaseForTesting(TerminalConnectionPhase.connected);
     await tester.pump();
     expect(find.byKey(const Key('connection-overlay')), findsNothing);
+  });
+
+  testWidgets('failure offers a vault edit action that invokes its callback', (
+    tester,
+  ) async {
+    final session = _session();
+    addTearDown(session.dispose);
+    var edits = 0;
+    await tester.pumpWidget(_app(session, onEditHost: () => edits++));
+
+    final edit = find.byKey(const Key('connection-overlay-edit-host'));
+    expect(edit, findsNothing);
+
+    session.setPhaseForTesting(TerminalConnectionPhase.failed);
+    await tester.pump();
+    expect(edit, findsOneWidget);
+    expect(find.text('前往保险库修改'), findsOneWidget);
+
+    await tester.tap(edit);
+    expect(edits, 1);
+  });
+
+  testWidgets('failure without an edit callback stays non-interactive', (
+    tester,
+  ) async {
+    final session = _session();
+    addTearDown(session.dispose);
+    await tester.pumpWidget(_app(session));
+    session.setPhaseForTesting(TerminalConnectionPhase.failed);
+    await tester.pump();
+    expect(
+      find.byKey(const Key('connection-overlay-edit-host')),
+      findsNothing,
+    );
   });
 
   testWidgets('failure close button keeps a 48x48 target and compact icon', (

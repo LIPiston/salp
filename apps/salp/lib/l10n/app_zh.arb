@@ -2687,6 +2687,7 @@
   "workspaceFieldUsername": "用户名",
   "workspaceFieldGroup": "分组",
   "workspaceSectionConnection": "连接",
+  "workspaceConnectionEditVault": "前往保险库修改",
   "workspaceSectionAuth": "认证",
   "workspaceSectionStatus": "服务器状态",
   "workspaceSectionJumps": "跳板主机",

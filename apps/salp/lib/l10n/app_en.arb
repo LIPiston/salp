@@ -2687,6 +2687,7 @@
   "workspaceFieldUsername": "Username",
   "workspaceFieldGroup": "Group",
   "workspaceSectionConnection": "Connection",
+  "workspaceConnectionEditVault": "Edit in vault",
   "workspaceSectionAuth": "Authentication",
   "workspaceSectionStatus": "Server status",
   "workspaceSectionJumps": "Jump hosts",

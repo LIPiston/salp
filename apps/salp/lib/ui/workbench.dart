@@ -2075,7 +2075,12 @@ class _WorkbenchState extends State<Workbench>
                         ),
                     ],
                   ),
-                  ConnectionOverlay(session: session),
+                  ConnectionOverlay(
+                    session: session,
+                    onEditHost: session.host == null
+                        ? null
+                        : () => unawaited(edit(session.host)),
+                  ),
                 ],
               ),
             ),

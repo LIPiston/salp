@@ -3995,6 +3995,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get workspaceSectionConnection => '连接';
 
   @override
+  String get workspaceConnectionEditVault => '前往保险库修改';
+
+  @override
   String get workspaceSectionAuth => '认证';
 
   @override

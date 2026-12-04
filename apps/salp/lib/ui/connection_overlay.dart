@@ -14,9 +14,17 @@ import 'app_theme.dart';
 /// is too short. Dismissing never touches the session, so an in-flight
 /// connection continues.
 class ConnectionOverlay extends StatefulWidget {
-  const ConnectionOverlay({super.key, required this.session});
+  const ConnectionOverlay({
+    super.key,
+    required this.session,
+    this.onEditHost,
+  });
 
   final TerminalSession session;
+
+  /// Opens the failed session's host in the vault editor. Null hides the
+  /// action, for example for an unsaved or non-host session.
+  final VoidCallback? onEditHost;
 
   @override
   State<ConnectionOverlay> createState() => _ConnectionOverlayState();
@@ -341,6 +349,25 @@ class _ConnectionOverlayState extends State<ConnectionOverlay>
                                   ),
                                 ),
                               ),
+                              if (failed && widget.onEditHost != null)
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton.icon(
+                                    key: const Key(
+                                      'connection-overlay-edit-host',
+                                    ),
+                                    onPressed: _closing
+                                        ? null
+                                        : widget.onEditHost,
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      l10n.workspaceConnectionEditVault,
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),

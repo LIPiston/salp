@@ -4364,6 +4364,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workspaceSectionConnection => 'Connection';
 
   @override
+  String get workspaceConnectionEditVault => 'Edit in vault';
+
+  @override
   String get workspaceSectionAuth => 'Authentication';
 
   @override

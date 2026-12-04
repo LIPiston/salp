@@ -7385,6 +7385,12 @@ abstract class AppLocalizations {
   /// **'Connection'**
   String get workspaceSectionConnection;
 
+  /// No description provided for @workspaceConnectionEditVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit in vault'**
+  String get workspaceConnectionEditVault;
+
   /// No description provided for @workspaceSectionAuth.
   ///
   /// In en, this message translates to:
