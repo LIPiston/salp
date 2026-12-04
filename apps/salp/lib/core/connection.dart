@@ -321,8 +321,13 @@ class TerminalSession extends ChangeNotifier {
     repo.checkAuthority(authority);
     if (log != null || closed || input.locked) return;
     final opened = await SessionLog.start(
-      Directory('${repo.directory.path}/logs'),
+      SessionLog.directoryForHost(
+        Directory('${repo.directory.path}/logs'),
+        host?.id,
+      ),
       repo.key,
+      maxBytes: repo.logPolicy.maxTotalBytes,
+      rolling: true,
       policy: repo.logPolicy,
     );
     if (log != null ||
@@ -335,6 +340,18 @@ class TerminalSession extends ChangeNotifier {
     }
     log = opened;
     notifyListeners();
+  }
+
+  /// Starts the host-scoped log after a successful SSH/Mosh connection unless
+  /// the user turned automatic logging off in the log settings.
+  Future<void> autoStartLog(Repository repo) async {
+    if (!repo.logPolicy.enabled) return;
+    try {
+      await startLog(repo);
+    } catch (_) {
+      _setError(LocalizedException((l10n) => l10n.workspaceLogCreateFailed));
+      notifyListeners();
+    }
   }
 
   Future<void> stopLog() async {
@@ -356,8 +373,7 @@ class TerminalSession extends ChangeNotifier {
     }
   }
 
-  void _output(String text) {
-    if (!input.locked) executions.appendInteractive(text);
+  void _appendToLog(String text) {
     try {
       if (log != null && !log!.append(text)) {
         _setError(
@@ -371,6 +387,22 @@ class TerminalSession extends ChangeNotifier {
       );
       unawaited(stopLog());
     }
+  }
+
+  void _flushLog() {
+    try {
+      log?.flush();
+    } catch (_) {
+      _setError(
+        LocalizedException((l10n) => l10n.transportErrorLogWriteFailed),
+      );
+      unawaited(stopLog());
+    }
+  }
+
+  void _output(String text) {
+    if (!input.locked) executions.appendInteractive(text);
+    _appendToLog(text);
     if (input.locked) {
       if (_hiddenLength + text.length <= 1024 * 1024) {
         _hidden.write(text);
@@ -396,10 +428,12 @@ class TerminalSession extends ChangeNotifier {
     if (closed || input.locked) return false;
     try {
       terminal.write(text);
-      return true;
     } catch (_) {
       return false;
     }
+    // Keep the encrypted session log equal to what the terminal shows.
+    _appendToLog(text);
+    return true;
   }
 
   void _listen(Stream<List<int>> stream) {
@@ -510,6 +544,7 @@ class TerminalSession extends ChangeNotifier {
       _listen(shell!.stderr);
       unawaited(
         shell!.done.then((_) {
+          _flushLog();
           connected = false;
           if (!closed) _setPhase(TerminalConnectionPhase.disconnected);
           notifyListeners();
@@ -517,6 +552,7 @@ class TerminalSession extends ChangeNotifier {
       );
       connected = true;
       _setPhase(TerminalConnectionPhase.connected);
+      await autoStartLog(repo);
     } catch (e) {
       await ssh?.close();
       _setPhase(TerminalConnectionPhase.failed);
@@ -643,6 +679,7 @@ class TerminalSession extends ChangeNotifier {
       );
       unawaited(
         mosh.done.then((_) {
+          _flushLog();
           connected = false;
           if (!closed) _setPhase(TerminalConnectionPhase.disconnected);
           notifyListeners();
@@ -650,6 +687,7 @@ class TerminalSession extends ChangeNotifier {
       );
       connected = true;
       _setPhase(TerminalConnectionPhase.connected);
+      await autoStartLog(repo);
     } catch (e) {
       _setPhase(TerminalConnectionPhase.failed);
       _setError(

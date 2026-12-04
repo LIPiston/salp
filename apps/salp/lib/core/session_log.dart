@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
@@ -9,7 +10,7 @@ import 'vault_cipher.dart';
 import 'log_policy.dart';
 
 /// Encrypted, length-delimited records. Crash truncation is reported on read.
-/// Nothing is logged until the human explicitly enables it for this session.
+/// Recording follows [LogPolicy] and can be stopped for an individual session.
 class SessionLog {
   SessionLog._(
     this.file,
@@ -19,21 +20,53 @@ class SessionLog {
     this.policy,
     this._budget,
     this._directoryKey,
-  ) : _redactor = policy.redact && policy.secrets.isNotEmpty
-          ? _LiteralRedactor(policy.secrets)
+    this.rolling,
+    Random? random,
+  ) : _redactor = policy.redact && policy.redactRules.isNotEmpty
+          ? _RegexRedactor(policy.redactRules, random ?? Random.secure())
           : null;
-  final File file;
-  final RandomAccessFile _output;
+  File file;
+  RandomAccessFile _output;
   final Uint8List _key;
   final int maxBytes;
+  final bool rolling;
   final LogPolicy policy;
   final _LogBudget _budget;
   final String _directoryKey;
-  final _LiteralRedactor? _redactor;
+  final _RegexRedactor? _redactor;
   bool limited = false, _closed = false;
   int _bytes = 0;
   static final _active = <File>[];
   static final _budgets = <String, _LogBudget>{};
+
+  /// Largest file the viewer accepts. New logs roll before reaching the
+  /// per-host policy cap, whose largest choice is this size.
+  static const int maxFileBytes = 128 * 1024 * 1024;
+
+  /// Host-specific directory under `logs`. Host ids normally use URL-safe
+  /// base64, but imported or older ids may contain separators or reserved
+  /// characters, so every non-portable character is replaced.
+  static Directory directoryForHost(Directory root, String? hostId) {
+    final raw = hostId?.trim() ?? '';
+    final safe = raw.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final name = safe.isEmpty || safe == '.' || safe == '..' ? 'local' : safe;
+    return Directory(p.join(root.path, name));
+  }
+
+  /// Prunes the legacy flat `logs` directory and every per-host subdirectory
+  /// with its own independent budget.
+  static Future<bool> pruneTree(Directory root, {LogPolicy? policy}) async {
+    final selected = policy ?? LogPolicy();
+    var withinBudget = true;
+    if (root.existsSync()) {
+      withinBudget = _pruneSync(root, selected);
+      for (final entry in root.listSync(followLinks: false)) {
+        if (entry is! Directory) continue;
+        if (!_pruneSync(entry, selected)) withinBudget = false;
+      }
+    }
+    return withinBudget;
+  }
 
   /// Stable key for the shared budget map. This is only a map key: file
   /// identity is decided by [isActive], never by this string.
@@ -70,7 +103,9 @@ class SessionLog {
   }
 
   static Future<bool> prune(Directory directory, {LogPolicy? policy}) async {
-    final selected = policy ?? LogPolicy();
+    // The only production caller without a policy is the MCP audit log, which
+    // predates the per-host policy and keeps its historical 64 MiB cap.
+    final selected = policy ?? LogPolicy(maxTotalBytes: 64 * 1024 * 1024);
     final budget = _budgets[_directoryBudgetKey(directory)];
     if (budget != null) budget.policy = selected;
     return _pruneSync(directory, selected);
@@ -134,17 +169,34 @@ class SessionLog {
     Directory directory,
     Uint8List key, {
     int maxBytes = 16 * 1024 * 1024,
+    bool rolling = false,
     LogPolicy? policy,
+    Random? random,
   }) async {
     final selected = policy ?? LogPolicy();
     directory.createSync(recursive: true);
     final keyId = _directoryBudgetKey(directory);
-    final budget = _budgets.putIfAbsent(
-      keyId,
-      () => _LogBudget(selected),
-    );
+    final budget = _budgets.putIfAbsent(keyId, () => _LogBudget(selected));
     budget.policy = selected;
     _pruneSync(directory, selected);
+    final file = _createFile(directory);
+    final output = file.openSync(mode: FileMode.writeOnly);
+    _active.add(file);
+    budget.writers++;
+    return SessionLog._(
+      file,
+      output,
+      key,
+      maxBytes,
+      selected,
+      budget,
+      keyId,
+      rolling,
+      random,
+    );
+  }
+
+  static File _createFile(Directory directory) {
     final id = base64Url.encode(VaultCipher.randomBytes(12));
     final file = File(
       p.join(
@@ -153,10 +205,7 @@ class SessionLog {
       ),
     );
     file.createSync(exclusive: true);
-    final output = file.openSync(mode: FileMode.writeOnly);
-    _active.add(file);
-    budget.writers++;
-    return SessionLog._(file, output, key, maxBytes, selected, budget, keyId);
+    return file;
   }
 
   bool append(String text, {bool flush = false}) {
@@ -166,6 +215,13 @@ class SessionLog {
       return false;
     }
     return _writeRecord(_redactor?.add(text) ?? text, flush: flush);
+  }
+
+  /// Emits any line-buffered text without closing the log. Used when a
+  /// transport disconnects so redacted output is not left only in memory.
+  void flush() {
+    if (_closed || limited) return;
+    _writeRecord(_redactor?.add('', finalChunk: true) ?? '', flush: true);
   }
 
   bool _writeRecord(String text, {bool flush = false}) {
@@ -181,13 +237,19 @@ class SessionLog {
       ),
       _key,
     );
-    if (_bytes + bytes.length + 4 > maxBytes) {
+    final recordSize = bytes.length + 4;
+    if (recordSize > maxBytes) {
       limited = true;
       return false;
     }
     final size = ByteData(4)..setUint32(0, bytes.length);
     try {
-      final recordSize = bytes.length + 4;
+      if (_bytes + recordSize > maxBytes) {
+        if (!rolling || !_roll()) {
+          limited = true;
+          return false;
+        }
+      }
       if (_budget.total + recordSize > _budget.policy.maxTotalBytes &&
           !_pruneSync(file.parent, _budget.policy, reserve: recordSize)) {
         limited = true;
@@ -205,6 +267,36 @@ class SessionLog {
       _pruneSync(file.parent, _budget.policy);
       rethrow;
     }
+    return true;
+  }
+
+  /// Starts a fresh file in the same host directory. The finished file stops
+  /// being active before the budget check runs, so the ordinary oldest-first
+  /// prune can reclaim it when the host total would exceed the cap.
+  bool _roll() {
+    final next = _createFile(file.parent);
+    RandomAccessFile? output;
+    try {
+      output = next.openSync(mode: FileMode.writeOnly);
+      _output.closeSync();
+    } catch (_) {
+      try {
+        output?.closeSync();
+      } catch (_) {
+        // The original failure is the one that matters.
+      }
+      try {
+        next.deleteSync();
+      } catch (_) {
+        // A leftover empty file is still charged by the next prune.
+      }
+      rethrow;
+    }
+    _active.removeWhere((active) => identical(active, file));
+    file = next;
+    _output = output;
+    _active.add(next);
+    _bytes = 0;
     return true;
   }
 
@@ -232,7 +324,7 @@ class SessionLog {
     File file,
     Uint8List key,
   ) async {
-    if (await file.length() > 16 * 1024 * 1024) {
+    if (await file.length() > maxFileBytes) {
       throw LocalizedFormatException((l10n) => l10n.storageSessionLogTooLarge);
     }
     final bytes = await file.readAsBytes();
@@ -268,104 +360,109 @@ class SessionLog {
   }
 }
 
-/// Multi-pattern literal search with failure links. Each source unit advances
-/// the automaton once; long shared prefixes cannot cause a full word comparison
-/// at every position. At most 32 terminal matches are inspected per unit.
-class _LiteralRedactor {
-  _LiteralRedactor(List<String> secrets) {
-    _root.failure = _root;
-    for (final secret in secrets.toSet()) {
-      var node = _root;
-      for (final unit in secret.codeUnits) {
-        final depth = node.depth + 1;
-        node = node.next.putIfAbsent(unit, () => _LiteralNode(depth));
-      }
-      node.lengths.add(secret.length);
-    }
-    final queue = <_LiteralNode>[];
-    for (final child in _root.next.values) {
-      child.failure = _root;
-      queue.add(child);
-    }
-    for (var cursor = 0; cursor < queue.length; cursor++) {
-      final parent = queue[cursor];
-      for (final edge in parent.next.entries) {
-        var fallback = parent.failure;
-        while (!identical(fallback, _root) &&
-            !fallback.next.containsKey(edge.key)) {
-          fallback = fallback.failure;
-        }
-        final child = edge.value;
-        child.failure = fallback.next[edge.key] ?? _root;
-        child.lengths.addAll(child.failure.lengths);
-        queue.add(child);
+/// Applies each regex to a complete line. A line is emitted only after its LF
+/// arrives, the log closes, or the pending buffer exceeds [_maxPending]: a
+/// match never spans lines, and a forced flush can split a would-be match.
+///
+/// Every rule runs against the original line. All matches are pooled before
+/// any replacement, so no rule can ever match text produced by another rule.
+class _RegexRedactor {
+  _RegexRedactor(List<String> rules, this._random) {
+    for (final rule in rules) {
+      try {
+        _rules.add(RegExp(rule));
+      } on FormatException {
+        // LogPolicy validates before construction; keep the log writable even
+        // if a caller bypasses that check.
       }
     }
   }
 
-  final _root = _LiteralNode(0);
+  static const _maxPending = 4096;
+  static const _alphabet = '0123456789!@#\$%^&*()-_=+[]{};:,.?/（）！＠＃＆＊￥';
+
+  final Random _random;
+  final _rules = <RegExp>[];
   String _pending = '';
 
   void clear() => _pending = '';
 
-  /// Greedy leftmost/longest matches, retaining only a suffix that could grow
-  /// into a longer literal on the next chunk (or an incomplete surrogate pair).
   String add(String text, {bool finalChunk = false}) {
-    final source = _pending + text;
-    // A literal is at most 256 UTF-16 units; zero means no match at that start.
-    final lengths = Uint16List(source.length);
-    var state = _root;
-    for (var end = 0; end < source.length; end++) {
-      final unit = source.codeUnitAt(end);
-      while (!identical(state, _root) && !state.next.containsKey(unit)) {
-        state = state.failure;
-      }
-      state = state.next[unit] ?? _root;
-      for (final length in state.lengths) {
-        final start = end + 1 - length;
-        if (length > lengths[start]) lengths[start] = length;
-      }
-    }
-    final incomplete = <int>{};
-    if (!finalChunk) {
-      for (var node = state; !identical(node, _root); node = node.failure) {
-        if (node.next.isNotEmpty) incomplete.add(source.length - node.depth);
-      }
-    }
+    _pending += text;
     final output = StringBuffer();
-    var offset = 0;
-    var runStart = 0;
-    while (offset < source.length) {
-      if (incomplete.contains(offset)) break;
-      final length = lengths[offset];
-      if (length > 0) {
-        output.write(source.substring(runStart, offset));
-        output.write('[REDACTED]');
-        offset += length;
-        runStart = offset;
-      } else {
-        final unit = source.codeUnitAt(offset);
-        if (!finalChunk &&
-            offset == source.length - 1 &&
-            unit >= 0xd800 &&
-            unit <= 0xdbff) {
-          break;
-        }
-        offset++;
-      }
+    var start = 0;
+    while (true) {
+      final newline = _pending.indexOf('\n', start);
+      if (newline < 0) break;
+      // Anchors apply to the line body, not its terminator. Keep the original
+      // `\n` or `\r\n` so the logged bytes are unchanged.
+      var end = newline;
+      if (end > start && _pending.codeUnitAt(end - 1) == 0x0d) end--;
+      output.write(_redact(_pending.substring(start, end)));
+      output.write(_pending.substring(end, newline + 1));
+      start = newline + 1;
     }
-    output.write(source.substring(runStart, offset));
-    _pending = source.substring(offset);
+    if (start > 0) _pending = _pending.substring(start);
+    if (_pending.isNotEmpty && (finalChunk || _pending.length > _maxPending)) {
+      output.write(_redact(_pending));
+      _pending = '';
+    }
     return output.toString();
   }
-}
 
-class _LiteralNode {
-  _LiteralNode(this.depth);
-  final int depth;
-  final next = <int, _LiteralNode>{};
-  final lengths = <int>[];
-  late final _LiteralNode failure;
+  String _redact(String line) {
+    if (_rules.isEmpty) return line;
+    try {
+      // Collect every rule's matches against the untouched line. A later rule
+      // therefore never sees a token an earlier rule emitted.
+      final matches = <({int start, int end})>[];
+      for (final rule in _rules) {
+        for (final match in rule.allMatches(line)) {
+          if (match.start == match.end) continue;
+          matches.add((start: match.start, end: match.end));
+        }
+      }
+      if (matches.isEmpty) return line;
+      // Earlier starts win; at the same start the longer match is kept. A match
+      // overlapping one already chosen is dropped, so each interval yields one
+      // independent token.
+      matches.sort((a, b) {
+        final byStart = a.start.compareTo(b.start);
+        return byStart != 0 ? byStart : b.end.compareTo(a.end);
+      });
+      final chosen = <({int start, int end})>[];
+      var consumed = 0;
+      var lastStart = -1;
+      for (final match in matches) {
+        if (match.start == lastStart || match.start < consumed) continue;
+        chosen.add(match);
+        lastStart = match.start;
+        consumed = match.end;
+      }
+      final result = StringBuffer();
+      var cursor = 0;
+      for (final match in chosen) {
+        result.write(line.substring(cursor, match.start));
+        result.write(_token());
+        cursor = match.end;
+      }
+      result.write(line.substring(cursor));
+      return result.toString();
+    } catch (_) {
+      // A failing match must never break terminal logging.
+      return line;
+    }
+  }
+
+  String _token() {
+    final length = 6 + _random.nextInt(7);
+    final token = StringBuffer('<');
+    for (var index = 0; index < length; index++) {
+      token.write(_alphabet[_random.nextInt(_alphabet.length)]);
+    }
+    token.write('>');
+    return token.toString();
+  }
 }
 
 class _LogBudget {

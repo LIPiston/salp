@@ -16,18 +16,19 @@ class LogSettingsDialog extends StatefulWidget {
 
 class _LogSettingsDialogState extends State<LogSettingsDialog> {
   late final authority = widget.repository.epoch;
+  late bool enabled = widget.repository.logPolicy.enabled;
   late int days = widget.repository.logPolicy.retentionDays;
   late int total = widget.repository.logPolicy.maxTotalBytes;
   late bool redact = widget.repository.logPolicy.redact;
-  late final words = TextEditingController(
-    text: widget.repository.logPolicy.secrets.join('\n'),
+  late final rules = TextEditingController(
+    text: widget.repository.logPolicy.redactRules.join('\n'),
   );
   bool busy = false;
   Object? error;
 
   @override
   void dispose() {
-    words.dispose();
+    rules.dispose();
     super.dispose();
   }
 
@@ -38,23 +39,17 @@ class _LogSettingsDialogState extends State<LogSettingsDialog> {
     });
     try {
       final policy = LogPolicy(
+        enabled: enabled,
         retentionDays: days,
         maxTotalBytes: total,
         redact: redact,
-        secrets: words.text
-            .split('\n')
-            .where((s) => s.isNotEmpty)
-            .toSet()
-            .toList(),
+        redactRules: rules.text.split('\n').where((s) => s.isNotEmpty).toList(),
       );
-      if (redact && policy.secrets.isEmpty) {
-        throw LocalizedFormatException((l10n) => l10n.auxLogsNeedSecret);
-      }
       await widget.repository.update(
         (draft) => draft.logPolicy = policy,
         authority: authority,
       );
-      await SessionLog.prune(
+      await SessionLog.pruneTree(
         Directory('${widget.repository.directory.path}/logs'),
         policy: policy,
       );
@@ -86,6 +81,14 @@ class _LogSettingsDialogState extends State<LogSettingsDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(l10n.auxLogsIntro),
+              SwitchListTile(
+                title: Text(l10n.auxLogsEnabled),
+                subtitle: Text(l10n.auxLogsEnabledHelp),
+                value: enabled,
+                onChanged: busy
+                    ? null
+                    : (value) => setState(() => enabled = value),
+              ),
               DropdownButtonFormField<int>(
                 initialValue: days,
                 decoration: InputDecoration(labelText: l10n.auxLogsRetention),
@@ -122,7 +125,7 @@ class _LogSettingsDialogState extends State<LogSettingsDialog> {
                     : (value) => setState(() => redact = value),
               ),
               TextField(
-                controller: words,
+                controller: rules,
                 enabled: !busy,
                 minLines: 3,
                 maxLines: 6,

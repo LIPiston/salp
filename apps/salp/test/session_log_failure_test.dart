@@ -129,7 +129,7 @@ void main() {
           () => SessionLog.start(
             dir,
             Uint8List(32),
-            policy: LogPolicy(redact: true, secrets: ['secret']),
+            policy: LogPolicy(redact: true, redactRules: ['secret']),
           ),
           _FaultIO(faults),
         );

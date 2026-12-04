@@ -1,5 +1,3 @@
-import 'mcp_execution_view.dart';
-
 import 'dart:convert';
 
 import '../core/host_probe.dart';
@@ -2046,15 +2044,12 @@ class _WorkbenchState extends State<Workbench>
                         child: BackgroundSurface(
                           repository: repo,
                           terminal: true,
-                          child: McpExecutionView(
+                          child: TerminalPane(
+                            key: tab.terminalPane,
+                            autofocus: tab == currentTab,
                             session: session,
-                            child: TerminalPane(
-                              key: tab.terminalPane,
-                              autofocus: tab == currentTab,
-                              session: session,
-                              appearance: repo.appearance,
-                              onWorkspaceKey: workspaceKey,
-                            ),
+                            appearance: repo.appearance,
+                            onWorkspaceKey: workspaceKey,
                           ),
                         ),
                       ),

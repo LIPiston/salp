@@ -364,7 +364,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auxLogsIntro =>
-      'Logging happens only in sessions you start explicitly. Settings and sensitive words are stored locally in the encrypted vault and never synchronized. Redaction applies to logs opened next time and does not modify existing logs. Retention and total-size cleanup apply immediately; active logs can be cleaned up after they stop.';
+      'New connections are recorded automatically by default. Settings and regex rules are stored locally in the encrypted vault and never synchronized. Redaction rules apply to logs opened next time and do not modify existing logs. Retention and per-host size cleanup apply immediately; active logs can be cleaned up after they stop.';
+
+  @override
+  String get auxLogsEnabled => 'Automatically record session logs';
+
+  @override
+  String get auxLogsEnabledHelp =>
+      'Recording starts after a new connection is established. When off, new connections are not recorded automatically; you can still start logging manually from the session tools menu.';
 
   @override
   String get auxLogsRetention => 'Retention';
@@ -375,25 +382,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get auxLogsMaxTotal => 'Total log size limit';
+  String get auxLogsMaxTotal => 'Log limit per host';
 
   @override
-  String get auxLogsRedact => 'Redact sensitive words';
+  String get auxLogsRedact => 'Redact with regex rules';
 
   @override
-  String get auxLogsSecretsLabel => 'Literal sensitive words (one per line)';
+  String get auxLogsSecretsLabel => 'Redaction regex rules (one per line)';
 
   @override
   String get auxLogsSecretsHelp =>
-      'Up to 32 words, 256 characters each; case-sensitive, spaces preserved, no regular expressions';
+      'Up to 32 rules, 256 characters each; each must compile and must not match an empty string. Matches do not span lines; unmatched content is still recorded.';
 
   @override
   String get auxLogsRedactNote =>
-      'Only exact matches are replaced; secrets that are not listed may still be logged. Redaction affects logs only and does not change the terminal display.';
-
-  @override
-  String get auxLogsNeedSecret =>
-      'Enter at least one sensitive word when redaction is on';
+      'Each match is replaced by a random <…> string; the original length is not preserved. Matches do not span lines; a line over 4096 characters is matched in segments, so a match split across segments can be missed. Redaction affects logs only and does not change the terminal display.';
 
   @override
   String get auxLogsSaveFailed =>
@@ -1478,31 +1481,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpClose => 'Close';
 
   @override
-  String mcpExecutionRecords(int count) {
-    return 'MCP execution records · $count';
-  }
-
-  @override
-  String mcpExecutionInteractiveTitle(String client) {
-    return 'AI · $client · interactive outcome unknown';
-  }
-
-  @override
-  String get mcpCollapseRecords => 'Collapse execution records';
-
-  @override
-  String get mcpExpandRecords => 'Expand execution records';
-
-  @override
-  String get mcpCopyCommand => 'Copy command';
-
-  @override
-  String get mcpCopyOutput => 'Copy output';
-
-  @override
-  String get mcpCopyAnnotated => 'Copy annotated record';
-
-  @override
   String get storageHostAddressInvalid => 'Enter a valid host address and port';
 
   @override
@@ -1633,20 +1611,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageLogPolicyInvalid =>
-      'Invalid log settings: at most 32 sensitive terms, each 1–256 characters';
+      'Invalid log rules: at most 32 rules, each 1–256 characters';
+
+  @override
+  String storageLogRuleRegexInvalid(int index) {
+    return 'Rule $index is not a valid regular expression';
+  }
+
+  @override
+  String storageLogRuleEmptyMatch(int index) {
+    return 'Rule $index matches an empty string';
+  }
 
   @override
   String storageLogPolicyDescriptionRedacted(
-    int secretCount,
+    int ruleCount,
     int totalMiB,
     int retentionDays,
   ) {
-    return 'Redacts $secretCount literal sensitive terms (other secrets are not detected automatically); stored encrypted only on this device and never synced; at most 16 MiB per file, $totalMiB MiB in total, kept for $retentionDays days. When the total limit is reached, the oldest stopped logs are removed; active logs stop recording when they reach their limit.';
+    return 'Redacts with $ruleCount regex rules (each match becomes a random <…>, and matches do not span lines); stored encrypted only on this device and never synced; at most $totalMiB MiB of logs per host, kept for $retentionDays days. At the per-host limit, the oldest stopped logs for that host are removed; an active log rolls over to a new file and keeps recording.';
   }
 
   @override
   String storageLogPolicyDescriptionPlain(int totalMiB, int retentionDays) {
-    return 'No redaction; raw output is recorded; stored encrypted only on this device and never synced; at most 16 MiB per file, $totalMiB MiB in total, kept for $retentionDays days. When the total limit is reached, the oldest stopped logs are removed; active logs stop recording when they reach their limit.';
+    return 'No redaction; raw output is recorded; stored encrypted only on this device and never synced; at most $totalMiB MiB of logs per host, kept for $retentionDays days. At the per-host limit, the oldest stopped logs for that host are removed; an active log rolls over to a new file and keeps recording.';
   }
 
   @override
@@ -3285,7 +3273,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String toolsLogsDescription(String policy) {
-    return 'Only sessions you explicitly recorded are shown; existing logs may contain raw secrets. Current policy: $policy';
+    return 'New connections are recorded automatically by default; turn this off in Log settings. Existing logs may contain raw secrets. Current policy: $policy';
   }
 
   @override
@@ -4292,7 +4280,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workspaceResourceKnownHosts => 'Known hosts';
 
   @override
-  String get workspaceResourceLogs => 'Logs';
+  String get workspaceResourceLogs => 'Session logs';
 
   @override
   String get workspaceAllHosts => 'All hosts';

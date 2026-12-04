@@ -340,7 +340,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get auxLogsIntro =>
-      '只在主动开启的会话中记录。设置和敏感词仅在本机加密保存，不同步。脱敏设置用于下次开启的日志，不会修改已有日志。保留期和总量清理会立即应用，活动日志停止后可清理。';
+      '新连接默认自动记录。设置和正则规则仅在本机加密保存，不同步。脱敏规则用于下次开启的日志，不会修改已有日志。保留期和每主机大小清理会立即应用，活动日志停止后可清理。';
+
+  @override
+  String get auxLogsEnabled => '自动记录会话日志';
+
+  @override
+  String get auxLogsEnabledHelp => '新连接建立后自动开始记录；关闭后不再自动记录新连接，仍可在会话工具菜单中手动开启。';
 
   @override
   String get auxLogsRetention => '保留期限';
@@ -351,22 +357,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get auxLogsMaxTotal => '日志总量上限';
+  String get auxLogsMaxTotal => '每主机日志上限';
 
   @override
-  String get auxLogsRedact => '脱敏敏感词';
+  String get auxLogsRedact => '按正则规则脱敏';
 
   @override
-  String get auxLogsSecretsLabel => '字面敏感词（每行一个）';
+  String get auxLogsSecretsLabel => '脱敏正则规则（每行一条）';
 
   @override
-  String get auxLogsSecretsHelp => '最多32个，每词最多256字符；区分大小写，保留空格，不使用正则';
+  String get auxLogsSecretsHelp =>
+      '最多32条，每条最多256字符；必须是可编译且不能匹配空串的正则。匹配不跨行；未命中的内容仍会被记录。';
 
   @override
-  String get auxLogsRedactNote => '仅替换完全匹配的敏感词；未配置的机密仍可能被记录。脱敏仅影响日志，不改变终端显示。';
-
-  @override
-  String get auxLogsNeedSecret => '开启脱敏时请至少填写一个敏感词';
+  String get auxLogsRedactNote =>
+      '每处命中会替换为随机的 <…> 字符串，不保留原文长度。匹配不跨行；单行超过4096字符时会分段匹配，跨段命中可能漏掉。脱敏仅影响日志，不改变终端显示。';
 
   @override
   String get auxLogsSaveFailed => '保存或清理失败；请检查日志设置';
@@ -1350,31 +1355,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpClose => '关闭';
 
   @override
-  String mcpExecutionRecords(int count) {
-    return 'MCP 执行记录 · $count';
-  }
-
-  @override
-  String mcpExecutionInteractiveTitle(String client) {
-    return 'AI · $client · 交互结果未知';
-  }
-
-  @override
-  String get mcpCollapseRecords => '收起执行记录';
-
-  @override
-  String get mcpExpandRecords => '展开执行记录';
-
-  @override
-  String get mcpCopyCommand => '复制命令';
-
-  @override
-  String get mcpCopyOutput => '复制输出';
-
-  @override
-  String get mcpCopyAnnotated => '复制含标注记录';
-
-  @override
   String get storageHostAddressInvalid => '请输入有效的主机地址与端口';
 
   @override
@@ -1489,20 +1469,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get storageFontListFailed => '系统字体列表读取失败';
 
   @override
-  String get storageLogPolicyInvalid => '日志设置无效：最多32个敏感词，每词1–256字符';
+  String get storageLogPolicyInvalid => '日志规则无效：最多32条，每条1–256字符';
+
+  @override
+  String storageLogRuleRegexInvalid(int index) {
+    return '第 $index 条规则不是有效的正则表达式';
+  }
+
+  @override
+  String storageLogRuleEmptyMatch(int index) {
+    return '第 $index 条规则会匹配空字符串';
+  }
 
   @override
   String storageLogPolicyDescriptionRedacted(
-    int secretCount,
+    int ruleCount,
     int totalMiB,
     int retentionDays,
   ) {
-    return '按$secretCount个字面敏感词脱敏（不自动识别其他机密）；只在本机加密保存，不同步；单份最多16 MiB，总量最多$totalMiB MiB，保留$retentionDays天。达到总量时先清理最旧的已停止日志，活动日志达到上限会停止记录。';
+    return '按$ruleCount条正则规则脱敏（每处命中替换为随机 <…>，匹配不跨行）；只在本机加密保存，不同步；每个主机的日志最多$totalMiB MiB，保留$retentionDays天。达到每主机上限时先清理该主机最旧的已停止日志，写满的活动日志会切换到新文件继续记录。';
   }
 
   @override
   String storageLogPolicyDescriptionPlain(int totalMiB, int retentionDays) {
-    return '不脱敏，记录原始输出；只在本机加密保存，不同步；单份最多16 MiB，总量最多$totalMiB MiB，保留$retentionDays天。达到总量时先清理最旧的已停止日志，活动日志达到上限会停止记录。';
+    return '不脱敏，记录原始输出；只在本机加密保存，不同步；每个主机的日志最多$totalMiB MiB，保留$retentionDays天。达到每主机上限时先清理该主机最旧的已停止日志，写满的活动日志会切换到新文件继续记录。';
   }
 
   @override
@@ -3003,7 +2993,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String toolsLogsDescription(String policy) {
-    return '仅显示主动开启记录的会话；已有日志可能包含原始机密。当前设置：$policy';
+    return '新连接默认自动记录，可在日志设置中关闭；已有日志可能包含原始机密。当前设置：$policy';
   }
 
   @override
@@ -3918,7 +3908,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get workspaceResourceKnownHosts => '已知主机';
 
   @override
-  String get workspaceResourceLogs => '日志';
+  String get workspaceResourceLogs => '会话日志';
 
   @override
   String get workspaceAllHosts => '全部主机';

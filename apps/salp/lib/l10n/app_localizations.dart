@@ -702,8 +702,20 @@ abstract class AppLocalizations {
   /// No description provided for @auxLogsIntro.
   ///
   /// In en, this message translates to:
-  /// **'Logging happens only in sessions you start explicitly. Settings and sensitive words are stored locally in the encrypted vault and never synchronized. Redaction applies to logs opened next time and does not modify existing logs. Retention and total-size cleanup apply immediately; active logs can be cleaned up after they stop.'**
+  /// **'New connections are recorded automatically by default. Settings and regex rules are stored locally in the encrypted vault and never synchronized. Redaction rules apply to logs opened next time and do not modify existing logs. Retention and per-host size cleanup apply immediately; active logs can be cleaned up after they stop.'**
   String get auxLogsIntro;
+
+  /// No description provided for @auxLogsEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically record session logs'**
+  String get auxLogsEnabled;
+
+  /// No description provided for @auxLogsEnabledHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording starts after a new connection is established. When off, new connections are not recorded automatically; you can still start logging manually from the session tools menu.'**
+  String get auxLogsEnabledHelp;
 
   /// No description provided for @auxLogsRetention.
   ///
@@ -720,38 +732,32 @@ abstract class AppLocalizations {
   /// No description provided for @auxLogsMaxTotal.
   ///
   /// In en, this message translates to:
-  /// **'Total log size limit'**
+  /// **'Log limit per host'**
   String get auxLogsMaxTotal;
 
   /// No description provided for @auxLogsRedact.
   ///
   /// In en, this message translates to:
-  /// **'Redact sensitive words'**
+  /// **'Redact with regex rules'**
   String get auxLogsRedact;
 
   /// No description provided for @auxLogsSecretsLabel.
   ///
   /// In en, this message translates to:
-  /// **'Literal sensitive words (one per line)'**
+  /// **'Redaction regex rules (one per line)'**
   String get auxLogsSecretsLabel;
 
   /// No description provided for @auxLogsSecretsHelp.
   ///
   /// In en, this message translates to:
-  /// **'Up to 32 words, 256 characters each; case-sensitive, spaces preserved, no regular expressions'**
+  /// **'Up to 32 rules, 256 characters each; each must compile and must not match an empty string. Matches do not span lines; unmatched content is still recorded.'**
   String get auxLogsSecretsHelp;
 
   /// No description provided for @auxLogsRedactNote.
   ///
   /// In en, this message translates to:
-  /// **'Only exact matches are replaced; secrets that are not listed may still be logged. Redaction affects logs only and does not change the terminal display.'**
+  /// **'Each match is replaced by a random <…> string; the original length is not preserved. Matches do not span lines; a line over 4096 characters is matched in segments, so a match split across segments can be missed. Redaction affects logs only and does not change the terminal display.'**
   String get auxLogsRedactNote;
-
-  /// No description provided for @auxLogsNeedSecret.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter at least one sensitive word when redaction is on'**
-  String get auxLogsNeedSecret;
 
   /// No description provided for @auxLogsSaveFailed.
   ///
@@ -2576,48 +2582,6 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get mcpClose;
 
-  /// No description provided for @mcpExecutionRecords.
-  ///
-  /// In en, this message translates to:
-  /// **'MCP execution records · {count}'**
-  String mcpExecutionRecords(int count);
-
-  /// No description provided for @mcpExecutionInteractiveTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'AI · {client} · interactive outcome unknown'**
-  String mcpExecutionInteractiveTitle(String client);
-
-  /// No description provided for @mcpCollapseRecords.
-  ///
-  /// In en, this message translates to:
-  /// **'Collapse execution records'**
-  String get mcpCollapseRecords;
-
-  /// No description provided for @mcpExpandRecords.
-  ///
-  /// In en, this message translates to:
-  /// **'Expand execution records'**
-  String get mcpExpandRecords;
-
-  /// No description provided for @mcpCopyCommand.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy command'**
-  String get mcpCopyCommand;
-
-  /// No description provided for @mcpCopyOutput.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy output'**
-  String get mcpCopyOutput;
-
-  /// No description provided for @mcpCopyAnnotated.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy annotated record'**
-  String get mcpCopyAnnotated;
-
   /// No description provided for @storageHostAddressInvalid.
   ///
   /// In en, this message translates to:
@@ -2849,15 +2813,27 @@ abstract class AppLocalizations {
   /// No description provided for @storageLogPolicyInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Invalid log settings: at most 32 sensitive terms, each 1–256 characters'**
+  /// **'Invalid log rules: at most 32 rules, each 1–256 characters'**
   String get storageLogPolicyInvalid;
+
+  /// No description provided for @storageLogRuleRegexInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule {index} is not a valid regular expression'**
+  String storageLogRuleRegexInvalid(int index);
+
+  /// No description provided for @storageLogRuleEmptyMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule {index} matches an empty string'**
+  String storageLogRuleEmptyMatch(int index);
 
   /// No description provided for @storageLogPolicyDescriptionRedacted.
   ///
   /// In en, this message translates to:
-  /// **'Redacts {secretCount} literal sensitive terms (other secrets are not detected automatically); stored encrypted only on this device and never synced; at most 16 MiB per file, {totalMiB} MiB in total, kept for {retentionDays} days. When the total limit is reached, the oldest stopped logs are removed; active logs stop recording when they reach their limit.'**
+  /// **'Redacts with {ruleCount} regex rules (each match becomes a random <…>, and matches do not span lines); stored encrypted only on this device and never synced; at most {totalMiB} MiB of logs per host, kept for {retentionDays} days. At the per-host limit, the oldest stopped logs for that host are removed; an active log rolls over to a new file and keeps recording.'**
   String storageLogPolicyDescriptionRedacted(
-    int secretCount,
+    int ruleCount,
     int totalMiB,
     int retentionDays,
   );
@@ -2865,7 +2841,7 @@ abstract class AppLocalizations {
   /// No description provided for @storageLogPolicyDescriptionPlain.
   ///
   /// In en, this message translates to:
-  /// **'No redaction; raw output is recorded; stored encrypted only on this device and never synced; at most 16 MiB per file, {totalMiB} MiB in total, kept for {retentionDays} days. When the total limit is reached, the oldest stopped logs are removed; active logs stop recording when they reach their limit.'**
+  /// **'No redaction; raw output is recorded; stored encrypted only on this device and never synced; at most {totalMiB} MiB of logs per host, kept for {retentionDays} days. At the per-host limit, the oldest stopped logs for that host are removed; an active log rolls over to a new file and keeps recording.'**
   String storageLogPolicyDescriptionPlain(int totalMiB, int retentionDays);
 
   /// No description provided for @storageImportEntryContext.
@@ -5589,7 +5565,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolsLogsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Only sessions you explicitly recorded are shown; existing logs may contain raw secrets. Current policy: {policy}'**
+  /// **'New connections are recorded automatically by default; turn this off in Log settings. Existing logs may contain raw secrets. Current policy: {policy}'**
   String toolsLogsDescription(String policy);
 
   /// No description provided for @toolsLogsSettings.
@@ -7251,7 +7227,7 @@ abstract class AppLocalizations {
   /// No description provided for @workspaceResourceLogs.
   ///
   /// In en, this message translates to:
-  /// **'Logs'**
+  /// **'Session logs'**
   String get workspaceResourceLogs;
 
   /// No description provided for @workspaceAllHosts.

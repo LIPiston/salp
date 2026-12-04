@@ -14,26 +14,27 @@ import 'package:salp/core/mcp_identity.dart';
 import 'package:salp/l10n/localization.dart';
 
 void main() {
-  testWidgets('full-screen terminal programs keep their terminal area', (
-    tester,
-  ) async {
-    await setup(tester);
-    await openLocal(tester);
-    final dynamic state = tester.state(find.byType(Workbench));
-    final dynamic session = state.tabs.first.terminal;
-    session.executions
-        .begin('done', const McpClientIdentity('a', 'Client'))
-        .finish(exitCode: 0);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('mcp-execution-records')), findsOneWidget);
-    session.terminal.write('\x1b[?1049h');
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('mcp-execution-records')), findsNothing);
-    session.terminal.write('\x1b[?1049l');
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('mcp-execution-records')), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-  });
+  testWidgets(
+    'execution records have no separate panel and stay in the terminal',
+    (tester) async {
+      await setup(tester);
+      await openLocal(tester);
+      final dynamic state = tester.state(find.byType(Workbench));
+      final dynamic session = state.tabs.first.terminal;
+      session.executions
+          .begin('done', const McpClientIdentity('a', 'Client'))
+          .finish(exitCode: 0);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('MCP 执行记录'), findsNothing);
+      expect(find.textContaining('MCP execution records'), findsNothing);
+      expect(find.text('复制命令'), findsNothing);
+      expect(find.text('Copy command'), findsNothing);
+      expect(session.writeExecution('╭─ mirror\r\n'), isTrue);
+      await tester.pumpAndSettle();
+      expect(session.terminal.buffer.getText(), contains('╭─ mirror'));
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
   test(
     'execution records isolate concurrent incremental UTF-8 and real outcomes',
     () {
@@ -209,9 +210,7 @@ void main() {
       columns: 80,
     );
     mirror.start();
-    mirror.append(
-      Uint8List.fromList(utf8.encode('alpha\r\nbeta\rgamma\n')),
-    );
+    mirror.append(Uint8List.fromList(utf8.encode('alpha\r\nbeta\rgamma\n')));
     final text = output.toString();
     expect(text, contains('│ alpha\r\n'));
     expect(text, contains('│ beta\r\n│ gamma\r\n'));

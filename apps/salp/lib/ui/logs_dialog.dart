@@ -53,13 +53,19 @@ class _LogsViewState extends State<_LogsView> {
   Future<void> load() async {
     try {
       final dir = _directory;
-      await SessionLog.prune(
-        dir,
-        policy: widget.audit ? null : widget.repository.logPolicy,
-      );
+      if (widget.audit) {
+        await SessionLog.prune(dir);
+      } else {
+        await SessionLog.pruneTree(dir, policy: widget.repository.logPolicy);
+      }
       final list = <_LogFile>[];
       if (await dir.exists()) {
-        await for (final entry in dir.list()) {
+        // Session logs live under logs/<hostId>/, while older builds wrote
+        // flat files directly in logs/. Recursive listing keeps both visible.
+        await for (final entry in dir.list(
+          recursive: true,
+          followLinks: false,
+        )) {
           if (entry is! File || !entry.path.endsWith('.salp-log')) continue;
           list.add(_LogFile(entry, await entry.stat()));
         }

@@ -123,7 +123,7 @@ class Repository {
       );
     }
     await SystemFontService.instance.restore([repo.appearance.value.uiFontFamily, repo.appearance.value.terminalFontFamily]);
-    await SessionLog.prune(
+    await SessionLog.pruneTree(
       Directory('${directory.path}/logs'),
       policy: repo.logPolicy,
     );

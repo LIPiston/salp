@@ -155,7 +155,9 @@
   "auxImportImporting": "导入中…",
   "auxImportCommit": "导入预览中的主机",
   "auxLogsTitle": "终端日志设置",
-  "auxLogsIntro": "只在主动开启的会话中记录。设置和敏感词仅在本机加密保存，不同步。脱敏设置用于下次开启的日志，不会修改已有日志。保留期和总量清理会立即应用，活动日志停止后可清理。",
+  "auxLogsIntro": "新连接默认自动记录。设置和正则规则仅在本机加密保存，不同步。脱敏规则用于下次开启的日志，不会修改已有日志。保留期和每主机大小清理会立即应用，活动日志停止后可清理。",
+  "auxLogsEnabled": "自动记录会话日志",
+  "auxLogsEnabledHelp": "新连接建立后自动开始记录；关闭后不再自动记录新连接，仍可在会话工具菜单中手动开启。",
   "auxLogsRetention": "保留期限",
   "auxLogsDays": "{days} 天",
   "@auxLogsDays": {
@@ -165,12 +167,11 @@
       }
     }
   },
-  "auxLogsMaxTotal": "日志总量上限",
-  "auxLogsRedact": "脱敏敏感词",
-  "auxLogsSecretsLabel": "字面敏感词（每行一个）",
-  "auxLogsSecretsHelp": "最多32个，每词最多256字符；区分大小写，保留空格，不使用正则",
-  "auxLogsRedactNote": "仅替换完全匹配的敏感词；未配置的机密仍可能被记录。脱敏仅影响日志，不改变终端显示。",
-  "auxLogsNeedSecret": "开启脱敏时请至少填写一个敏感词",
+  "auxLogsMaxTotal": "每主机日志上限",
+  "auxLogsRedact": "按正则规则脱敏",
+  "auxLogsSecretsLabel": "脱敏正则规则（每行一条）",
+  "auxLogsSecretsHelp": "最多32条，每条最多256字符；必须是可编译且不能匹配空串的正则。匹配不跨行；未命中的内容仍会被记录。",
+  "auxLogsRedactNote": "每处命中会替换为随机的 <…> 字符串，不保留原文长度。匹配不跨行；单行超过4096字符时会分段匹配，跨段命中可能漏掉。脱敏仅影响日志，不改变终端显示。",
   "auxLogsSaveFailed": "保存或清理失败；请检查日志设置",
   "auxLogsSave": "保存设置",
   "auxQuickSwitchTitle": "快速切换",
@@ -709,27 +710,6 @@
   "mcpTokenWarning": "请保存此密钥，以 Authorization 请求头使用。此处只显示本次创建的密钥。",
   "mcpCopyKey": "复制密钥",
   "mcpClose": "关闭",
-  "mcpExecutionRecords": "MCP 执行记录 · {count}",
-  "@mcpExecutionRecords": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "mcpExecutionInteractiveTitle": "AI · {client} · 交互结果未知",
-  "@mcpExecutionInteractiveTitle": {
-    "placeholders": {
-      "client": {
-        "type": "String"
-      }
-    }
-  },
-  "mcpCollapseRecords": "收起执行记录",
-  "mcpExpandRecords": "展开执行记录",
-  "mcpCopyCommand": "复制命令",
-  "mcpCopyOutput": "复制输出",
-  "mcpCopyAnnotated": "复制含标注记录",
   "storageHostAddressInvalid": "请输入有效的主机地址与端口",
   "storageHostUsernameRequired": "用户名不能为空",
   "storageHostJumpPathInvalid": "跳板路径无效或形成循环",
@@ -768,11 +748,27 @@
   "storageFontCollectionIndexInvalid": "字体集合索引无效",
   "storageFontFileTooLarge": "字体文件过大",
   "storageFontListFailed": "系统字体列表读取失败",
-  "storageLogPolicyInvalid": "日志设置无效：最多32个敏感词，每词1–256字符",
-  "storageLogPolicyDescriptionRedacted": "按{secretCount}个字面敏感词脱敏（不自动识别其他机密）；只在本机加密保存，不同步；单份最多16 MiB，总量最多{totalMiB} MiB，保留{retentionDays}天。达到总量时先清理最旧的已停止日志，活动日志达到上限会停止记录。",
+  "storageLogPolicyInvalid": "日志规则无效：最多32条，每条1–256字符",
+  "storageLogRuleRegexInvalid": "第 {index} 条规则不是有效的正则表达式",
+  "@storageLogRuleRegexInvalid": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "storageLogRuleEmptyMatch": "第 {index} 条规则会匹配空字符串",
+  "@storageLogRuleEmptyMatch": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "storageLogPolicyDescriptionRedacted": "按{ruleCount}条正则规则脱敏（每处命中替换为随机 <…>，匹配不跨行）；只在本机加密保存，不同步；每个主机的日志最多{totalMiB} MiB，保留{retentionDays}天。达到每主机上限时先清理该主机最旧的已停止日志，写满的活动日志会切换到新文件继续记录。",
   "@storageLogPolicyDescriptionRedacted": {
     "placeholders": {
-      "secretCount": {
+      "ruleCount": {
         "type": "int"
       },
       "totalMiB": {
@@ -783,7 +779,7 @@
       }
     }
   },
-  "storageLogPolicyDescriptionPlain": "不脱敏，记录原始输出；只在本机加密保存，不同步；单份最多16 MiB，总量最多{totalMiB} MiB，保留{retentionDays}天。达到总量时先清理最旧的已停止日志，活动日志达到上限会停止记录。",
+  "storageLogPolicyDescriptionPlain": "不脱敏，记录原始输出；只在本机加密保存，不同步；每个主机的日志最多{totalMiB} MiB，保留{retentionDays}天。达到每主机上限时先清理该主机最旧的已停止日志，写满的活动日志会切换到新文件继续记录。",
   "@storageLogPolicyDescriptionPlain": {
     "placeholders": {
       "totalMiB": {
@@ -1651,7 +1647,7 @@
   "toolsLogsDeleteFailed": "删除失败",
   "toolsLogsBack": "返回列表",
   "toolsAuditDescription": "只含调用元数据，不含命令、文件路径、输出或密钥；本机加密，保留7天。started缺少结果表示操作结果未知。",
-  "toolsLogsDescription": "仅显示主动开启记录的会话；已有日志可能包含原始机密。当前设置：{policy}",
+  "toolsLogsDescription": "新连接默认自动记录，可在日志设置中关闭；已有日志可能包含原始机密。当前设置：{policy}",
   "@toolsLogsDescription": {
     "placeholders": {
       "policy": {
@@ -2632,7 +2628,7 @@
   "workspaceResourceTunnels": "端口转发",
   "workspaceResourceScripts": "脚本",
   "workspaceResourceKnownHosts": "已知主机",
-  "workspaceResourceLogs": "日志",
+  "workspaceResourceLogs": "会话日志",
   "workspaceAllHosts": "全部主机",
   "workspaceImportConfig": "导入配置",
   "workspaceNewHost": "新建主机",

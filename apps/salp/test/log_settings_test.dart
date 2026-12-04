@@ -81,6 +81,42 @@ void main() {
     },
   );
 
+  testWidgets(
+    'invalid regex rules keep the dialog open with a localized error',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final dir = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('salp-log-rule-error-ui-'),
+      ))!;
+      addTearDown(() => dir.delete(recursive: true));
+      final repo = (await tester.runAsync(
+        () async => Repository(dir, Uint8List(32)),
+      ))!;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: salpLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: LogSettingsDialog(repository: repo)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, '脱敏正则规则（每行一条）'),
+        '(unclosed',
+      );
+      await tester.tap(find.text('保存设置'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LogSettingsDialog), findsOneWidget);
+      expect(find.textContaining('不是有效的正则表达式'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('log settings can be saved locally from the log viewer', (
     tester,
   ) async {
@@ -107,10 +143,12 @@ void main() {
     expect(find.text('日志设置'), findsOneWidget);
     await tester.tap(find.text('日志设置'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(SwitchListTile, '脱敏敏感词'));
+    await tester.tap(find.widgetWithText(SwitchListTile, '自动记录会话日志'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, '按正则规则脱敏'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextField, '字面敏感词（每行一个）'),
+      find.widgetWithText(TextField, '脱敏正则规则（每行一条）'),
       'private-token\nsecond-token',
     );
     await tester.runAsync(() async {
@@ -129,8 +167,9 @@ void main() {
     await tester.pumpAndSettle();
     final reopened = Repository(dir, Uint8List(32));
     await tester.runAsync(reopened.load);
+    expect(reopened.logPolicy.enabled, false);
     expect(reopened.logPolicy.redact, true);
-    expect(reopened.logPolicy.secrets, ['private-token', 'second-token']);
+    expect(reopened.logPolicy.redactRules, ['private-token', 'second-token']);
     expect(repo.syncEntries(), isEmpty);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -165,7 +204,13 @@ void main() {
       final restored = jsonDecode(
         utf8.decode(VaultCipher().open(await file.readAsBytes(), key)),
       ) as Map;
-      expect(restored['logPolicy'], initial['logPolicy']);
+      final restoredPolicy = restored['logPolicy'] as Map;
+      expect(restoredPolicy['enabled'], true);
+      expect(restoredPolicy['redactRules'], [RegExp.escape('private-token')]);
+      expect(restoredPolicy.containsKey('secrets'), false);
+      for (final key in ['retentionDays', 'maxTotalBytes', 'redact']) {
+        expect(restoredPolicy[key], (initial['logPolicy'] as Map)[key]);
+      }
       expect(
         utf8.decode(await file.readAsBytes(), allowMalformed: true),
         isNot(contains('private-token')),

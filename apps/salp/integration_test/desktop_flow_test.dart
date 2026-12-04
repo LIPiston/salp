@@ -118,15 +118,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('日志设置'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(SwitchListTile, '脱敏敏感词'));
+    await tester.tap(find.widgetWithText(SwitchListTile, '按正则规则脱敏'));
     await tester.pumpAndSettle();
-    await tester.enterText(field('字面敏感词（每行一个）'), 'NATIVE_LOG_SECRET');
+    await tester.enterText(field('脱敏正则规则（每行一条）'), 'NATIVE_LOG_SECRET');
     await tester.ensureVisible(find.text('保存设置'));
     await tester.tap(find.text('保存设置'));
     await until(() => find.text('终端日志设置').evaluate().isEmpty);
     final policyRepo = await Repository.open();
     expect(policyRepo.logPolicy.redact, true);
-    expect(policyRepo.logPolicy.secrets, ['NATIVE_LOG_SECRET']);
+    expect(policyRepo.logPolicy.redactRules, ['NATIVE_LOG_SECRET']);
     expect(
       jsonEncode(policyRepo.syncEntries()),
       isNot(contains('NATIVE_LOG_SECRET')),
@@ -137,7 +137,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('开始本地加密日志'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('按1个字面敏感词脱敏'), findsOneWidget);
+    expect(find.textContaining('按1条正则规则脱敏'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, '确认'));
     await tester.pumpAndSettle();
     final logMarker = File('${reopened.directory.path}/native-log-executed');
@@ -177,16 +177,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('停止记录日志'));
     await tester.pumpAndSettle();
-    final logs = (await Directory(
-      '${reopened.directory.path}/logs',
-    ).list().toList()).whereType<File>().toList();
+    final logs =
+        (await Directory('${reopened.directory.path}/logs')
+                .list(recursive: true)
+                .toList())
+            .whereType<File>()
+            .where((file) => file.path.endsWith('.salp-log'))
+            .toList();
     expect(logs, hasLength(1));
     final logText = (await SessionLog.read(
       logs.single,
       reopened.key,
     )).map((r) => r['text']).join();
     expect(logText, contains('NATIVE_LOG_VISIBLE'));
-    expect(logText, contains('[REDACTED]'));
+    expect(RegExp(r'<[^<>]{6,12}>').hasMatch(logText), true);
     expect(logText, isNot(contains('NATIVE_LOG_SECRET')));
     final notifier = await Process.start('python3', [
       'tool/fixture_screen_lock.py',

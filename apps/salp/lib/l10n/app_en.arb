@@ -155,7 +155,9 @@
   "auxImportImporting": "Importing…",
   "auxImportCommit": "Import previewed hosts",
   "auxLogsTitle": "Terminal logging settings",
-  "auxLogsIntro": "Logging happens only in sessions you start explicitly. Settings and sensitive words are stored locally in the encrypted vault and never synchronized. Redaction applies to logs opened next time and does not modify existing logs. Retention and total-size cleanup apply immediately; active logs can be cleaned up after they stop.",
+  "auxLogsIntro": "New connections are recorded automatically by default. Settings and regex rules are stored locally in the encrypted vault and never synchronized. Redaction rules apply to logs opened next time and do not modify existing logs. Retention and per-host size cleanup apply immediately; active logs can be cleaned up after they stop.",
+  "auxLogsEnabled": "Automatically record session logs",
+  "auxLogsEnabledHelp": "Recording starts after a new connection is established. When off, new connections are not recorded automatically; you can still start logging manually from the session tools menu.",
   "auxLogsRetention": "Retention",
   "auxLogsDays": "{days} days",
   "@auxLogsDays": {
@@ -165,12 +167,11 @@
       }
     }
   },
-  "auxLogsMaxTotal": "Total log size limit",
-  "auxLogsRedact": "Redact sensitive words",
-  "auxLogsSecretsLabel": "Literal sensitive words (one per line)",
-  "auxLogsSecretsHelp": "Up to 32 words, 256 characters each; case-sensitive, spaces preserved, no regular expressions",
-  "auxLogsRedactNote": "Only exact matches are replaced; secrets that are not listed may still be logged. Redaction affects logs only and does not change the terminal display.",
-  "auxLogsNeedSecret": "Enter at least one sensitive word when redaction is on",
+  "auxLogsMaxTotal": "Log limit per host",
+  "auxLogsRedact": "Redact with regex rules",
+  "auxLogsSecretsLabel": "Redaction regex rules (one per line)",
+  "auxLogsSecretsHelp": "Up to 32 rules, 256 characters each; each must compile and must not match an empty string. Matches do not span lines; unmatched content is still recorded.",
+  "auxLogsRedactNote": "Each match is replaced by a random <…> string; the original length is not preserved. Matches do not span lines; a line over 4096 characters is matched in segments, so a match split across segments can be missed. Redaction affects logs only and does not change the terminal display.",
   "auxLogsSaveFailed": "Saving or cleanup failed; check the logging settings",
   "auxLogsSave": "Save settings",
   "auxQuickSwitchTitle": "Quick switch",
@@ -709,27 +710,6 @@
   "mcpTokenWarning": "Save this key and use it in the Authorization header. It is shown only for this creation.",
   "mcpCopyKey": "Copy key",
   "mcpClose": "Close",
-  "mcpExecutionRecords": "MCP execution records · {count}",
-  "@mcpExecutionRecords": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "mcpExecutionInteractiveTitle": "AI · {client} · interactive outcome unknown",
-  "@mcpExecutionInteractiveTitle": {
-    "placeholders": {
-      "client": {
-        "type": "String"
-      }
-    }
-  },
-  "mcpCollapseRecords": "Collapse execution records",
-  "mcpExpandRecords": "Expand execution records",
-  "mcpCopyCommand": "Copy command",
-  "mcpCopyOutput": "Copy output",
-  "mcpCopyAnnotated": "Copy annotated record",
   "storageHostAddressInvalid": "Enter a valid host address and port",
   "storageHostUsernameRequired": "Username cannot be empty",
   "storageHostJumpPathInvalid": "The jump path is invalid or forms a loop",
@@ -768,11 +748,27 @@
   "storageFontCollectionIndexInvalid": "Invalid font collection index",
   "storageFontFileTooLarge": "The font file is too large",
   "storageFontListFailed": "Unable to read the system font list",
-  "storageLogPolicyInvalid": "Invalid log settings: at most 32 sensitive terms, each 1–256 characters",
-  "storageLogPolicyDescriptionRedacted": "Redacts {secretCount} literal sensitive terms (other secrets are not detected automatically); stored encrypted only on this device and never synced; at most 16 MiB per file, {totalMiB} MiB in total, kept for {retentionDays} days. When the total limit is reached, the oldest stopped logs are removed; active logs stop recording when they reach their limit.",
+  "storageLogPolicyInvalid": "Invalid log rules: at most 32 rules, each 1–256 characters",
+  "storageLogRuleRegexInvalid": "Rule {index} is not a valid regular expression",
+  "@storageLogRuleRegexInvalid": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "storageLogRuleEmptyMatch": "Rule {index} matches an empty string",
+  "@storageLogRuleEmptyMatch": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "storageLogPolicyDescriptionRedacted": "Redacts with {ruleCount} regex rules (each match becomes a random <…>, and matches do not span lines); stored encrypted only on this device and never synced; at most {totalMiB} MiB of logs per host, kept for {retentionDays} days. At the per-host limit, the oldest stopped logs for that host are removed; an active log rolls over to a new file and keeps recording.",
   "@storageLogPolicyDescriptionRedacted": {
     "placeholders": {
-      "secretCount": {
+      "ruleCount": {
         "type": "int"
       },
       "totalMiB": {
@@ -783,7 +779,7 @@
       }
     }
   },
-  "storageLogPolicyDescriptionPlain": "No redaction; raw output is recorded; stored encrypted only on this device and never synced; at most 16 MiB per file, {totalMiB} MiB in total, kept for {retentionDays} days. When the total limit is reached, the oldest stopped logs are removed; active logs stop recording when they reach their limit.",
+  "storageLogPolicyDescriptionPlain": "No redaction; raw output is recorded; stored encrypted only on this device and never synced; at most {totalMiB} MiB of logs per host, kept for {retentionDays} days. At the per-host limit, the oldest stopped logs for that host are removed; an active log rolls over to a new file and keeps recording.",
   "@storageLogPolicyDescriptionPlain": {
     "placeholders": {
       "totalMiB": {
@@ -1651,7 +1647,7 @@
   "toolsLogsDeleteFailed": "Delete failed",
   "toolsLogsBack": "Back to list",
   "toolsAuditDescription": "Call metadata only: no commands, file paths, output or keys. Encrypted locally and retained for 7 days. A started record without a result means the outcome is unknown.",
-  "toolsLogsDescription": "Only sessions you explicitly recorded are shown; existing logs may contain raw secrets. Current policy: {policy}",
+  "toolsLogsDescription": "New connections are recorded automatically by default; turn this off in Log settings. Existing logs may contain raw secrets. Current policy: {policy}",
   "@toolsLogsDescription": {
     "placeholders": {
       "policy": {
@@ -2632,7 +2628,7 @@
   "workspaceResourceTunnels": "Port forwarding",
   "workspaceResourceScripts": "Scripts",
   "workspaceResourceKnownHosts": "Known hosts",
-  "workspaceResourceLogs": "Logs",
+  "workspaceResourceLogs": "Session logs",
   "workspaceAllHosts": "All hosts",
   "workspaceImportConfig": "Import",
   "workspaceNewHost": "New host",
