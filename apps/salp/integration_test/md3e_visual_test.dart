@@ -256,10 +256,20 @@ void main() {
           'general',
         ]) {
           await _settingsSection(tester, category);
+          final compact = size.width < 760;
           expect(
-            find.byKey(const Key('settings-close')).hitTestable(),
+            find
+                .byKey(
+                  compact
+                      ? const Key('settings-close')
+                      : const Key('settings-tab-close'),
+                )
+                .hitTestable(),
             findsOneWidget,
           );
+          if (!compact) {
+            expect(find.byKey(const Key('settings-close')), findsNothing);
+          }
           expect(tester.takeException(), isNull);
           await _shot(
             tester,
@@ -278,6 +288,20 @@ void main() {
       ]) {
         await _surface(tester, size);
         await _settingsSection(tester, 'appearance');
+        final compact = size.width < 760;
+        expect(
+          find
+              .byKey(
+                compact
+                    ? const Key('settings-close')
+                    : const Key('settings-tab-close'),
+              )
+              .hitTestable(),
+          findsOneWidget,
+        );
+        if (!compact) {
+          expect(find.byKey(const Key('settings-close')), findsNothing);
+        }
         expect(tester.takeException(), isNull);
         await _shot(
           tester,
@@ -490,7 +514,7 @@ void main() {
       () => repo.appearance.value.preset == AppearancePreset.graphiteTeal,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('settings-close')));
+    await tester.tap(find.byKey(const Key('settings-tab-close')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('library-nav-hosts')));

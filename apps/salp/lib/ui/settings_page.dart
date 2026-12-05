@@ -550,25 +550,50 @@ class SettingsPageState extends State<SettingsPage> {
           child: Column(
             children: [
               Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 16 : 20,
-                  vertical: 12,
+                padding: EdgeInsets.only(
+                  left: compact ? 16 : 20,
+                  right: 4,
+                  top: 12,
+                  bottom: 12,
                 ),
                 child: Row(
                   children: [
-                    if (compact && _categoryDetail)
+                    // Compact panels cannot rely on the horizontally
+                    // scrollable settings tab X, so the panel owns a close
+                    // entry that sits left of the title. Wide keeps the tab X.
+                    if (compact)
+                      IconButton(
+                        key: const Key('settings-close'),
+                        tooltip: l10n.workspaceCloseSettings,
+                        icon: const Icon(Icons.close),
+                        onPressed: widget.onClose,
+                      ),
+                    if (compact && _categoryDetail) ...[
                       IconButton(
                         tooltip: l10n.themeBackToCategories,
                         icon: const Icon(Icons.arrow_back),
                         onPressed: () =>
                             setState(() => _categoryDetail = false),
                       ),
-                    Text(
-                      compact && _categoryDetail
-                          ? section.label(l10n)
-                          : l10n.themeSettingsTitle,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
+                      const SizedBox(width: 4),
+                    ],
+                    if (compact)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 120),
+                        child: Text(
+                          _categoryDetail
+                              ? section.label(l10n)
+                              : l10n.themeSettingsTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      )
+                    else
+                      Text(
+                        l10n.themeSettingsTitle,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Align(
@@ -635,7 +660,7 @@ class SettingsPageState extends State<SettingsPage> {
               ),
               Divider(height: 1, color: colors.outlineVariant),
               ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 56),
+                constraints: const BoxConstraints(minHeight: 40),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: compact ? 16 : 20,
@@ -656,12 +681,6 @@ class SettingsPageState extends State<SettingsPage> {
                                     : colors.onSurfaceVariant,
                               ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      TextButton(
-                        key: const Key('settings-close'),
-                        onPressed: widget.onClose,
-                        child: Text(l10n.themeClose),
                       ),
                     ],
                   ),

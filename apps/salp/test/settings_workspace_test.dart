@@ -104,7 +104,7 @@ void main() {
       await tester.tap(find.byTooltip('关闭会话'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('settings-panel')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('settings-close')));
+      await tester.tap(find.byKey(const Key('settings-tab-close')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('library-tab')));
       await tester.pumpAndSettle();
@@ -127,7 +127,7 @@ void main() {
       );
       await tester.pump();
       expect(find.text('尚未保存'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('settings-close')));
+      await tester.tap(find.byKey(const Key('settings-tab-close')));
       await tester.pumpAndSettle();
       expect(find.text('继续编辑'), findsOneWidget);
       await tester.tap(find.text('继续编辑'));
@@ -139,7 +139,7 @@ void main() {
             .text,
         'Draft Sans',
       );
-      await tester.tap(find.byKey(const Key('settings-close')));
+      await tester.tap(find.byKey(const Key('settings-tab-close')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('放弃未提交内容'));
       await tester.pumpAndSettle();
@@ -163,7 +163,7 @@ void main() {
       find.byKey(const Key('terminal-font-family')),
       'Draft Mono',
     );
-    await tester.tap(find.byKey(const Key('settings-close')));
+    await tester.tap(find.byKey(const Key('settings-tab-close')));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
       await tester.tap(find.text('保存并关闭'));
@@ -195,7 +195,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ui-font-size-increase')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('settings-close')));
+    await tester.tap(find.byKey(const Key('settings-tab-close')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings-panel')), findsOneWidget);
     await tester.runAsync(() async {
@@ -226,14 +226,14 @@ void main() {
     await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings-tab')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('settings-close')));
+    await tester.tap(find.byKey(const Key('settings-tab-close')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings-tab')), findsNothing);
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('embedded MCP keeps only the settings close on wide layouts', (
+  testWidgets('embedded MCP keeps only the settings tab close on wide layouts', (
     tester,
   ) async {
     await setup(tester);
@@ -253,8 +253,8 @@ void main() {
       ),
       findsNothing,
     );
-    expect(find.byKey(const Key('settings-close')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('settings-close')));
+    expect(find.byKey(const Key('settings-tab-close')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings-tab-close')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings-tab')), findsNothing);
     expect(find.byKey(const Key('settings-panel')), findsNothing);
@@ -364,7 +364,7 @@ void main() {
         'Draft Sans',
       );
       await tester.enterText(find.byKey(const Key('ui-font-family')), '');
-      await tester.tap(find.byKey(const Key('settings-close')));
+      await tester.tap(find.byKey(const Key('settings-tab-close')));
       await tester.pumpAndSettle();
       expect(find.byType(SplitPane), findsOneWidget);
       expect(workbench.split, split);

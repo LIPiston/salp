@@ -51,12 +51,12 @@ void main() {
             .text,
         contains('never-contact'),
       );
-      await tester.tap(find.byKey(const Key('settings-close')));
+      await tester.tap(find.byKey(const Key('settings-tab-close')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('继续编辑'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('sync-url')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('settings-close')));
+      await tester.tap(find.byKey(const Key('settings-tab-close')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('放弃修改'));
       await tester.pumpAndSettle();

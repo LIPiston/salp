@@ -91,10 +91,31 @@ void main() {
         'general',
       ]) {
         await openSection(tester, section);
-        expect(
-          find.byKey(const Key('settings-close')).hitTestable(),
-          findsOneWidget,
-        );
+        final compact = size.width < 760;
+        final panel = find.byKey(const Key('settings-panel'));
+        if (compact) {
+          expect(
+            find
+                .descendant(
+                  of: panel,
+                  matching: find.byKey(const Key('settings-close')),
+                )
+                .hitTestable(),
+            findsOneWidget,
+            reason: '$size $section compact panel keeps a reachable close X',
+          );
+        } else {
+          expect(
+            find.byKey(const Key('settings-close')),
+            findsNothing,
+            reason: '$size $section wide panel must not own a close button',
+          );
+          expect(
+            find.byKey(const Key('settings-tab-close')),
+            findsOneWidget,
+            reason: '$size $section wide tab close stays available',
+          );
+        }
         expect(tester.takeException(), isNull, reason: '$size $section');
       }
       await openSection(tester, 'security');
@@ -109,6 +130,312 @@ void main() {
       );
       await tester.pumpWidget(const SizedBox());
     });
+  }
+
+  testWidgets('the panel close entry follows the compact breakpoint', (
+    tester,
+  ) async {
+    for (final size in [
+      const Size(900, 650),
+      const Size(800, 600),
+      const Size(390, 844),
+    ]) {
+      await useSurface(tester, size);
+      final repo = Repository(Directory.systemTemp, Uint8List(32));
+      await tester.pumpWidget(SalpRepositoryApp(repository: repo));
+      await tester.pumpAndSettle();
+      await openSettings(tester);
+
+      final panel = find.byKey(const Key('settings-panel'));
+      final panelClose = find.byKey(const Key('settings-close'));
+      final tabClose = find.byKey(const Key('settings-tab-close'));
+      // The settings tab's X always lives outside the panel.
+      expect(
+        find.descendant(of: panel, matching: tabClose),
+        findsNothing,
+        reason: '$size tab close lives outside the panel',
+      );
+      if (size.width < 760) {
+        expect(panelClose, findsOneWidget, reason: '$size compact panel X');
+        expect(
+          find.descendant(of: panel, matching: panelClose).hitTestable(),
+          findsOneWidget,
+          reason: '$size compact panel X is reachable',
+        );
+      } else {
+        expect(panelClose, findsNothing, reason: '$size');
+        expect(
+          find.descendant(of: panel, matching: panelClose),
+          findsNothing,
+          reason: '$size wide settings panel must not contain a close button',
+        );
+        expect(tabClose, findsOneWidget, reason: '$size wide tab close');
+      }
+      expect(tester.takeException(), isNull, reason: '$size overflow');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('compact title bar keeps the search field usable at 390', (
+    tester,
+  ) async {
+    await useSurface(tester, const Size(390, 844));
+    final repo = Repository(Directory.systemTemp, Uint8List(32));
+    await tester.pumpWidget(SalpRepositoryApp(repository: repo));
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+
+    final panel = find.byKey(const Key('settings-panel'));
+    final panelRect = tester.getRect(panel);
+    final search = find.byKey(const Key('settings-search'));
+    final close = find.byKey(const Key('settings-close'));
+    // Scope the title lookups to the panel: the tab strip also renders '设置'.
+    final listTitle = find
+        .descendant(of: panel, matching: find.text('设置'))
+        .first;
+    expect(close.hitTestable(), findsOneWidget, reason: 'list page X');
+    expect(search.hitTestable(), findsOneWidget, reason: 'list page search');
+    expect(
+      tester.getSize(search).width,
+      greaterThan(0),
+      reason: 'list page search width',
+    );
+    // Trailing padding of the title bar is 4.
+    expect(
+      tester.getRect(search).right,
+      closeTo(panelRect.right - 4, 0.5),
+      reason: 'search field hugs the 4px trailing padding',
+    );
+    expect(
+      tester.getRect(close).right,
+      lessThanOrEqualTo(tester.getRect(listTitle).left + 0.5),
+      reason: 'list page X sits left of the title',
+    );
+    expect(
+      tester.getRect(listTitle).right,
+      lessThanOrEqualTo(tester.getRect(search).left + 0.5),
+      reason: 'list page title does not overlap the search field',
+    );
+    expect(tester.takeException(), isNull, reason: 'list overflow');
+
+    await openSection(tester, 'appearance');
+    final back = find.descendant(
+      of: panel,
+      matching: find.widgetWithIcon(IconButton, Icons.arrow_back),
+    );
+    final detailTitle = find
+        .descendant(of: panel, matching: find.text('外观'))
+        .first;
+    expect(close.hitTestable(), findsOneWidget, reason: 'detail page X');
+    expect(back.hitTestable(), findsOneWidget, reason: 'detail page back');
+    expect(search.hitTestable(), findsOneWidget, reason: 'detail page search');
+    expect(
+      tester.getSize(search).width,
+      greaterThan(0),
+      reason: 'detail page search width',
+    );
+    expect(
+      tester.getRect(search).right,
+      closeTo(panelRect.right - 4, 0.5),
+      reason: 'detail search field hugs the 4px trailing padding',
+    );
+    expect(
+      tester.getRect(close).right,
+      lessThanOrEqualTo(tester.getRect(back).left + 0.5),
+      reason: 'detail page X sits left of the back button',
+    );
+    expect(
+      tester.getRect(back).right,
+      lessThanOrEqualTo(tester.getRect(detailTitle).left + 0.5),
+      reason: 'detail page back button sits left of the title',
+    );
+    expect(
+      tester.getRect(detailTitle).right,
+      lessThanOrEqualTo(tester.getRect(search).left + 0.5),
+      reason: 'detail page title does not overlap the search field',
+    );
+    expect(tester.takeException(), isNull, reason: 'detail overflow');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('compact list page close X sits left of the title and closes', (
+    tester,
+  ) async {
+    await useSurface(tester, const Size(390, 844));
+    final repo = Repository(Directory.systemTemp, Uint8List(32));
+    await tester.pumpWidget(SalpRepositoryApp(repository: repo));
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+
+    final panel = find.byKey(const Key('settings-panel'));
+    final close = find.descendant(
+      of: panel,
+      matching: find.byKey(const Key('settings-close')),
+    );
+    // Scope the title lookup to the panel: the tab strip also renders '设置'.
+    final title = find.descendant(of: panel, matching: find.text('设置')).first;
+    expect(close.hitTestable(), findsOneWidget, reason: 'list page X');
+    expect(
+      tester.getRect(close).right,
+      lessThanOrEqualTo(tester.getRect(title).left + 0.5),
+      reason: 'list page X sits left of the title',
+    );
+
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings-panel')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('status footer is exactly 40 tall', (tester) async {
+    for (final size in [const Size(390, 844), const Size(900, 650)]) {
+      await useSurface(tester, size);
+      final repo = Repository(Directory.systemTemp, Uint8List(32));
+      await tester.pumpWidget(SalpRepositoryApp(repository: repo));
+      await tester.pumpAndSettle();
+      await openSettings(tester);
+
+      final panel = tester.getRect(find.byKey(const Key('settings-panel')));
+      final status = tester.getRect(
+        find.byKey(const Key('settings-save-status')),
+      );
+      final footer = tester.getRect(
+        find
+            .ancestor(
+              of: find.byKey(const Key('settings-save-status')),
+              matching: find.byType(ConstrainedBox),
+            )
+            .first,
+      );
+      // The footer is the panel's last band and carries a 40px minimum.
+      final footerHeight = footer.height;
+      expect(
+        footer.bottom,
+        closeTo(panel.bottom, 0.5),
+        reason: '$size footer is the last band of the panel',
+      );
+      expect(
+        footerHeight,
+        lessThanOrEqualTo(40.01),
+        reason: '$size footer is no taller than its 40px minimum',
+      );
+      expect(
+        footerHeight,
+        greaterThanOrEqualTo(39.99),
+        reason: '$size footer honours the 40px minimum height',
+      );
+      expect(
+        status.top,
+        greaterThanOrEqualTo(footer.top),
+        reason: '$size status text sits inside the footer',
+      );
+      expect(
+        status.bottom,
+        lessThanOrEqualTo(footer.bottom),
+        reason: '$size status text sits inside the footer',
+      );
+      expect(tester.takeException(), isNull, reason: '$size overflow');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('compact detail page leaves 4px after the back button', (
+    tester,
+  ) async {
+    await useSurface(tester, const Size(390, 844));
+    final repo = Repository(Directory.systemTemp, Uint8List(32));
+    await tester.pumpWidget(SalpRepositoryApp(repository: repo));
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+    await openSection(tester, 'appearance');
+
+    final panel = find.byKey(const Key('settings-panel'));
+    final close = find.descendant(
+      of: panel,
+      matching: find.byKey(const Key('settings-close')),
+    );
+    final back = find.descendant(
+      of: panel,
+      matching: find.widgetWithIcon(IconButton, Icons.arrow_back),
+    );
+    expect(back, findsOneWidget);
+    final title = find
+        .descendant(of: panel, matching: find.text('外观'))
+        .first;
+    final gap = tester.getRect(title).left - tester.getRect(back).right;
+    expect(gap, closeTo(4, 0.5), reason: 'back button to title spacing');
+    expect(close.hitTestable(), findsOneWidget, reason: 'detail page X');
+    expect(back.hitTestable(), findsOneWidget, reason: 'detail page back');
+    expect(
+      tester.getRect(close).right,
+      lessThanOrEqualTo(tester.getRect(back).left + 0.5),
+      reason: 'detail page X sits left of the back button',
+    );
+    expect(tester.takeException(), isNull, reason: 'overflow');
+
+    // Back only returns to the category list; the panel stays open.
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings-panel')), findsOneWidget);
+    expect(back, findsNothing, reason: 'list page has no back button');
+    expect(close.hitTestable(), findsOneWidget, reason: 'list page X');
+
+    // Re-entering the detail page keeps the same reachable X, which closes.
+    await openSection(tester, 'appearance');
+    expect(close.hitTestable(), findsOneWidget, reason: 'detail page X again');
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings-panel')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final entry in [
+    (size: const Size(390, 844), closeKey: const Key('settings-close')),
+    (size: const Size(1440, 900), closeKey: const Key('settings-tab-close')),
+  ]) {
+    testWidgets(
+      'closing from ${entry.closeKey} at ${entry.size} still guards unsaved '
+      'drafts',
+      (tester) async {
+        await useSurface(tester, entry.size);
+        final directory = Directory.systemTemp.createTempSync('salp-close-');
+        addTearDown(() => directory.deleteSync(recursive: true));
+        final repo = Repository(directory, Uint8List(32));
+        Directory('${directory.path}/vault.salp').createSync();
+        await tester.pumpWidget(SalpRepositoryApp(repository: repo));
+        await tester.pumpAndSettle();
+        await openSettings(tester);
+        await openSection(tester, 'appearance');
+        final field = find.byKey(const Key('ui-font-family'));
+        // The compact detail page scrolls, so the font field can start below
+        // the first viewport.
+        await tester.ensureVisible(field);
+        await tester.enterText(field, 'Draft Sans');
+        await tester.pumpAndSettle();
+
+        // Both close entries route through requestClose(): the draft dialog
+        // opens and settings stays open.
+        await tester.tap(find.byKey(entry.closeKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('font-draft-continue')), findsOneWidget);
+        expect(find.byKey(const Key('settings-panel')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('font-draft-continue')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('settings-panel')), findsOneWidget);
+
+        // Discarding the draft lets the same entry close settings.
+        await tester.tap(find.byKey(entry.closeKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('font-draft-discard')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('font-draft-discard')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('settings-panel')), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
   }
 
   testWidgets('failed size save does not erase an unrelated font draft', (
@@ -379,7 +706,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(repository.appearance.value.terminalFontSize, 15);
 
-      await tester.tap(find.byKey(const Key('settings-close')));
+      await tester.tap(find.byKey(const Key('settings-tab-close')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('settings-panel')), findsNothing);
 
@@ -398,7 +725,7 @@ void main() {
       await openSection(tester, 'terminal');
       expect(find.byKey(const Key('terminal-font-size-value')), findsOneWidget);
       expect(find.text('15'), findsWidgets);
-      await tester.tap(find.byKey(const Key('settings-close')));
+      await tester.tap(find.byKey(const Key('settings-tab-close')));
       await tester.pumpAndSettle();
 
       final reopened = Repository(directory, Uint8List(32));
