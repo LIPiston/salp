@@ -412,6 +412,15 @@ class TerminalSession extends ChangeNotifier {
       }
     } else {
       terminal.write(text);
+      // Extend the agent's visible region to the echo/output just written.
+      // Ordering matters: the region only grows after the text reaches the
+      // terminal, and a human takeover has already cleared the active record,
+      // so human output never grows an agent frame. An alt-screen program
+      // (vim, less, ...) owns the display and the main region must not follow
+      // its cursor; it stays valid and is restored when the screen returns.
+      if (!terminal.isUsingAltBuffer) {
+        executions.extendActiveInteractiveRegion();
+      }
     }
   }
 

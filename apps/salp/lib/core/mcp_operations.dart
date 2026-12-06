@@ -72,6 +72,9 @@ class McpOperations {
         record: record,
         write: terminal.writeExecution,
         columns: terminal.executionColumns,
+        buffer: terminal.terminal.isUsingAltBuffer
+            ? null
+            : terminal.terminal.mainBuffer,
       );
       mirror.start(atLineStart: terminal.executionAtLineStart);
       var valid = true;

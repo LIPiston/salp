@@ -828,6 +828,15 @@ class McpServer extends ChangeNotifier {
         utf8.decode(payload!, allowMalformed: true),
         identity,
       );
+      // Reserve the visible region before the write reaches the transport so
+      // the remote echo and output extend it. Alt-buffer programs own the
+      // screen, so no region is reserved there.
+      if (!session.terminal.isUsingAltBuffer) {
+        record.reserveRegion(
+          session.terminal.mainBuffer,
+          session.writeExecution,
+        );
+      }
       try {
         await session.input.send(
           payload,
@@ -846,6 +855,7 @@ class McpServer extends ChangeNotifier {
         };
       } catch (_) {
         record.finish(interrupted: true);
+        record.invalidateRegion();
         if (identical(session.executions.activeInteractive, record)) {
           session.executions.endInteractive(interrupted: true);
         }

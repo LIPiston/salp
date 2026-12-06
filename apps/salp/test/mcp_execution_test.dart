@@ -12,6 +12,7 @@ import 'package:salp/core/connection.dart';
 import 'package:salp/core/mcp_execution.dart';
 import 'package:salp/core/mcp_identity.dart';
 import 'package:salp/l10n/localization.dart';
+import 'package:xterm/xterm.dart';
 
 void main() {
   testWidgets(
@@ -137,6 +138,30 @@ void main() {
       columns: 80,
     ).start(atLineStart: false);
     expect(output.toString(), startsWith('\r\n\$ true\r\n'));
+  });
+  test('terminal mirror reserves two blank rows when given a buffer', () {
+    final terminal = Terminal();
+    final record = McpExecutionRecord(
+      2,
+      'true',
+      const McpClientIdentity('a', 'p'),
+    );
+    final mirror = McpExecutionMirror(
+      record: record,
+      write: (text) {
+        terminal.write(text);
+        return true;
+      },
+      columns: 80,
+      buffer: terminal.mainBuffer,
+    );
+    mirror.start();
+    final region = record.region!;
+    // The two rows above the command are blank; only blank separator lines and
+    // the command reach the terminal. The frame header is drawn by the widget.
+    expect(region.start.offset.y - region.header.offset.y, 2);
+    expect(terminal.buffer.getText(), contains('\$ true'));
+    expect(terminal.buffer.getText(), isNot(contains('╭')));
   });
   test('execution header uses the agent name', () {
     const identity = McpClientIdentity(

@@ -10,6 +10,8 @@ import 'package:salp/core/session_log.dart';
 import 'package:salp/core/connection.dart';
 import 'package:salp/core/log_policy.dart';
 import 'package:salp/core/host.dart';
+import 'package:salp/core/mcp_execution.dart';
+import 'package:salp/core/mcp_identity.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/core/vault_cipher.dart';
 
@@ -977,6 +979,57 @@ void main() {
         expect(text, contains('│ visible'));
         expect(text, isNot(contains('╭─ secret')));
         expect(session.terminal.buffer.getText(), contains('╭─ secret'));
+      } finally {
+        await session.close();
+        await dir.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
+    'MCP execution mirror logs only two blank separator rows and no frame text',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('salp-mirror-frame-');
+      final key = Uint8List(32);
+      final repo = Repository(dir, key);
+      final session = TerminalSession(
+        'mirror-frame',
+        host: Host(
+          id: 'host/mirror',
+          name: 'mirror',
+          address: '127.0.0.1',
+          username: 'root',
+        ),
+      );
+      try {
+        await session.startLog(repo);
+        final record = session.executions.begin(
+          'printf hi',
+          const McpClientIdentity('a', 'p', agentName: 'hermes'),
+        );
+        final mirror = McpExecutionMirror(
+          record: record,
+          write: session.writeExecution,
+          columns: session.executionColumns,
+          buffer: session.terminal.mainBuffer,
+        );
+        mirror.start();
+        mirror.append(Uint8List.fromList(utf8.encode('hi\r\n')));
+        mirror.finish();
+        final file = session.log!.file;
+        await session.stopLog();
+        final text = (await SessionLog.read(
+          file,
+          key,
+        )).map((r) => r['text']).join();
+        // Two blank rows above the command, then the command and its output.
+        expect(text, startsWith('\r\n\r\n\$ printf hi\r\n'));
+        expect(text, contains('\r\nhi\r\n'));
+        // No frame characters, title, or result label reach the log.
+        for (final frame in ['╭', '│', '╰', '─', 'hermes']) {
+          expect(text, isNot(contains(frame)), reason: 'leaked $frame');
+        }
+        expect(record.region, isNotNull);
       } finally {
         await session.close();
         await dir.delete(recursive: true);

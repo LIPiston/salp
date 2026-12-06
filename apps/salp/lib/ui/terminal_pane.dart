@@ -10,6 +10,7 @@ import '../core/connection.dart';
 import '../core/terminal_search.dart';
 import '../l10n/localization.dart';
 import 'app_theme.dart';
+import 'mcp_execution_overlay.dart';
 import 'terminal_scroll_activity.dart';
 
 /// Owns terminal focus, selection, search and guarded clipboard operations.
@@ -563,32 +564,42 @@ class TerminalPaneState extends State<TerminalPane> {
                       _scrollChanged(notification);
                       return false;
                     },
-                    child: TerminalView(
-                      widget.session.terminal,
-                      key: _terminalKey,
-                      controller: _controller,
+                    // The MCP execution frames are painted over this same
+                    // terminal by a foreground painter, so no row is added to
+                    // this Column and selection, focus and scrolling are
+                    // untouched.
+                    child: McpExecutionOverlay(
+                      session: widget.session,
+                      terminalKey: _terminalKey,
                       scrollController: _scroll,
-                      focusNode: _terminalFocus,
-                      onKeyEvent: (_, event) {
-                        if (event is KeyDownEvent) {
-                          widget.session.executions.endInteractive();
-                        }
-                        return _key(event);
-                      },
-                      // Salp owns clipboard shortcuts and their async authority.
-                      // Keep plain Ctrl+A/C/V available to shells and editors.
-                      shortcuts: const {},
-                      onSecondaryTapUp: (details, _) =>
-                          unawaited(_contextMenu(details.globalPosition)),
-                      autofocus: widget.autofocus,
-                      readOnly: !widget.session.connected,
-                      deleteDetection: Platform.isAndroid,
-                      padding: const EdgeInsets.all(12),
-                      textStyle: salpTerminalStyle(appearance),
-                      theme: salpTerminalTheme(appearance),
-                      backgroundOpacity: appearance.background.applies(true)
-                          ? 0
-                          : 1,
+                      child: TerminalView(
+                        widget.session.terminal,
+                        key: _terminalKey,
+                        controller: _controller,
+                        scrollController: _scroll,
+                        focusNode: _terminalFocus,
+                        onKeyEvent: (_, event) {
+                          if (event is KeyDownEvent) {
+                            widget.session.executions.endInteractive();
+                          }
+                          return _key(event);
+                        },
+                        // Salp owns clipboard shortcuts and their async
+                        // authority. Keep plain Ctrl+A/C/V available to
+                        // shells and editors.
+                        shortcuts: const {},
+                        onSecondaryTapUp: (details, _) =>
+                            unawaited(_contextMenu(details.globalPosition)),
+                        autofocus: widget.autofocus,
+                        readOnly: !widget.session.connected,
+                        deleteDetection: Platform.isAndroid,
+                        padding: const EdgeInsets.all(12),
+                        textStyle: salpTerminalStyle(appearance),
+                        theme: salpTerminalTheme(appearance),
+                        backgroundOpacity: appearance.background.applies(true)
+                            ? 0
+                            : 1,
+                      ),
                     ),
                   ),
                 ),

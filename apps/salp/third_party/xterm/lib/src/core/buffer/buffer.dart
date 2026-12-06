@@ -11,6 +11,15 @@ import 'package:xterm/src/core/state.dart';
 import 'package:xterm/src/utils/circular_buffer.dart';
 import 'package:xterm/src/utils/unicode_v11.dart';
 
+/// Receives an erased display range in absolute buffer coordinates with an
+/// exclusive end, as `[firstLine, lastLine) x [firstColumn, lastColumn)`.
+typedef DisplayEraseListener = void Function(
+  int firstLine,
+  int firstColumn,
+  int lastLine,
+  int lastColumn,
+);
+
 class Buffer {
   final TerminalState terminal;
 
@@ -38,6 +47,55 @@ class Buffer {
   int _cursorX = 0;
 
   int _cursorY = 0;
+
+  /// Monotonic counter bumped every time the whole display is erased (ED 2) or
+  /// the whole buffer is cleared.
+  ///
+  /// Erasing only rewrites cells, so a [CellAnchor] keeps [attached] and would
+  /// otherwise keep pointing at content that is gone. Callers that cache
+  /// anchors for a visible region record the generation when they create it and
+  /// treat any change as that region no longer describing what is on screen.
+  /// Reflow and resize do not bump it: they move the same content around, and
+  /// anchors are reparented to follow it.
+  ///
+  /// ED 0 and ED 1 are partial erases; they do not bump this counter because an
+  /// erase after a region's end must not hide that region. Observers registered
+  /// with [addDisplayEraseListener] hear the exact erased range instead.
+  int _displayEraseGeneration = 0;
+
+  /// Increases whenever the whole display is erased (ED 2) or [clear] runs.
+  int get displayEraseGeneration => _displayEraseGeneration;
+
+  final _displayEraseListeners = <DisplayEraseListener>[];
+
+  /// Registers [listener] for the exact cells erased by ED 0 and ED 1.
+  ///
+  /// [listener] receives absolute buffer coordinates with an exclusive end:
+  /// lines `firstLine <= line < lastLine`, columns
+  /// `firstColumn <= column < lastColumn`. The listener may remove itself while
+  /// being called; notification iterates over a snapshot.
+  void addDisplayEraseListener(DisplayEraseListener listener) {
+    _displayEraseListeners.add(listener);
+  }
+
+  /// Removes [listener] previously added with [addDisplayEraseListener].
+  void removeDisplayEraseListener(DisplayEraseListener listener) {
+    _displayEraseListeners.remove(listener);
+  }
+
+  void _notifyDisplayErase(
+    int firstLine,
+    int firstColumn,
+    int lastLine,
+    int lastColumn,
+  ) {
+    if (_displayEraseListeners.isEmpty) return;
+    if (firstLine >= lastLine || firstColumn >= lastColumn) return;
+    for (final listener
+        in List<DisplayEraseListener>.of(_displayEraseListeners)) {
+      listener(firstLine, firstColumn, lastLine, lastColumn);
+    }
+  }
 
   late int _marginTop;
 
@@ -151,11 +209,16 @@ class Buffer {
   void eraseDisplayFromCursor() {
     eraseLineFromCursor();
 
-    for (var i = absoluteCursorY + 1; i < height; i++) {
+    final firstLine = absoluteCursorY;
+    for (var i = firstLine + 1; i < height; i++) {
       final line = lines[i];
       line.isWrapped = false;
       line.eraseRange(0, viewWidth, terminal.cursor);
     }
+    // Partial erase: report the exact viewport cells so only regions whose
+    // header/body intersects them are invalidated.
+    _notifyDisplayErase(firstLine, _cursorX, firstLine + 1, viewWidth);
+    _notifyDisplayErase(firstLine + 1, 0, height, viewWidth);
   }
 
   /// Erases the viewport from the top-left corner to the cursor, including the
@@ -168,10 +231,15 @@ class Buffer {
       line.isWrapped = false;
       line.eraseRange(0, viewWidth, terminal.cursor);
     }
+    // Partial erase: only rows above the cursor and the current line up to the
+    // cursor are gone. Scrollback rows above the viewport are untouched.
+    _notifyDisplayErase(scrollBack, 0, absoluteCursorY, viewWidth);
+    _notifyDisplayErase(absoluteCursorY, 0, absoluteCursorY + 1, _cursorX);
   }
 
   /// Erases the whole viewport.
   void eraseDisplay() {
+    _displayEraseGeneration++;
     for (var i = 0; i < viewHeight; i++) {
       final line = lines[i + scrollBack];
       line.isWrapped = false;
@@ -373,6 +441,7 @@ class Buffer {
 
   /// Clears the viewport and scrollback buffer. Then fill with empty lines.
   void clear() {
+    _displayEraseGeneration++;
     lines.clear();
     for (int i = 0; i < viewHeight; i++) {
       lines.push(_newEmptyLine());
