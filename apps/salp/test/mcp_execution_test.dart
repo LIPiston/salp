@@ -85,7 +85,7 @@ void main() {
     expect(long.truncated, isTrue);
     expect(long.resultLabel, contains(appStrings.mcpExecutionExitUnknown));
   });
-  test('terminal mirror streams command, buffered lines and result', () {
+  test('terminal mirror streams command and buffered lines without a frame', () {
     final log = McpExecutionLog();
     final record = log.begin(
       'printf hello',
@@ -108,13 +108,18 @@ void main() {
     mirror.finish();
     final text = output.toString();
     expect(text, startsWith('\$ printf hello\r\n'));
-    expect(text, contains('╭─ starxn #1 · p 0\r\n'));
-    expect(text, contains('│ hello\r\n'));
-    expect(text, contains('│ world\r\n'));
-    expect(text, contains('│ partial\r\n'));
+    expect(text, contains('hello\r\n'));
+    expect(text, contains('world\r\n'));
+    expect(text, contains('partial\r\n'));
     expect(text, isNot(contains('\x1b')));
     expect(text, isNot(contains('\x07')));
-    expect(text, contains('╰─ ✓ exit 0 ·'));
+    // The frame, the agent name and the result label are drawn by the widget
+    // around the terminal, so a narrow pane cannot wrap them away.
+    for (final border in ['╭', '│', '╰', '─']) {
+      expect(text, isNot(contains(border)), reason: 'leaked $border');
+    }
+    expect(text, isNot(contains('starxn')));
+    expect(text, isNot(contains('exit 0')));
   });
   test('terminal mirror starts a new line when the cursor is mid-line', () {
     final record = McpExecutionRecord(
@@ -151,7 +156,11 @@ void main() {
       columns: 80,
     ).start();
     expect(record.framed(), contains('╭─ starxn #6 · p 0'));
-    expect(output.toString(), contains('╭─ starxn #6 · p 0\r\n'));
+    // The name lives on the record, which the outer frame reads; the mirror
+    // itself writes no header into the terminal.
+    expect(record.header, 'starxn #6 · p 0');
+    expect(record.agentLabel, 'starxn');
+    expect(output.toString(), isNot(contains('starxn')));
   });
   test('execution header falls back to AI without an agent name', () {
     final record = McpExecutionRecord(
@@ -169,7 +178,9 @@ void main() {
       columns: 80,
     ).start();
     expect(record.framed(), contains('╭─ AI #7 · p'));
-    expect(output.toString(), contains('╭─ AI #7 · p\r\n'));
+    expect(record.header, 'AI #7 · p');
+    expect(record.agentLabel, 'AI');
+    expect(output.toString(), isNot(contains('AI')));
   });
   test('terminal mirror decodes a rune split across append chunks', () {
     final record = McpExecutionRecord(
@@ -191,7 +202,7 @@ void main() {
     mirror.append(Uint8List.fromList(bytes.sublist(0, 2)));
     mirror.append(Uint8List.fromList(bytes.sublist(2)));
     final text = output.toString();
-    expect(text, contains('│ 中\r\n'));
+    expect(text, contains('中\r\n'));
     expect(text, isNot(contains('\ufffd')));
   });
   test('terminal mirror keeps CR out of the terminal stream', () {
@@ -212,8 +223,8 @@ void main() {
     mirror.start();
     mirror.append(Uint8List.fromList(utf8.encode('alpha\r\nbeta\rgamma\n')));
     final text = output.toString();
-    expect(text, contains('│ alpha\r\n'));
-    expect(text, contains('│ beta\r\n│ gamma\r\n'));
+    expect(text, contains('alpha\r\n'));
+    expect(text, contains('beta\r\ngamma\r\n'));
     expect(text, isNot(contains('beta\rgamma')));
     expect(RegExp(r'\r(?!\n)').hasMatch(text), isFalse);
   });
@@ -258,7 +269,7 @@ void main() {
     mirror.finish();
     final text = output.toString();
     expect(text, contains('… [truncated]'));
-    expect(text, contains('│ after-newline\r\n'));
+    expect(text, contains('after-newline\r\n'));
     expect(text.length, lessThan(300000));
   });
 }

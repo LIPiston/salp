@@ -81,7 +81,7 @@ class McpExecutionRecord extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Header shared by the records panel and the visible terminal mirror.
+  /// Header shared by the clipboard frame and the outer execution frame.
   String get header {
     final name = displayText(client.agentName).replaceAll('\n', ' ').trim();
     return appStrings.mcpExecutionHeader(
@@ -89,6 +89,16 @@ class McpExecutionRecord extends ChangeNotifier {
       sequence,
       client.display,
     );
+  }
+
+  /// The agent name on its own, without sequence or client identity.
+  ///
+  /// The outer frame shows this in whatever space is left beside the command
+  /// and output, so a narrow pane can drop the client identity and the
+  /// sequence instead of losing the box.
+  String get agentLabel {
+    final name = displayText(client.agentName).replaceAll('\n', ' ').trim();
+    return name.isEmpty ? 'AI' : name;
   }
 
   String get resultLabel {
@@ -207,6 +217,11 @@ class McpExecutionLog extends ChangeNotifier {
 /// it typed and run. Output is buffered per line, control sequences are
 /// removed, and writes are best effort: [write] may silently reject a closed
 /// or locked terminal.
+///
+/// The mirror never draws a frame. A box built from terminal cells depends on
+/// the pane's column count, so a narrow pane wraps the border characters away
+/// and the command and its output lose their boundary. The frame is drawn by
+/// the widget around the terminal instead, from [McpExecutionRecord] directly.
 class McpExecutionMirror {
   McpExecutionMirror({
     required this.record,
@@ -230,17 +245,13 @@ class McpExecutionMirror {
         ..write(line)
         ..write('\r\n');
     }
-    buffer
-      ..write('╭─ ')
-      ..write(record.header)
-      ..write('\r\n');
     _write(buffer.toString());
   }
 
   void append(Uint8List bytes, {bool stderr = false}) {
     if (!_started || _finished) return;
     for (final line in (stderr ? _stderr : _stdout).add(bytes)) {
-      _writeLine('│ ', line);
+      _writeLine(line);
     }
   }
 
@@ -248,9 +259,8 @@ class McpExecutionMirror {
     if (!_started || _finished) return;
     _finished = true;
     for (final line in [..._stdout.flush(), ..._stderr.flush()]) {
-      _writeLine('│ ', line);
+      _writeLine(line);
     }
-    _writeLine('╰─ ', record.resultLabel);
   }
 
   Iterable<String> _commandLines() {
@@ -264,10 +274,10 @@ class McpExecutionMirror {
     return lines;
   }
 
-  void _writeLine(String prefix, String text) {
+  void _writeLine(String text) {
     final cleaned = displayText(text);
     for (final line in cleaned.split('\n')) {
-      _write('$prefix$line\r\n');
+      _write('$line\r\n');
     }
   }
 

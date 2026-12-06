@@ -43,6 +43,7 @@ import 'vnc_view.dart';
 import 'highlight_dialog.dart';
 import 'sensitive_authentication.dart';
 import 'terminal_pane.dart';
+import 'mcp_execution_frame.dart';
 import 'server_status_panel.dart';
 import 'connection_overlay.dart';
 import 'quick_switch.dart';
@@ -2044,12 +2045,15 @@ class _WorkbenchState extends State<Workbench>
                         child: BackgroundSurface(
                           repository: repo,
                           terminal: true,
-                          child: TerminalPane(
-                            key: tab.terminalPane,
-                            autofocus: tab == currentTab,
+                          child: McpExecutionFrame(
                             session: session,
-                            appearance: repo.appearance,
-                            onWorkspaceKey: workspaceKey,
+                            child: TerminalPane(
+                              key: tab.terminalPane,
+                              autofocus: tab == currentTab,
+                              session: session,
+                              appearance: repo.appearance,
+                              onWorkspaceKey: workspaceKey,
+                            ),
                           ),
                         ),
                       ),
