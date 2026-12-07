@@ -178,6 +178,7 @@ class McpServer extends ChangeNotifier {
   HttpServer? _server;
   _AuditRun? _audit;
   bool _starting = false;
+  Completer<void>? _retryWait;
   Future<void>? _closing;
   Future<void>? _closed;
   final _sessions = <String, _OwnedSession>{};
@@ -233,64 +234,87 @@ class McpServer extends ChangeNotifier {
     repository.checkAuthority(authority);
     _closed = null;
     _starting = true;
-    _AuditRun? audit;
-    HttpServer? listener;
     void check() {
       repository.checkAuthority(authority);
       if (_epoch != epoch) throw LocalizedStateError((l10n) => l10n.mcpErrorStartCancelled);
     }
 
     try {
-      final directory = Directory('${repository.directory.path}/mcp-audit');
-      await directory.create(recursive: true);
-      check();
-      await SessionLog.prune(directory);
-      final files = await directory
-          .list(followLinks: false)
-          .where((e) => e is File && e.path.endsWith('.salp-log'))
-          .cast<File>()
-          .toList();
-      files.sort((a, b) => a.path.compareTo(b.path));
-      var total = 0;
-      for (final file in files) {
-        total += await file.length();
+      for (var attempt = 0; ; attempt++) {
+        _AuditRun? audit;
+        HttpServer? listener;
+        try {
+          final directory = Directory('${repository.directory.path}/mcp-audit');
+          await directory.create(recursive: true);
+          check();
+          await SessionLog.prune(directory);
+          final files = await directory
+              .list(followLinks: false)
+              .where((e) => e is File && e.path.endsWith('.salp-log'))
+              .cast<File>()
+              .toList();
+          files.sort((a, b) => a.path.compareTo(b.path));
+          var total = 0;
+          for (final file in files) {
+            total += await file.length();
+          }
+          while (total > 19 * 1024 * 1024 && files.isNotEmpty) {
+            check();
+            final file = files.removeAt(0);
+            final size = await file.length();
+            await file.delete();
+            total -= size;
+          }
+          check();
+          audit = _AuditRun(
+            await SessionLog.start(
+              directory,
+              repository.key,
+              maxBytes: 1024 * 1024,
+            ),
+          );
+          check();
+          listener = await HttpServer.bind(bind, port);
+          check();
+          _allowedAuthorities = {
+            for (final h in hosts) _authority(h, listener.port),
+          };
+          _allowedOrigins = {
+            for (final authority in _allowedAuthorities) 'http://$authority',
+          };
+          _url = 'http://${_authority(hosts.first, listener.port)}/mcp';
+          _audit = audit;
+          _server = listener;
+          listener.listen((request) => _handle(request, epoch));
+          break;
+        } catch (error) {
+          await listener?.close(force: true);
+          await audit?.close();
+          check();
+          if (attempt >= 3 ||
+              (error is! SocketException && error is! FileSystemException)) {
+            rethrow;
+          }
+          // Retry startup I/O only, never authenticated MCP operations.
+          await _waitToRetry(Duration(seconds: 1 << attempt));
+          check();
+        }
       }
-      while (total > 19 * 1024 * 1024 && files.isNotEmpty) {
-        check();
-        final file = files.removeAt(0);
-        final size = await file.length();
-        await file.delete();
-        total -= size;
-      }
-      check();
-      audit = _AuditRun(
-        await SessionLog.start(
-          directory,
-          repository.key,
-          maxBytes: 1024 * 1024,
-        ),
-      );
-      check();
-      listener = await HttpServer.bind(bind, port);
-      check();
-      _allowedAuthorities = {
-        for (final h in hosts) _authority(h, listener.port),
-      };
-      _allowedOrigins = {
-        for (final authority in _allowedAuthorities) 'http://$authority',
-      };
-      _url = 'http://${_authority(hosts.first, listener.port)}/mcp';
-      _audit = audit;
-      _server = listener;
-      listener.listen((request) => _handle(request, epoch));
-    } catch (_) {
-      await listener?.close(force: true);
-      await audit?.close();
-      rethrow;
     } finally {
       _starting = false;
     }
     notifyListeners();
+  }
+
+  Future<void> _waitToRetry(Duration delay) async {
+    final wait = _retryWait = Completer<void>();
+    final timer = Timer(delay, wait.complete);
+    try {
+      await wait.future;
+    } finally {
+      timer.cancel();
+      _retryWait = null;
+    }
   }
 
   static McpListenConfig validateListen({
@@ -886,6 +910,8 @@ class McpServer extends ChangeNotifier {
     if (_closing != null) return _closing!;
     if (_closed != null) return _closed!;
     _epoch++;
+    final retry = _retryWait;
+    if (retry != null && !retry.isCompleted) retry.complete();
     final server = _server, audit = _audit;
     final sessions = _sessions.values.toList();
     _server = null;

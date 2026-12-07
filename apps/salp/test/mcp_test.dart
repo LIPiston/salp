@@ -140,6 +140,7 @@ void main() {
       );
       await server.start(
         address: '0.0.0.0',
+        port: 0,
         allowedHosts: ['127.0.0.1'],
         confirmedNonLoopback: true,
       );

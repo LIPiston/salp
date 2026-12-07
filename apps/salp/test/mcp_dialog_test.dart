@@ -538,7 +538,7 @@ void main() {
       await tester.tap(toggle);
       for (
         var i = 0;
-        i < 300 &&
+        i < 1000 &&
             !(repo.mcpAutoStart &&
                 !server.running &&
                 find

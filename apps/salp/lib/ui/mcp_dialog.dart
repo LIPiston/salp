@@ -282,15 +282,14 @@ class _McpDialogState extends State<McpDialog> {
             return;
           }
         }
-        if (widget.server.running) {
-          try {
-            await widget.server.close();
-          } catch (error) {
-            if (mounted) {
-              setState(() => message = '自启已关闭，但停止 MCP 失败：${_describe(error)}');
-            }
-            return;
+        try {
+          // Also cancel an auto-start retry that has not bound a listener yet.
+          await widget.server.close();
+        } catch (error) {
+          if (mounted) {
+            setState(() => message = '自启已关闭，但停止 MCP 失败：${_describe(error)}');
           }
+          return;
         }
         widget.onStartupNoticeCleared?.call();
       }
