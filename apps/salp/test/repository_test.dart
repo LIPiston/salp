@@ -13,6 +13,28 @@ import 'package:salp/core/master_password.dart';
 
 void main() {
   test(
+    'saved log bookmarks persist locally and stay out of sync entries',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('salp-saved-logs-');
+      try {
+        final repo = Repository(dir, Uint8List(32));
+        const path = '/tmp/salp-saved-log.salp-log';
+        await repo.setLogSaved(path, true, repo.epoch);
+        expect(repo.savedLogs, contains(path));
+        expect(repo.syncEntries(), isEmpty);
+
+        final reopened = Repository(dir, Uint8List(32));
+        await reopened.load();
+        expect(reopened.savedLogs, contains(path));
+        await reopened.setLogSaved(path, false, reopened.epoch);
+        expect(reopened.savedLogs, isEmpty);
+      } finally {
+        await dir.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
     'sync backup restore is local, authenticated, atomic and undoable',
     () async {
       final dir = await Directory.systemTemp.createTemp('salp-sync-restore-');
@@ -199,58 +221,55 @@ void main() {
     }
   });
 
-  test('applySync rejects missing or malformed key pin for a bound endpoint', () async {
-    final dir = await Directory.systemTemp.createTemp(
-      'salp-sync-pin-validation-',
-    );
-    try {
-      final pin = (await SyncVault.create({}, 'pin-password')).keyPin;
-      final repo = Repository(dir, Uint8List(32));
-      Future<void> apply({
-        required String endpoint,
-        required String keyPin,
-      }) => repo.applySync(
-        {},
-        base: {},
-        endpoint: endpoint,
-        backup: {},
-        authority: repo.epoch,
-        keyPin: keyPin,
+  test(
+    'applySync rejects missing or malformed key pin for a bound endpoint',
+    () async {
+      final dir = await Directory.systemTemp.createTemp(
+        'salp-sync-pin-validation-',
       );
-      await expectLater(
-        apply(endpoint: 'https://dav.test/vault', keyPin: ''),
-        throwsA(anything),
-      );
-      await expectLater(
-        apply(
-          endpoint: 'https://dav.test/vault',
-          keyPin: List.filled(64, 'A').join(),
-        ),
-        throwsA(anything),
-      );
-      await expectLater(
-        apply(
-          endpoint: 'https://dav.test/vault',
-          keyPin: pin.substring(1),
-        ),
-        throwsA(anything),
-      );
-      await expectLater(
-        apply(endpoint: '', keyPin: pin),
-        throwsA(anything),
-      );
-      expect(repo.syncEndpoint, '');
-      expect(repo.syncKeyPin, '');
-      await apply(endpoint: 'https://dav.test/vault', keyPin: pin);
-      expect(repo.syncEndpoint, 'https://dav.test/vault');
-      expect(repo.syncKeyPin, pin);
-      await apply(endpoint: '', keyPin: '');
-      expect(repo.syncEndpoint, '');
-      expect(repo.syncKeyPin, '');
-    } finally {
-      await dir.delete(recursive: true);
-    }
-  });
+      try {
+        final pin = (await SyncVault.create({}, 'pin-password')).keyPin;
+        final repo = Repository(dir, Uint8List(32));
+        Future<void> apply({
+          required String endpoint,
+          required String keyPin,
+        }) => repo.applySync(
+          {},
+          base: {},
+          endpoint: endpoint,
+          backup: {},
+          authority: repo.epoch,
+          keyPin: keyPin,
+        );
+        await expectLater(
+          apply(endpoint: 'https://dav.test/vault', keyPin: ''),
+          throwsA(anything),
+        );
+        await expectLater(
+          apply(
+            endpoint: 'https://dav.test/vault',
+            keyPin: List.filled(64, 'A').join(),
+          ),
+          throwsA(anything),
+        );
+        await expectLater(
+          apply(endpoint: 'https://dav.test/vault', keyPin: pin.substring(1)),
+          throwsA(anything),
+        );
+        await expectLater(apply(endpoint: '', keyPin: pin), throwsA(anything));
+        expect(repo.syncEndpoint, '');
+        expect(repo.syncKeyPin, '');
+        await apply(endpoint: 'https://dav.test/vault', keyPin: pin);
+        expect(repo.syncEndpoint, 'https://dav.test/vault');
+        expect(repo.syncKeyPin, pin);
+        await apply(endpoint: '', keyPin: '');
+        expect(repo.syncEndpoint, '');
+        expect(repo.syncKeyPin, '');
+      } finally {
+        await dir.delete(recursive: true);
+      }
+    },
+  );
 
   test('sync excludes concurrent password changes and rejects stale password previews', () async {
     final dir = await Directory.systemTemp.createTemp('salp-sync-concurrent-');

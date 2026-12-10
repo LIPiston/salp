@@ -11,6 +11,8 @@ import 'package:salp/ui/log_settings_dialog.dart';
 import 'package:salp/ui/logs_dialog.dart';
 import 'package:salp/core/vault_cipher.dart';
 
+import 'key_library_ui_test.dart' show pumpCommitted;
+
 void main() {
   testWidgets('active logs cannot be deleted from the viewer', (tester) async {
     final dir = (await tester.runAsync(
@@ -72,6 +74,14 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: LogsDialog(repository: repo, audit: true)),
         ),
+      );
+      await pumpCommitted(
+        tester,
+        () =>
+            tester
+                .widget<IconButton>(find.byKey(const Key('log-refresh')))
+                .onPressed !=
+            null,
       );
       await tester.pumpAndSettle();
       expect(find.text('日志设置'), findsNothing);
@@ -138,6 +148,14 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(body: LogsDialog(repository: repo)),
       ),
+    );
+    await pumpCommitted(
+      tester,
+      () =>
+          tester
+              .widget<IconButton>(find.byKey(const Key('log-refresh')))
+              .onPressed !=
+          null,
     );
     await tester.pumpAndSettle();
     expect(find.text('日志设置'), findsOneWidget);

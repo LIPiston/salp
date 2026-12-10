@@ -7,17 +7,16 @@ import '../core/tunnels.dart';
 import '../l10n/localization.dart';
 import 'app_theme.dart';
 import 'tunnel_dialog.dart';
+import 'forwarding_rules_page.dart';
 
-/// Live port-forward inventory over the currently open terminal sessions.
-///
-/// Only a connected SSH [TerminalSession] can originate a tunnel. The page
-/// never opens a connection by itself and never stores forwarding profiles.
+/// Saved forwarding rules, with the existing live-session tools kept separate.
 class ForwardingPage extends StatefulWidget {
   const ForwardingPage({
     super.key,
     required this.repository,
     required this.sessions,
     this.onConnectHosts,
+    this.onConnectHost,
   });
 
   final Repository repository;
@@ -25,6 +24,7 @@ class ForwardingPage extends StatefulWidget {
 
   /// Navigate to hosts when no SSH session is available to originate from.
   final VoidCallback? onConnectHosts;
+  final Future<TerminalSession?> Function(Host)? onConnectHost;
 
   @override
   State<ForwardingPage> createState() => _ForwardingPageState();
@@ -145,7 +145,14 @@ class _ForwardingPageState extends State<ForwardingPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ForwardingRulesPage(
+    repository: widget.repository,
+    sessions: widget.sessions,
+    onConnectHost: widget.onConnectHost,
+    live: Builder(builder: _buildLive),
+  );
+
+  Widget _buildLive(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;

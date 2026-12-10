@@ -1,4 +1,5 @@
 import 'background.dart';
+import 'shell_history.dart';
 
 import 'package:flutter/foundation.dart';
 
@@ -17,6 +18,16 @@ enum AppearancePreset {
   );
 }
 
+enum AppearanceThemeMode { light, dark, system }
+
+enum TerminalAutocomplete { disabled, shellHistory }
+
+const supportedTerminalEmulations = <String>[
+  'xterm-256color',
+  'xterm',
+  'vt100',
+];
+
 /// Non-sensitive local preferences applied to the workbench appearance.
 ///
 /// This object is persisted inside the encrypted vault but is deliberately
@@ -26,6 +37,7 @@ enum AppearancePreset {
 class AppearanceSettings {
   const AppearanceSettings({
     this.preset = AppearancePreset.graphiteTeal,
+    this.themeMode = AppearanceThemeMode.dark,
     this.background = const BackgroundSettings(),
     this.language = systemLanguage,
     this.uiFontFamily,
@@ -33,6 +45,15 @@ class AppearanceSettings {
     this.terminalFontFamily,
     this.terminalFontSize = defaultTerminalFontSize,
     this.showStatusBarHints = false,
+    this.autoReconnect = false,
+    this.importShellHistory = false,
+    this.autocompleteMode = TerminalAutocomplete.disabled,
+    this.shellHistory = const [],
+    this.copyOnSelect = false,
+    this.rightClickPaste = false,
+    this.bellSound = false,
+    this.brightBold = false,
+    this.terminalEmulation = 'xterm-256color',
   });
 
   static const systemLanguage = 'system';
@@ -46,6 +67,7 @@ class AppearanceSettings {
   static const double defaultTerminalFontSize = 14;
 
   final AppearancePreset preset;
+  final AppearanceThemeMode themeMode;
   final BackgroundSettings background;
 
   /// UI locale preference: `system`, `zh`, or `en`. Stored inside the local
@@ -61,10 +83,24 @@ class AppearanceSettings {
   /// and host/script counts plus the entry labels appear when enabled.
   final bool showStatusBarHints;
 
+  final bool autoReconnect;
+  final bool importShellHistory;
+  final TerminalAutocomplete autocompleteMode;
+  final List<String> shellHistory;
+  final bool copyOnSelect;
+  final bool rightClickPaste;
+  final bool bellSound;
+  final bool brightBold;
+  final String terminalEmulation;
+
   factory AppearanceSettings.fromJson(Object? json) {
     if (json is! Map) return const AppearanceSettings();
     return AppearanceSettings(
       preset: AppearancePreset.fromId(json['preset']),
+      themeMode: AppearanceThemeMode.values.firstWhere(
+        (mode) => mode.name == json['themeMode'],
+        orElse: () => AppearanceThemeMode.dark,
+      ),
       background: BackgroundSettings.fromJson(json['background']),
       language: _language(json['language']),
       uiFontFamily: _family(json['uiFontFamily']),
@@ -83,11 +119,21 @@ class AppearanceSettings {
       ),
       // Older vaults have no key at all; only an explicit true enables hints.
       showStatusBarHints: json['showStatusBarHints'] == true,
+      autoReconnect: json['autoReconnect'] == true,
+      importShellHistory: json['importShellHistory'] == true,
+      autocompleteMode: _autocomplete(json['autocompleteMode']),
+      shellHistory: _history(json['shellHistory']),
+      copyOnSelect: json['copyOnSelect'] == true,
+      rightClickPaste: json['rightClickPaste'] == true,
+      bellSound: json['bellSound'] == true,
+      brightBold: json['brightBold'] == true,
+      terminalEmulation: _emulation(json['terminalEmulation']),
     );
   }
 
   Map<String, dynamic> toJson() => {
     'preset': preset.id,
+    'themeMode': themeMode.name,
     'background': background.toJson(),
     'language': language,
     'uiFontFamily': uiFontFamily,
@@ -95,10 +141,20 @@ class AppearanceSettings {
     'terminalFontFamily': terminalFontFamily,
     'terminalFontSize': terminalFontSize,
     'showStatusBarHints': showStatusBarHints,
+    'autoReconnect': autoReconnect,
+    'importShellHistory': importShellHistory,
+    'autocompleteMode': autocompleteMode.name,
+    'shellHistory': shellHistory,
+    'copyOnSelect': copyOnSelect,
+    'rightClickPaste': rightClickPaste,
+    'bellSound': bellSound,
+    'brightBold': brightBold,
+    'terminalEmulation': terminalEmulation,
   };
 
   AppearanceSettings copyWith({
     AppearancePreset? preset,
+    AppearanceThemeMode? themeMode,
     BackgroundSettings? background,
     String? language,
     String? uiFontFamily,
@@ -108,8 +164,18 @@ class AppearanceSettings {
     bool clearTerminalFontFamily = false,
     double? terminalFontSize,
     bool? showStatusBarHints,
+    bool? autoReconnect,
+    bool? importShellHistory,
+    TerminalAutocomplete? autocompleteMode,
+    List<String>? shellHistory,
+    bool? copyOnSelect,
+    bool? rightClickPaste,
+    bool? bellSound,
+    bool? brightBold,
+    String? terminalEmulation,
   }) => AppearanceSettings(
     preset: preset ?? this.preset,
+    themeMode: themeMode ?? this.themeMode,
     background: background ?? this.background,
     language: language ?? this.language,
     uiFontFamily: clearUiFontFamily
@@ -121,7 +187,31 @@ class AppearanceSettings {
         : (terminalFontFamily ?? this.terminalFontFamily),
     terminalFontSize: terminalFontSize ?? this.terminalFontSize,
     showStatusBarHints: showStatusBarHints ?? this.showStatusBarHints,
+    autoReconnect: autoReconnect ?? this.autoReconnect,
+    importShellHistory: importShellHistory ?? this.importShellHistory,
+    autocompleteMode: autocompleteMode ?? this.autocompleteMode,
+    shellHistory: shellHistory ?? this.shellHistory,
+    copyOnSelect: copyOnSelect ?? this.copyOnSelect,
+    rightClickPaste: rightClickPaste ?? this.rightClickPaste,
+    bellSound: bellSound ?? this.bellSound,
+    brightBold: brightBold ?? this.brightBold,
+    terminalEmulation: terminalEmulation ?? this.terminalEmulation,
   );
+
+  static TerminalAutocomplete _autocomplete(Object? value) =>
+      value == TerminalAutocomplete.shellHistory.name
+      ? TerminalAutocomplete.shellHistory
+      : TerminalAutocomplete.disabled;
+
+  static List<String> _history(Object? value) {
+    if (value is! List) return const [];
+    return ShellHistory.merge(const [], value.whereType<String>());
+  }
+
+  static String _emulation(Object? value) =>
+      value is String && supportedTerminalEmulations.contains(value)
+      ? value
+      : 'xterm-256color';
 
   static String _language(Object? value) =>
       value is String && supportedLanguages.contains(value)
@@ -148,17 +238,28 @@ class AppearanceSettings {
   bool operator ==(Object other) =>
       other is AppearanceSettings &&
       other.preset == preset &&
+      other.themeMode == themeMode &&
       other.background == background &&
       other.language == language &&
       other.uiFontFamily == uiFontFamily &&
       other.uiFontSize == uiFontSize &&
       other.terminalFontFamily == terminalFontFamily &&
       other.terminalFontSize == terminalFontSize &&
-      other.showStatusBarHints == showStatusBarHints;
+      other.showStatusBarHints == showStatusBarHints &&
+      other.autoReconnect == autoReconnect &&
+      other.importShellHistory == importShellHistory &&
+      other.autocompleteMode == autocompleteMode &&
+      _listEquals(other.shellHistory, shellHistory) &&
+      other.copyOnSelect == copyOnSelect &&
+      other.rightClickPaste == rightClickPaste &&
+      other.bellSound == bellSound &&
+      other.brightBold == brightBold &&
+      other.terminalEmulation == terminalEmulation;
 
   @override
   int get hashCode => Object.hash(
     preset,
+    themeMode,
     background,
     language,
     uiFontFamily,
@@ -166,5 +267,22 @@ class AppearanceSettings {
     terminalFontFamily,
     terminalFontSize,
     showStatusBarHints,
+    autoReconnect,
+    importShellHistory,
+    autocompleteMode,
+    Object.hashAll(shellHistory),
+    copyOnSelect,
+    rightClickPaste,
+    bellSound,
+    brightBold,
+    terminalEmulation,
   );
+
+  static bool _listEquals(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }

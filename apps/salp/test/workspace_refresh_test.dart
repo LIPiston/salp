@@ -39,7 +39,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('quick switch all hosts opens host management', (tester) async {
+  testWidgets('quick switch hosts opens host management', (tester) async {
     await setup(tester);
     await tester.tap(find.byKey(const Key('new-connection-button')));
     await tester.pumpAndSettle();
@@ -48,7 +48,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(Dialog),
-        matching: find.text('全部主机'),
+        matching: find.text('主机'),
       ),
     );
     await tester.pumpAndSettle();
@@ -79,7 +79,7 @@ void main() {
   ) async {
     await setup(tester);
     await navigate(tester, '密钥');
-    expect(find.text('密钥管理'), findsOneWidget);
+    expect(find.byKey(const Key('key-new')), findsOneWidget);
     await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-open-button')));
@@ -87,7 +87,7 @@ void main() {
     expect(find.byKey(const Key('settings-tab')), findsOneWidget);
     await tester.tap(find.byKey(const Key('settings-tab-close')));
     await tester.pumpAndSettle();
-    expect(find.text('密钥管理'), findsOneWidget);
+    expect(find.byKey(const Key('key-new')), findsOneWidget);
     expect(find.byKey(const Key('settings-tab')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });

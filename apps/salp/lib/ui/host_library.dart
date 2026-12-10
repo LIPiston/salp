@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/connection.dart';
 import '../core/host.dart';
+import '../core/host_target.dart';
 import '../core/repository.dart';
 import '../core/sensitive_authentication.dart';
 import '../l10n/localization.dart';
@@ -205,6 +206,10 @@ class HostLibrary extends StatefulWidget {
     this.sessions = const [],
     this.scriptTargets = const [],
     this.probeBuilder,
+    this.onTarget,
+    this.onLocal,
+    this.onSerial,
+    this.onForwardingConnect,
   });
 
   final Repository repository;
@@ -218,6 +223,10 @@ class HostLibrary extends StatefulWidget {
   final List<TerminalSession> sessions;
   final List<ScriptTarget> scriptTargets;
   final Widget Function(Host)? probeBuilder;
+  final ValueChanged<HostTarget>? onTarget;
+  final VoidCallback? onLocal;
+  final VoidCallback? onSerial;
+  final Future<TerminalSession?> Function(Host)? onForwardingConnect;
 
   @override
   State<HostLibrary> createState() => HostLibraryState();
@@ -233,6 +242,8 @@ class _HostEdit {
 
 class HostLibraryState extends State<HostLibrary> {
   final _visited = <LibrarySection>{};
+  final _overviewKey = GlobalKey(debugLabel: 'host-overview-view');
+  final _scriptsKey = GlobalKey<ScriptsPanelState>();
   String? _selectedHostId;
   _HostEdit? _edit;
   bool _navExpanded = false;
@@ -341,6 +352,9 @@ class HostLibraryState extends State<HostLibrary> {
   /// Handles global back for the host library. Returns true when the detail,
   /// editor or selection consumed the action.
   Future<bool> back() async {
+    if (widget.section == LibrarySection.scripts) {
+      return await _scriptsKey.currentState?.back() ?? false;
+    }
     final edit = _edit;
     if (edit != null) {
       final state = edit.key.currentState;
@@ -433,6 +447,7 @@ class HostLibraryState extends State<HostLibrary> {
                         for (final value in LibrarySection.values)
                           if (_visited.contains(value))
                             Offstage(
+                              key: ValueKey(value),
                               offstage: value != widget.section,
                               child: ExcludeFocus(
                                 excluding: value != widget.section,
@@ -466,14 +481,19 @@ class HostLibraryState extends State<HostLibrary> {
     LibrarySection.hosts => _hostsContent(detailSideBySide),
     LibrarySection.keys => KeyInventory(
       repository: repo,
-      onEdit: (host) => edit(host),
+      onEdit: (host) {
+        widget.onSectionChanged(LibrarySection.hosts);
+        return edit(host);
+      },
     ),
     LibrarySection.tunnels => ForwardingPage(
       repository: repo,
       sessions: widget.sessions,
       onConnectHosts: () => widget.onSectionChanged(LibrarySection.hosts),
+      onConnectHost: widget.onForwardingConnect,
     ),
     LibrarySection.scripts => ScriptsPanel(
+      key: _scriptsKey,
       repository: repo,
       targets: widget.scriptTargets,
     ),
@@ -496,7 +516,7 @@ class HostLibraryState extends State<HostLibrary> {
             onSaved: _hostSaved,
           )
         : host == null
-        ? _EmptyDetail(detailSideBySide: detailSideBySide)
+        ? null
         : HostDetail(
             host: host,
             credential: repo.credentials[host.id],
@@ -508,11 +528,11 @@ class HostLibraryState extends State<HostLibrary> {
             onEdit: () => unawaited(edit(host)),
             menuBuilder: widget.menuBuilder,
             status: widget.probeBuilder?.call(host),
-            onBack: detailSideBySide ? null : _backFromDetail,
+            onBack: _backFromDetail,
           );
 
     final overview = HostOverview(
-      key: const Key('host-overview-view'),
+      key: _overviewKey,
       hosts: repo.hosts,
       selectedId: _selectedHostId,
       onSelect: _select,
@@ -521,6 +541,9 @@ class HostLibraryState extends State<HostLibrary> {
       onImport: widget.onImport,
       menuBuilder: widget.menuBuilder,
       probeBuilder: widget.probeBuilder,
+      onTarget: widget.onTarget,
+      onLocal: widget.onLocal,
+      onSerial: widget.onSerial,
     );
 
     if (detailSideBySide) {
@@ -528,11 +551,13 @@ class HostLibraryState extends State<HostLibrary> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(child: overview),
-          VerticalDivider(
-            width: 1,
-            color: Theme.of(context).colorScheme.outlineVariant,
-          ),
-          SizedBox(width: 304, child: detail),
+          if (detail != null) ...[
+            VerticalDivider(
+              width: 1,
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+            SizedBox(width: 304, child: detail),
+          ],
         ],
       );
     }
@@ -549,47 +574,8 @@ class HostLibraryState extends State<HostLibrary> {
             ),
           ),
         ),
-        if (editing != null || host != null) Positioned.fill(child: detail),
+        if (detail != null) Positioned.fill(child: detail),
       ],
-    );
-  }
-}
-
-class _EmptyDetail extends StatelessWidget {
-  const _EmptyDetail({required this.detailSideBySide});
-  final bool detailSideBySide;
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(SalpTokens.space5),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.dns_outlined, size: 28, color: colors.onSurfaceVariant),
-            const SizedBox(height: SalpTokens.space2),
-            Text(
-              context.l10n.workspaceDetailEmpty,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-            if (!detailSideBySide) ...[
-              const SizedBox(height: SalpTokens.space1),
-              Text(
-                context.l10n.workspaceDetailEmptyHint,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }

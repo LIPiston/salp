@@ -8,6 +8,7 @@ import 'package:xterm/xterm.dart';
 import '../core/appearance.dart';
 import '../core/connection.dart';
 import '../core/terminal_search.dart';
+import '../core/shell_history.dart';
 import '../l10n/localization.dart';
 import 'app_theme.dart';
 import 'mcp_execution_overlay.dart';
@@ -42,18 +43,23 @@ class TerminalPaneState extends State<TerminalPane> {
   final _query = TextEditingController();
   Timer? _refresh;
   Timer? _scrollIdle;
+  Timer? _copySelectionTimer;
   bool _scrollActive = false;
   bool _searching = false, _caseSensitive = false;
   bool _pasting = false, _menuOpen = false;
+  bool _pointerSelection = false;
   int _focusGeneration = 0;
   List<BufferRangeLine> _matches = [];
   int _current = 0;
+  String? _selectedSuggestion;
   (Size, AppearanceSettings, TextScaler)? _lastLayout;
 
   @override
   void initState() {
     super.initState();
     widget.session.terminal.addListener(_outputChanged);
+    _controller.addListener(_selectionChanged);
+    widget.session.terminal.onBell = _bell;
     _terminalFocus.addListener(_focusChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted &&
@@ -69,6 +75,7 @@ class TerminalPaneState extends State<TerminalPane> {
   void dispose() {
     _refresh?.cancel();
     _scrollIdle?.cancel();
+    _copySelectionTimer?.cancel();
     // The element can still dispatch through its cached notification tree, so
     // a pane removed mid-scroll tells ancestor background surfaces to release
     // its token. The token is a bare identity object rather than this State, so
@@ -80,12 +87,136 @@ class TerminalPaneState extends State<TerminalPane> {
     widget.session.terminal.removeListener(_outputChanged);
     _terminalFocus.removeListener(_focusChanged);
     _controller.clearSelection();
+    _controller.removeListener(_selectionChanged);
+    widget.session.terminal.onBell = null;
     _controller.dispose();
     _scroll.dispose();
     _terminalFocus.dispose();
     _searchFocus.dispose();
     _query.dispose();
     super.dispose();
+  }
+
+  void _bell() {
+    if (widget.appearance.value.bellSound) {
+      unawaited(SystemSound.play(SystemSoundType.alert));
+    }
+  }
+
+  void _selectionChanged() {
+    if (!widget.appearance.value.copyOnSelect ||
+        !_pointerSelection ||
+        _controller.selection == null) {
+      return;
+    }
+    _copySelectionTimer?.cancel();
+    _copySelectionTimer = Timer(const Duration(milliseconds: 180), () {
+      _pointerSelection = false;
+      unawaited(copySelection(restoreFocus: false));
+    });
+  }
+
+  Future<void> showHistorySuggestions() async {
+    if (!_available ||
+        !widget.session.connected ||
+        !widget.appearance.value.importShellHistory ||
+        widget.appearance.value.autocompleteMode !=
+            TerminalAutocomplete.shellHistory) {
+      return;
+    }
+    final session = widget.session;
+    final generation = session.input.generation;
+    var prefix = '';
+    _selectedSuggestion = null;
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, update) {
+          final suggestions = ShellHistory.suggest(
+            widget.appearance.value.shellHistory,
+            prefix,
+          );
+          return AlertDialog(
+            title: Text(context.l10n.themeAutocompleteTitle),
+            content: SizedBox(
+              width: 560,
+              height: 300,
+              child: Column(
+                children: [
+                  TextField(
+                    key: const Key('terminal-history-suggestion-search'),
+                    autofocus: true,
+                    onChanged: (value) => update(() {
+                      prefix = value;
+                      _selectedSuggestion = null;
+                    }),
+                    decoration: InputDecoration(
+                      hintText: context.l10n.themeAutocompleteSearchHint,
+                      prefixIcon: const Icon(Icons.search),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: suggestions.isEmpty
+                        ? Center(
+                            child: Text(
+                              widget.appearance.value.shellHistory.isEmpty
+                                  ? context.l10n.themeAutocompleteNoHistory
+                                  : context.l10n.auxTerminalNoMatches,
+                            ),
+                          )
+                        : ListView.builder(
+                            itemCount: suggestions.length,
+                            itemBuilder: (context, index) {
+                              final candidate = suggestions[index];
+                              return ListTile(
+                                dense: true,
+                                selected: candidate == _selectedSuggestion,
+                                title: Text(
+                                  candidate,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFamily: 'monospace',
+                                  ),
+                                ),
+                                onTap: () => update(
+                                  () => _selectedSuggestion = candidate,
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(context.l10n.auxCommonCancel),
+              ),
+              FilledButton(
+                key: const Key('terminal-history-suggestion-insert'),
+                onPressed: _selectedSuggestion == null
+                    ? null
+                    : () => Navigator.pop(dialogContext, _selectedSuggestion),
+                child: Text(context.l10n.themeAutocompleteInsert),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (selected == null ||
+        !_available ||
+        !session.connected ||
+        !identical(widget.session, session) ||
+        session.input.generation != generation) {
+      return;
+    }
+    if (!selected.startsWith(prefix)) return;
+    await session.send(selected.substring(prefix.length));
+    _terminalFocus.requestFocus();
   }
 
   void _focusChanged() {
@@ -124,12 +255,12 @@ class TerminalPaneState extends State<TerminalPane> {
     );
   }
 
-  Future<void> copySelection() async {
+  Future<void> copySelection({bool restoreFocus = true}) async {
     if (!_available) return;
     final selection = _controller.selection;
-    _terminalFocus.requestFocus();
+    if (restoreFocus) _terminalFocus.requestFocus();
     if (selection == null) {
-      _feedback(context.l10n.auxTerminalSelectFirst);
+      if (restoreFocus) _feedback(context.l10n.auxTerminalSelectFirst);
       return;
     }
     final session = widget.session;
@@ -273,6 +404,14 @@ class TerminalPaneState extends State<TerminalPane> {
       }
     } finally {
       _menuOpen = false;
+    }
+  }
+
+  void _secondaryTap(TapUpDetails details) {
+    if (widget.appearance.value.rightClickPaste) {
+      unawaited(pasteClipboard());
+    } else {
+      unawaited(_contextMenu(details.globalPosition));
     }
   }
 
@@ -434,6 +573,18 @@ class TerminalPaneState extends State<TerminalPane> {
       toggleSearch();
       return KeyEventResult.handled;
     }
+    if (const SingleActivator(
+      LogicalKeyboardKey.space,
+      control: true,
+      includeRepeats: false,
+    ).accepts(event, HardwareKeyboard.instance)) {
+      if (widget.appearance.value.autocompleteMode ==
+          TerminalAutocomplete.disabled) {
+        return KeyEventResult.ignored;
+      }
+      unawaited(showHistorySuggestions());
+      return KeyEventResult.handled;
+    }
     if (event is KeyDownEvent &&
         _searching &&
         event.logicalKey == LogicalKeyboardKey.escape) {
@@ -584,12 +735,18 @@ class TerminalPaneState extends State<TerminalPane> {
                           }
                           return _key(event);
                         },
+                        onTapDown: (_) => _pointerSelection = true,
+                        onTapUp: (_, _) {
+                          if (_controller.selection == null) {
+                            _pointerSelection = false;
+                          }
+                        },
                         // Salp owns clipboard shortcuts and their async
                         // authority. Keep plain Ctrl+A/C/V available to
                         // shells and editors.
                         shortcuts: const {},
                         onSecondaryTapUp: (details, _) =>
-                            unawaited(_contextMenu(details.globalPosition)),
+                            _secondaryTap(details),
                         autofocus: widget.autofocus,
                         readOnly: !widget.session.connected,
                         deleteDetection: Platform.isAndroid,

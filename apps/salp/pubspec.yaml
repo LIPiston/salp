@@ -20,6 +20,7 @@ dependencies:
   dartssh2:
     path: third_party/dartssh2
   pointycastle: 4.0.0
+  pinenacl: 0.6.0
   ffi: ^2.2.0
   win32: 6.4.0
   xml: 7.1.0

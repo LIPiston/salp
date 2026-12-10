@@ -9,6 +9,43 @@ import '../l10n/localization.dart';
 import 'vault_cipher.dart';
 import 'log_policy.dart';
 
+/// Connection-time values, kept inside the log encryption rather than a
+/// plaintext index. Older files simply have no session metadata.
+class LogMetadata {
+  const LogMetadata({
+    required this.title,
+    required this.startedAt,
+    this.host = '',
+    this.username = '',
+    this.address = '',
+    this.port,
+  });
+  final String title, host, username, address;
+  final int? port;
+  final DateTime startedAt;
+
+  Map<String, dynamic> toJson() => {
+    'type': 'session',
+    'version': 1,
+    'at': startedAt.toUtc().toIso8601String(),
+    'text': '',
+    'title': title,
+    'host': host,
+    'username': username,
+    'address': address,
+    'port': port,
+  };
+
+  factory LogMetadata.fromJson(Map<String, dynamic> row) => LogMetadata(
+    title: row['title'] as String,
+    host: row['host'] as String,
+    username: row['username'] as String,
+    address: row['address'] as String,
+    port: row['port'] as int?,
+    startedAt: DateTime.parse(row['at'] as String),
+  );
+}
+
 /// Encrypted, length-delimited records. Crash truncation is reported on read.
 /// Recording follows [LogPolicy] and can be stopped for an individual session.
 class SessionLog {
@@ -21,6 +58,7 @@ class SessionLog {
     this._budget,
     this._directoryKey,
     this.rolling,
+    this._header,
     Random? random,
   ) : _redactor = policy.redact && policy.redactRules.isNotEmpty
           ? _RegexRedactor(policy.redactRules, random ?? Random.secure())
@@ -30,6 +68,7 @@ class SessionLog {
   final Uint8List _key;
   final int maxBytes;
   final bool rolling;
+  final Uint8List? _header;
   final LogPolicy policy;
   final _LogBudget _budget;
   final String _directoryKey;
@@ -172,7 +211,17 @@ class SessionLog {
     bool rolling = false,
     LogPolicy? policy,
     Random? random,
+    LogMetadata? metadata,
   }) async {
+    final clear = metadata == null
+        ? null
+        : utf8.encode(jsonEncode(metadata.toJson()));
+    if (clear != null && clear.length > 32 * 1024) {
+      throw const FormatException('Log metadata is too large');
+    }
+    final header = clear == null
+        ? null
+        : VaultCipher().seal(Uint8List.fromList(clear), key);
     final selected = policy ?? LogPolicy();
     directory.createSync(recursive: true);
     final keyId = _directoryBudgetKey(directory);
@@ -183,7 +232,7 @@ class SessionLog {
     final output = file.openSync(mode: FileMode.writeOnly);
     _active.add(file);
     budget.writers++;
-    return SessionLog._(
+    final log = SessionLog._(
       file,
       output,
       key,
@@ -192,8 +241,40 @@ class SessionLog {
       budget,
       keyId,
       rolling,
+      header,
       random,
     );
+    try {
+      if (!log._writeHeader()) {
+        throw const FormatException('Log metadata exceeds the log budget');
+      }
+      return log;
+    } catch (_) {
+      try {
+        await log.close();
+      } finally {
+        _delete(file);
+      }
+      rethrow;
+    }
+  }
+
+  bool _writeHeader() {
+    final header = _header;
+    if (header == null) return true;
+    final size = header.length + 4;
+    if (size > maxBytes ||
+        !_pruneSync(file.parent, _budget.policy, reserve: size)) {
+      limited = true;
+      return false;
+    }
+    final length = ByteData(4)..setUint32(0, header.length);
+    _output.writeFromSync(length.buffer.asUint8List());
+    _output.writeFromSync(header);
+    _output.flushSync();
+    _bytes += size;
+    _budget.total += size;
+    return true;
   }
 
   static File _createFile(Directory directory) {
@@ -238,7 +319,7 @@ class SessionLog {
       _key,
     );
     final recordSize = bytes.length + 4;
-    if (recordSize > maxBytes) {
+    if (recordSize + (_header == null ? 0 : _header.length + 4) > maxBytes) {
       limited = true;
       return false;
     }
@@ -297,7 +378,7 @@ class SessionLog {
     _output = output;
     _active.add(next);
     _bytes = 0;
-    return true;
+    return _writeHeader();
   }
 
   Future<void> close() async {
@@ -351,12 +432,42 @@ class SessionLog {
         Uint8List.sublistView(bytes, offset, offset + length),
         key,
       );
-      rows.add(
-        Map<String, dynamic>.from(jsonDecode(utf8.decode(clear)) as Map),
+      final row = Map<String, dynamic>.from(
+        jsonDecode(utf8.decode(clear)) as Map,
       );
+      if (row['type'] != 'session' || row['version'] != 1) rows.add(row);
       offset += length;
     }
     return rows;
+  }
+
+  /// Reads at most one bounded encrypted record, never the terminal body.
+  static Future<LogMetadata?> readMetadata(File file, Uint8List key) async {
+    final input = await file.open();
+    try {
+      final prefix = await input.read(4);
+      if (prefix.isEmpty) return null;
+      if (prefix.length != 4) {
+        throw const FormatException('Incomplete log header');
+      }
+      final length = ByteData.sublistView(prefix).getUint32(0);
+      // Legacy first output records can be larger; they cannot be a metadata
+      // header emitted by this writer and need not be loaded for the listing.
+      if (length > 64 * 1024) return null;
+      if (length < 33) throw const FormatException('Invalid log header');
+      final bytes = await input.read(length);
+      if (bytes.length != length) {
+        throw const FormatException('Incomplete log header');
+      }
+      final row = Map<String, dynamic>.from(
+        jsonDecode(utf8.decode(VaultCipher().open(bytes, key))) as Map,
+      );
+      return row['type'] == 'session' && row['version'] == 1
+          ? LogMetadata.fromJson(row)
+          : null;
+    } finally {
+      await input.close();
+    }
   }
 }
 

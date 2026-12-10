@@ -341,8 +341,9 @@ void main() {
         ),
       ],
     );
-    await tester.ensureVisible(find.byType(DropdownButton<String>));
-    await tester.tap(find.byType(DropdownButton<String>));
+    final jumpSelector = find.widgetWithText(DropdownButton<String>, '添加跳板主机');
+    await tester.ensureVisible(jumpSelector);
+    await tester.tap(jumpSelector);
     await tester.pumpAndSettle();
     expect(find.text('SSH入口'), findsOneWidget);
     expect(find.text('桌面主机'), findsNothing);

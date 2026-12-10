@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -18,12 +19,13 @@ Future<List<TerminalSession>> openPanes(
   WidgetTester tester, {
   int count = 1,
   AppearancePreset preset = AppearancePreset.graphiteTeal,
+  AppearanceSettings appearanceSettings = const AppearanceSettings(),
 }) async {
   tester.view.physicalSize = const Size(1280, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  final appearance = ValueNotifier(AppearanceSettings(preset: preset));
+  final appearance = ValueNotifier(appearanceSettings.copyWith(preset: preset));
   final sessions = List.generate(
     count,
     (i) => TerminalSession('会话 ${i + 1}')..connected = true,
@@ -137,6 +139,63 @@ void main() {
     await chord(tester, LogicalKeyboardKey.keyV, shift: false);
     expect(sent, ['\x01', '\x16']);
     expect(reads, 0);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('history completion inserts only the unmatched suffix', (
+    tester,
+  ) async {
+    final session = (await openPanes(
+      tester,
+      appearanceSettings: const AppearanceSettings(
+        importShellHistory: true,
+        autocompleteMode: TerminalAutocomplete.shellHistory,
+        shellHistory: ['git status'],
+      ),
+    )).single;
+    final sent = <String>[];
+    session.setWriterForTesting((bytes, _) async {
+      sent.add(utf8.decode(bytes));
+    });
+    final pane = tester.state(find.byType(TerminalPane)) as TerminalPaneState;
+
+    unawaited(pane.showHistorySuggestions());
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('terminal-history-suggestion-search')),
+      'git st',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('git status'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const Key('terminal-history-suggestion-insert')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(sent, ['atus']);
+    expect(sent, isNot(contains('\r')));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('disabled history completion leaves Ctrl+Space to the shell', (
+    tester,
+  ) async {
+    final session = (await openPanes(tester)).single;
+    final sent = <String>[];
+    session.terminal.onOutput = sent.add;
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('terminal-history-suggestion-search')),
+      findsNothing,
+    );
+    expect(sent, ['\x00']);
     await tester.pumpWidget(const SizedBox());
   });
 

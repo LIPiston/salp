@@ -54,6 +54,23 @@ Future<SftpSession> mount(WidgetTester tester) async {
 void main() {
   setUpAll(() => LocaleController.synchronize('zh'));
   testWidgets(
+    'remote checkbox selection is immediate before a listing refresh',
+    (tester) async {
+      final files = await mount(tester);
+      final row = find.byKey(const ValueKey('sftp-entry-YWxwaGEudHh0'));
+      await tester.tap(
+        find.descendant(of: row, matching: find.byType(Checkbox)),
+      );
+      await tester.pump();
+      expect(files.browser.selected, contains('YWxwaGEudHh0'));
+      files.entries = [entry('alpha.txt', size: 200), entry('other.txt')];
+      files.setLocked(false);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
     'sorting remains directory-first and hidden filtering clears hidden selection',
     (tester) async {
       await mount(tester);

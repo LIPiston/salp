@@ -96,7 +96,7 @@ class SshConnection {
     try {
       for (final host in route) {
         check();
-        final credential = repo.credentials[host.id] ?? const Credential();
+        final credential = repo.sshCredential(host.id);
         final identities = credential.useAgent
             ? await DesktopSshAgent(
                 Platform.environment['SSH_AUTH_SOCK'] ?? '',
@@ -272,6 +272,7 @@ class TerminalSession extends ChangeNotifier {
   set error(String? value) => _error = value;
   void _setPhase(TerminalConnectionPhase phase) {
     _phase = phase;
+    if (phase == TerminalConnectionPhase.connected) everConnected = true;
     _statusOverride = null;
     _recordStep(phase.step);
   }
@@ -279,8 +280,18 @@ class TerminalSession extends ChangeNotifier {
   @visibleForTesting
   void setPhaseForTesting(TerminalConnectionPhase phase) => _setPhase(phase);
 
+
+  @visibleForTesting
+  void setWriterForTesting(
+    Future<void> Function(Uint8List bytes, void Function() authorize) writer,
+  ) {
+    _write = writer;
+    connected = true;
+    _setPhase(TerminalConnectionPhase.connected);
+  }
+
   void _setError(Object value) => _error = value;
-  bool connected = false, closed = false;
+  bool connected = false, closed = false, everConnected = false;
   SshConnection? ssh;
   SSHSession? shell;
   Future<void> Function(Uint8List, void Function())? _write;
@@ -329,6 +340,14 @@ class TerminalSession extends ChangeNotifier {
       maxBytes: repo.logPolicy.maxTotalBytes,
       rolling: true,
       policy: repo.logPolicy,
+      metadata: LogMetadata(
+        title: title,
+        host: host?.label ?? '',
+        username: host?.username ?? '',
+        address: host?.address ?? '',
+        port: host?.port,
+        startedAt: DateTime.now().toUtc(),
+      ),
     );
     if (log != null ||
         closed ||
@@ -537,6 +556,7 @@ class TerminalSession extends ChangeNotifier {
       shell = await ssh!.client.shell(
         authorize: check,
         pty: SSHPtyConfig(
+          type: repo.appearance.value.terminalEmulation,
           width: terminal.viewWidth,
           height: terminal.viewHeight,
         ),

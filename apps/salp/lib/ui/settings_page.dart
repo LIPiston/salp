@@ -3,6 +3,7 @@ import 'background_settings.dart';
 import 'font_picker.dart';
 
 import 'dart:io';
+import 'dart:convert';
 
 import '../core/mcp.dart';
 import 'mcp_dialog.dart';
@@ -15,6 +16,9 @@ import 'package:xterm/xterm.dart';
 import '../core/appearance.dart';
 import '../core/desktop_tray.dart';
 import '../core/repository.dart';
+import '../core/bounded_read.dart';
+import '../core/platform_files.dart';
+import '../core/shell_history.dart';
 import '../core/master_password.dart';
 import '../core/startup_launch.dart';
 import '../core/sync_service.dart';
@@ -24,9 +28,18 @@ import 'dialogs.dart';
 import 'highlight_dialog.dart';
 import 'sensitive_authentication.dart';
 import 'settings_components.dart';
+import 'shortcut_catalog.dart';
 import 'sync_dialog.dart';
 
-enum SettingsSection { general, appearance, terminal, security, sync, mcp }
+enum SettingsSection {
+  general,
+  appearance,
+  terminal,
+  shortcuts,
+  security,
+  sync,
+  mcp,
+}
 
 const _settingsCompactBreakpoint = 760.0;
 const _settingsCategoryWidth = 184.0;
@@ -41,6 +54,7 @@ extension on SettingsSection {
     SettingsSection.mcp => l10n.themeSectionMcp,
     SettingsSection.appearance => l10n.themeSectionAppearance,
     SettingsSection.terminal => l10n.themeSectionTerminal,
+    SettingsSection.shortcuts => l10n.themeSectionShortcuts,
     SettingsSection.security => l10n.themeSectionSecurity,
     SettingsSection.sync => l10n.themeSectionSync,
   };
@@ -48,6 +62,7 @@ extension on SettingsSection {
   String searchKeywords(AppLocalizations l10n) => switch (this) {
     SettingsSection.appearance => l10n.themeSearchAppearance,
     SettingsSection.terminal => l10n.themeSearchTerminal,
+    SettingsSection.shortcuts => l10n.themeSearchShortcuts,
     SettingsSection.security => l10n.themeSearchSecurity,
     SettingsSection.sync => l10n.themeSearchSync,
     SettingsSection.mcp => l10n.themeSearchMcp,
@@ -59,6 +74,7 @@ extension on SettingsSection {
     SettingsSection.mcp => Icons.smart_toy_outlined,
     SettingsSection.appearance => Icons.palette_outlined,
     SettingsSection.terminal => Icons.terminal,
+    SettingsSection.shortcuts => Icons.keyboard_outlined,
     SettingsSection.security => Icons.shield_outlined,
     SettingsSection.sync => Icons.sync,
   };
@@ -168,6 +184,9 @@ class SettingsPageState extends State<SettingsPage> {
   _SettingsError? _error;
   final uiFont = TextEditingController();
   final terminalFont = TextEditingController();
+  final shortcutSearch = TextEditingController();
+  ShortcutPlatformFilter _shortcutPlatform = ShortcutPlatformFilter.all;
+  ShortcutScopeFilter _shortcutScope = ShortcutScopeFilter.all;
   final preview = Terminal()
     ..write(
       'salp@workbench:~\$ bash\r\n'
@@ -194,6 +213,7 @@ class SettingsPageState extends State<SettingsPage> {
     terminalFont.text = _appearance.terminalFontFamily ?? '';
     uiFont.addListener(_draftChanged);
     terminalFont.addListener(_draftChanged);
+    shortcutSearch.addListener(_draftChanged);
   }
 
   @override
@@ -296,6 +316,7 @@ class SettingsPageState extends State<SettingsPage> {
     search.dispose();
     uiFont.dispose();
     terminalFont.dispose();
+    shortcutSearch.dispose();
     for (final controller in _scroll.values) {
       controller.dispose();
     }
@@ -421,6 +442,59 @@ class SettingsPageState extends State<SettingsPage> {
   void _setStatusBarHints(bool value) {
     if (_appearance.showStatusBarHints == value) return;
     unawaited(_saveAppearance(_appearance.copyWith(showStatusBarHints: value)));
+  }
+
+  void _setTerminalPreference(AppearanceSettings next) {
+    if (next == _appearance) return;
+    unawaited(_saveAppearance(next));
+  }
+
+  Future<void> _importShellHistory() async {
+    final epoch = authority;
+    final l10n = context.l10n;
+    try {
+      widget.repository.checkAuthority(epoch);
+      final file = await PlatformFiles.pickFile();
+      if (file == null || !mounted) return;
+      final bytes = await readBounded(
+        file.readAsByteStream(),
+        maxBytes: 2 * 1024 * 1024,
+        authorize: () {
+          if (!mounted) throw StateError('Settings closed');
+          widget.repository.checkAuthority(epoch);
+        },
+      );
+      final imported = ShellHistory.parse(utf8.decode(bytes));
+      if (imported.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.themeImportShellHistoryEmpty)),
+        );
+        return;
+      }
+      final merged = ShellHistory.merge(_appearance.shellHistory, imported);
+      final saved = await _saveAppearance(
+        _appearance.copyWith(
+          importShellHistory: true,
+          autocompleteMode:
+              _appearance.autocompleteMode == TerminalAutocomplete.disabled
+              ? TerminalAutocomplete.shellHistory
+              : _appearance.autocompleteMode,
+          shellHistory: merged,
+        ),
+      );
+      if (saved && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.themeImportShellHistoryDone)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.themeImportShellHistoryFailed)),
+        );
+      }
+    }
   }
 
   Future<void> _resetAppearance() async {
@@ -803,6 +877,7 @@ class SettingsPageState extends State<SettingsPage> {
                   SettingsSection.general => _general(),
                   SettingsSection.appearance => _appearanceSection(),
                   SettingsSection.terminal => _terminalSection(),
+                  SettingsSection.shortcuts => _shortcutsSection(),
                   SettingsSection.security => _securitySection(),
                   SettingsSection.sync ||
                   SettingsSection.mcp => const <Widget>[],
@@ -989,6 +1064,7 @@ class SettingsPageState extends State<SettingsPage> {
 
   List<Widget> _appearanceSection() {
     final l10n = context.l10n;
+    final brightness = Theme.of(context).brightness;
     const presetWidth = 144.0;
     final left = <Widget>[
       SettingsGroup(
@@ -996,6 +1072,33 @@ class SettingsPageState extends State<SettingsPage> {
         title: l10n.themeColorPresets,
         description: l10n.themeColorPresetsDescription,
         children: [
+          SettingsRow(
+            label: l10n.themeMode,
+            description: l10n.themeModeDescription,
+            control: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final mode in AppearanceThemeMode.values)
+                  ChoiceChip(
+                    key: Key('theme-mode-${mode.name}'),
+                    label: Text(switch (mode) {
+                      AppearanceThemeMode.light => l10n.themeModeLight,
+                      AppearanceThemeMode.dark => l10n.themeModeDark,
+                      AppearanceThemeMode.system => l10n.themeModeSystem,
+                    }),
+                    selected: _appearance.themeMode == mode,
+                    onSelected: busy
+                        ? null
+                        : (_) => unawaited(
+                            _saveAppearance(
+                              _appearance.copyWith(themeMode: mode),
+                            ),
+                          ),
+                  ),
+              ],
+            ),
+          ),
           Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -1013,7 +1116,10 @@ class SettingsPageState extends State<SettingsPage> {
                           height: 52,
                           margin: const EdgeInsets.only(top: 8, bottom: 8),
                           decoration: BoxDecoration(
-                            color: SalpPalette.forPreset(preset).background,
+                            color: SalpPalette.forPreset(
+                              preset,
+                              brightness: brightness,
+                            ).background,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           padding: const EdgeInsets.all(8),
@@ -1022,8 +1128,10 @@ class SettingsPageState extends State<SettingsPage> {
                               Container(
                                 width: 20,
                                 decoration: BoxDecoration(
-                                  color: SalpPalette.forPreset(preset)
-                                      .surfaceRaised,
+                                  color: SalpPalette.forPreset(
+                                    preset,
+                                    brightness: brightness,
+                                  ).surfaceRaised,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                               ),
@@ -1035,14 +1143,18 @@ class SettingsPageState extends State<SettingsPage> {
                                   children: [
                                     Container(
                                       height: 6,
-                                      color: SalpPalette.forPreset(preset)
-                                          .accent,
+                                      color: SalpPalette.forPreset(
+                                        preset,
+                                        brightness: brightness,
+                                      ).accent,
                                     ),
                                     const SizedBox(height: 6),
                                     Container(
                                       height: 6,
-                                      color: SalpPalette.forPreset(preset)
-                                          .surfaceHigh,
+                                      color: SalpPalette.forPreset(
+                                        preset,
+                                        brightness: brightness,
+                                      ).surfaceHigh,
                                     ),
                                   ],
                                 ),
@@ -1273,6 +1385,165 @@ class SettingsPageState extends State<SettingsPage> {
         ],
       ),
       SettingsGroup(
+        key: _anchors.putIfAbsent('terminal.settings', GlobalKey.new),
+        title: l10n.themeTerminalSettings,
+        description: l10n.themeTerminalSettingsDescription,
+        children: [
+          SettingsRow(
+            label: l10n.themeAutocomplete,
+            description: l10n.themeAutocompleteDescription,
+            control: DropdownButtonFormField<TerminalAutocomplete>(
+              key: Key(
+                'terminal-autocomplete-${_appearance.autocompleteMode.name}',
+              ),
+              initialValue: _appearance.autocompleteMode,
+              isExpanded: true,
+              items: [
+                DropdownMenuItem(
+                  value: TerminalAutocomplete.disabled,
+                  child: Text(l10n.themeAutocompleteDisabled),
+                ),
+                DropdownMenuItem(
+                  value: TerminalAutocomplete.shellHistory,
+                  child: Text(l10n.themeAutocompleteShellHistory),
+                ),
+              ],
+              onChanged: busy || !_appearance.importShellHistory
+                  ? null
+                  : (value) {
+                      if (value != null) {
+                        _setTerminalPreference(
+                          _appearance.copyWith(autocompleteMode: value),
+                        );
+                      }
+                    },
+            ),
+          ),
+          SettingsRow(
+            label: l10n.themeAutoreconnect,
+            description: l10n.themeAutoreconnectDescription,
+            controlWidth: 64,
+            control: Switch(
+              key: const Key('terminal-autoreconnect'),
+              value: _appearance.autoReconnect,
+              onChanged: busy
+                  ? null
+                  : (value) => _setTerminalPreference(
+                      _appearance.copyWith(autoReconnect: value),
+                    ),
+            ),
+          ),
+          SettingsRow(
+            label: l10n.themeImportShellHistory,
+            description: l10n.themeImportShellHistoryDescription,
+            controlWidth: 64,
+            control: Switch(
+              key: const Key('terminal-import-history'),
+              value: _appearance.importShellHistory,
+              onChanged: busy
+                  ? null
+                  : (value) => _setTerminalPreference(
+                      _appearance.copyWith(importShellHistory: value),
+                    ),
+            ),
+          ),
+          if (_appearance.importShellHistory)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                key: const Key('terminal-import-history-button'),
+                onPressed: busy ? null : _importShellHistory,
+                icon: const Icon(Icons.file_open_outlined),
+                label: Text(l10n.themeImportShellHistoryButton),
+              ),
+            ),
+          SettingsRow(
+            label: l10n.themeCopyOnSelect,
+            description: l10n.themeCopyOnSelectDescription,
+            controlWidth: 64,
+            control: Switch(
+              key: const Key('terminal-copy-on-select'),
+              value: _appearance.copyOnSelect,
+              onChanged: busy
+                  ? null
+                  : (value) => _setTerminalPreference(
+                      _appearance.copyWith(copyOnSelect: value),
+                    ),
+            ),
+          ),
+          SettingsRow(
+            label: l10n.themeRightClickPaste,
+            description: l10n.themeRightClickPasteDescription,
+            controlWidth: 64,
+            control: Switch(
+              key: const Key('terminal-right-click-paste'),
+              value: _appearance.rightClickPaste,
+              onChanged: busy
+                  ? null
+                  : (value) => _setTerminalPreference(
+                      _appearance.copyWith(rightClickPaste: value),
+                    ),
+            ),
+          ),
+          SettingsRow(
+            label: l10n.themeBellSound,
+            description: l10n.themeBellSoundDescription,
+            controlWidth: 64,
+            control: Switch(
+              key: const Key('terminal-bell-sound'),
+              value: _appearance.bellSound,
+              onChanged: busy
+                  ? null
+                  : (value) => _setTerminalPreference(
+                      _appearance.copyWith(bellSound: value),
+                    ),
+            ),
+          ),
+          SettingsRow(
+            label: l10n.themeBrightBold,
+            description: l10n.themeBrightBoldDescription,
+            controlWidth: 64,
+            control: Switch(
+              key: const Key('terminal-bright-bold'),
+              value: _appearance.brightBold,
+              onChanged: busy
+                  ? null
+                  : (value) => _setTerminalPreference(
+                      _appearance.copyWith(brightBold: value),
+                    ),
+            ),
+          ),
+          SettingsRow(
+            label: l10n.themeTerminalEmulation,
+            description: l10n.themeTerminalEmulationDescription,
+            control: DropdownButtonFormField<String>(
+              key: Key('terminal-emulation-${_appearance.terminalEmulation}'),
+              initialValue: _appearance.terminalEmulation,
+              isExpanded: true,
+              items: [
+                for (final type in supportedTerminalEmulations)
+                  DropdownMenuItem(value: type, child: Text(type)),
+              ],
+              onChanged: busy
+                  ? null
+                  : (value) {
+                      if (value != null) {
+                        _setTerminalPreference(
+                          _appearance.copyWith(terminalEmulation: value),
+                        );
+                      }
+                    },
+            ),
+          ),
+          if (_appearance.shellHistory.isNotEmpty)
+            Text(
+              '${_appearance.shellHistory.length} · ${l10n.themeAutocompleteShellHistory}',
+              key: const Key('terminal-history-count'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+        ],
+      ),
+      SettingsGroup(
         key: _anchors.putIfAbsent('terminal.shortcuts', GlobalKey.new),
         title: l10n.themeCommonShortcuts,
         description: l10n.themeCommonShortcutsDescription,
@@ -1301,6 +1572,292 @@ class SettingsPageState extends State<SettingsPage> {
       ),
     ];
   }
+
+  String _shortcutPlatformLabel(
+    AppLocalizations l10n,
+    ShortcutPlatformFilter value,
+  ) => switch (value) {
+    ShortcutPlatformFilter.all => l10n.themeShortcutPlatformAll,
+    ShortcutPlatformFilter.pc => l10n.themeShortcutPlatformPc,
+    ShortcutPlatformFilter.apple => l10n.themeShortcutPlatformApple,
+  };
+
+  String _shortcutScopeLabel(
+    AppLocalizations l10n,
+    ShortcutScopeFilter value,
+  ) => switch (value) {
+    ShortcutScopeFilter.all => l10n.themeShortcutScopeAll,
+    ShortcutScopeFilter.workspace => l10n.themeShortcutScopeWorkspace,
+    ShortcutScopeFilter.terminal => l10n.themeShortcutScopeTerminal,
+    ShortcutScopeFilter.files => l10n.themeShortcutScopeFiles,
+    ShortcutScopeFilter.library => l10n.themeShortcutScopeLibrary,
+    ShortcutScopeFilter.palette => l10n.themeShortcutScopePalette,
+  };
+
+  String _shortcutSearchText(String value) =>
+      value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9\u4e00-\u9fff]+'), '');
+
+  List<List<String>> _shortcutSearchChords(ShortcutCatalogEntry entry) =>
+      switch (_shortcutPlatform) {
+        ShortcutPlatformFilter.all => [...entry.pcChords, ...entry.appleChords],
+        ShortcutPlatformFilter.pc => entry.pcChords,
+        ShortcutPlatformFilter.apple => entry.appleChords,
+      };
+
+  bool _shortcutMatches(ShortcutCatalogEntry entry) {
+    if (_shortcutScope != ShortcutScopeFilter.all &&
+        entry.scope != _shortcutScope) {
+      return false;
+    }
+    if (_shortcutPlatform != ShortcutPlatformFilter.all &&
+        entry.chords(_shortcutPlatform).isEmpty) {
+      return false;
+    }
+    final rawQuery = shortcutSearch.text;
+    final terms = rawQuery
+        .toLowerCase()
+        .split(RegExp(r'[^a-z0-9\u4e00-\u9fff]+'))
+        .where((term) => term.isNotEmpty)
+        .toList();
+    if (terms.isEmpty) return true;
+    final keyQuery = _shortcutSearchText(rawQuery);
+    final keySearch =
+        rawQuery.contains('+') &&
+        terms.any(
+          (term) =>
+              term == 'ctrl' ||
+              term == 'cmd' ||
+              term == 'shift' ||
+              term == 'alt' ||
+              term == 'meta',
+        );
+    if (keySearch) {
+      final chordMatches = _shortcutSearchChords(entry)
+          .any((chord) => _shortcutSearchText(chord.join()).contains(keyQuery));
+      final aliasMatches = entry.aliases.any(
+        (alias) => _shortcutSearchText(alias).contains(keyQuery),
+      );
+      return chordMatches || aliasMatches;
+    }
+    final text = _shortcutSearchText(
+      '${entry.group} ${entry.action} ${entry.chords(_shortcutPlatform).expand((chord) => chord).join(' ')} ${entry.aliases.join(' ')}',
+    );
+    return terms.every((term) => text.contains(_shortcutSearchText(term)));
+  }
+
+  Widget _shortcutKeys(AppLocalizations l10n, ShortcutCatalogEntry entry) {
+    final showPlatformLabels = _shortcutPlatform == ShortcutPlatformFilter.all;
+    final platforms = _shortcutPlatform == ShortcutPlatformFilter.apple
+        ? [ShortcutPlatformFilter.apple]
+        : _shortcutPlatform == ShortcutPlatformFilter.pc
+        ? [ShortcutPlatformFilter.pc]
+        : [ShortcutPlatformFilter.pc, ShortcutPlatformFilter.apple];
+    return Wrap(
+      spacing: 12,
+      runSpacing: 6,
+      children: [
+        for (final platform in platforms)
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (showPlatformLabels)
+                Text(
+                  platform == ShortcutPlatformFilter.apple ? '⌘' : 'PC',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              for (var i = 0; i < entry.chords(platform).length; i++) ...[
+                if (i > 0)
+                  Text(
+                    '/',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                _shortcutChord(entry.chords(platform)[i]),
+              ],
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _shortcutChord(List<String> keys) => Wrap(
+    spacing: 3,
+    children: [
+      for (final key in keys)
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: Theme.of(context).colorScheme.outline),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            child: Text(key, style: Theme.of(context).textTheme.labelSmall),
+          ),
+        ),
+    ],
+  );
+
+  List<Widget> _shortcutsSection() {
+    final l10n = context.l10n;
+    final entries = shortcutCatalog(l10n).where(_shortcutMatches).toList();
+    final grouped = <String, List<ShortcutCatalogEntry>>{};
+    for (final entry in entries) {
+      grouped.putIfAbsent(entry.group, () => []).add(entry);
+    }
+    return [
+      SettingsGroup(
+        key: _anchors.putIfAbsent('shortcuts.table', GlobalKey.new),
+        title: l10n.themeSectionShortcuts,
+        description: l10n.themeShortcutPageDescription,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked = constraints.maxWidth < 560;
+              final searchField = TextField(
+                key: const Key('shortcuts-search'),
+                controller: shortcutSearch,
+                decoration: InputDecoration(
+                  hintText: l10n.themeShortcutSearchHint,
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: shortcutSearch.text.isEmpty
+                      ? null
+                      : IconButton(
+                          key: const Key('shortcuts-clear'),
+                          tooltip: l10n.themeShortcutClearSearch,
+                          onPressed: () {
+                            shortcutSearch.clear();
+                            setState(() {});
+                          },
+                          icon: const Icon(Icons.clear),
+                        ),
+                ),
+                onChanged: (_) => setState(() {}),
+              );
+              final filters = Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  SizedBox(
+                    key: const Key('shortcuts-platform'),
+                    width: stacked ? constraints.maxWidth : 168,
+                    child: DropdownButtonFormField<ShortcutPlatformFilter>(
+                      initialValue: _shortcutPlatform,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: l10n.themeShortcutPlatform,
+                      ),
+                      items: [
+                        for (final value in ShortcutPlatformFilter.values)
+                          DropdownMenuItem(
+                            value: value,
+                            child: Text(_shortcutPlatformLabel(l10n, value)),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _shortcutPlatform = value);
+                      },
+                    ),
+                  ),
+                  SizedBox(
+                    key: const Key('shortcuts-scope'),
+                    width: stacked ? constraints.maxWidth : 168,
+                    child: DropdownButtonFormField<ShortcutScopeFilter>(
+                      initialValue: _shortcutScope,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: l10n.themeShortcutScope,
+                      ),
+                      items: [
+                        for (final value in ShortcutScopeFilter.values)
+                          DropdownMenuItem(
+                            value: value,
+                            child: Text(_shortcutScopeLabel(l10n, value)),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _shortcutScope = value);
+                      },
+                    ),
+                  ),
+                ],
+              );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [searchField, const SizedBox(height: 12), filters],
+              );
+            },
+          ),
+          if (entries.isEmpty)
+            Padding(
+              key: const Key('shortcuts-empty'),
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                l10n.themeShortcutNoMatches,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            )
+          else
+            for (final group in grouped.entries)
+              _shortcutGroup(l10n, group.key, group.value),
+        ],
+      ),
+    ];
+  }
+
+  Widget _shortcutGroup(
+    AppLocalizations l10n,
+    String title,
+    List<ShortcutCatalogEntry> entries,
+  ) => Column(
+    key: ValueKey('shortcut-group-${entries.first.scope.name}'),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+      ),
+      for (final entry in entries)
+        Padding(
+          key: ValueKey('shortcut-${entry.id}'),
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked = constraints.maxWidth < 560;
+              final keys = _shortcutKeys(l10n, entry);
+              final action = Text(
+                entry.action,
+                key: ValueKey('shortcut-action-${entry.id}'),
+              );
+              if (stacked) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [action, const SizedBox(height: 8), keys],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: action),
+                  const SizedBox(width: 16),
+                  SizedBox(width: 300, child: keys),
+                ],
+              );
+            },
+          ),
+        ),
+    ],
+  );
 
   Future<void> _setCloseToTray(bool value) async {
     await _securityWrite(

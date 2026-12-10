@@ -88,6 +88,9 @@ class _SyncRestoreDialogState extends State<SyncRestoreDialog> {
       if (value is Map && value['host'] is Map) {
         return l10n.auxRestoreHost('${value['host']['name']}');
       }
+      if (value is Map && value['sshKey'] is Map) {
+        return '${l10n.keyLibrarySaved}: ${value['sshKey']['name']}';
+      }
       return l10n.auxRestoreSnippet(key.substring('snippet:'.length));
     }
 

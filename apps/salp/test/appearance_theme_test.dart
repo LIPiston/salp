@@ -102,10 +102,7 @@ void main() {
         AppearanceSettings.fromJson(const <String, Object?>{}).language,
         AppearanceSettings.systemLanguage,
       );
-      expect(
-        AppearanceSettings.fromJson({'language': 'zh'}).language,
-        'zh',
-      );
+      expect(AppearanceSettings.fromJson({'language': 'zh'}).language, 'zh');
       expect(
         AppearanceSettings.fromJson({'language': 'fr'}).language,
         AppearanceSettings.systemLanguage,
@@ -118,25 +115,31 @@ void main() {
 
     test('every preset keeps text and enabled input edges legible', () {
       for (final preset in AppearancePreset.values) {
-        final theme = salpTheme(appearance: AppearanceSettings(preset: preset));
-        final colors = theme.colorScheme;
-        final input = theme.inputDecorationTheme;
-        final border = (input.enabledBorder! as OutlineInputBorder).borderSide;
-        expect(
-          _contrastRatio(border.color, input.fillColor!),
-          greaterThanOrEqualTo(3.0),
-          reason: '$preset input border vs fill',
-        );
-        expect(
-          _contrastRatio(border.color, theme.scaffoldBackgroundColor),
-          greaterThanOrEqualTo(3.0),
-          reason: '$preset input border vs scaffold',
-        );
-        expect(
-          _contrastRatio(colors.onSurface, colors.surface),
-          greaterThanOrEqualTo(4.5),
-          reason: '$preset body text vs surface',
-        );
+        for (final brightness in Brightness.values) {
+          final theme = salpTheme(
+            appearance: AppearanceSettings(preset: preset),
+            brightness: brightness,
+          );
+          final colors = theme.colorScheme;
+          final input = theme.inputDecorationTheme;
+          final border =
+              (input.enabledBorder! as OutlineInputBorder).borderSide;
+          expect(
+            _contrastRatio(border.color, input.fillColor!),
+            greaterThanOrEqualTo(3.0),
+            reason: '$preset $brightness input border vs fill',
+          );
+          expect(
+            _contrastRatio(border.color, theme.scaffoldBackgroundColor),
+            greaterThanOrEqualTo(3.0),
+            reason: '$preset $brightness input border vs scaffold',
+          );
+          expect(
+            _contrastRatio(colors.onSurface, colors.surface),
+            greaterThanOrEqualTo(4.5),
+            reason: '$preset $brightness body text vs surface',
+          );
+        }
       }
     });
 

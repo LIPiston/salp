@@ -119,11 +119,10 @@ void main() {
       expect(record.stdout, 'command-out');
       expect(record.stderr, 'command-err');
       expect(record.exitCode, 7);
-      expect(record.framed(), contains('AI #1 · fixture'));
-      expect(
-        visible.single.terminal.buffer.getText(),
-        isNot(contains('command-out')),
-      );
+      expect(record.framed(), contains('fixture #1 · fixture'));
+      final terminalText = visible.single.terminal.buffer.getText();
+      expect(terminalText.split('\n'), containsAll(['command-out', 'command-err']));
+      expect(terminalText, isNot(contains('╭─ fixture')));
 
       expect(approvals, hasLength(1));
       // Polling a running process must not advance past bytes not received.

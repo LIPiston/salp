@@ -13,15 +13,23 @@ class QuickSwitchItem {
     required this.icon,
     required this.onActivate,
     this.keywords = '',
+    this.group = '',
   });
-  final String title, subtitle, keywords;
+  final String title, subtitle, keywords, group;
   final IconData icon;
   final VoidCallback onActivate;
 }
 
 class QuickSwitchDialog extends StatefulWidget {
-  const QuickSwitchDialog({super.key, required this.items});
+  const QuickSwitchDialog({
+    super.key,
+    required this.items,
+    this.title,
+    this.searchHint,
+    this.emptyMessage,
+  });
   final List<QuickSwitchItem> items;
+  final String? title, searchHint, emptyMessage;
 
   @override
   State<QuickSwitchDialog> createState() => _QuickSwitchDialogState();
@@ -48,15 +56,27 @@ class _QuickSwitchDialogState extends State<QuickSwitchDialog> {
   }
 
   double get _rowHeight =>
-      math.max(76, MediaQuery.textScalerOf(context).scale(16) * 3 + 24);
+      math.max(60, MediaQuery.textScalerOf(context).scale(16) * 2 + 20);
+
+  bool _startsGroup(List<QuickSwitchItem> results, int index) =>
+      results[index].group.isNotEmpty &&
+      (index == 0 || results[index - 1].group != results[index].group);
+
+  double _headerHeight(List<QuickSwitchItem> results, int index) =>
+      _startsGroup(results, index)
+      ? MediaQuery.textScalerOf(context).scale(12) + 16
+      : 0;
 
   void _move(int delta) {
     final results = _results;
     if (results.isEmpty) return;
     setState(() => _selected = (_selected + delta) % results.length);
     if (_scroll.hasClients) {
-      final top = _selected * _rowHeight;
-      final bottom = top + _rowHeight;
+      var top = 0.0;
+      for (var index = 0; index < _selected; index++) {
+        top += _rowHeight + _headerHeight(results, index);
+      }
+      final bottom = top + _headerHeight(results, _selected) + _rowHeight;
       if (top < _scroll.offset) {
         _scroll.jumpTo(top);
       } else if (bottom > _scroll.offset + _scroll.position.viewportDimension) {
@@ -84,7 +104,7 @@ class _QuickSwitchDialogState extends State<QuickSwitchDialog> {
       insetPadding: const EdgeInsets.all(16),
       child: SizedBox(
         width: 640,
-        height: math.min(600, MediaQuery.sizeOf(context).height * .78),
+        height: math.min(560, MediaQuery.sizeOf(context).height * .78),
         child: CallbackShortcuts(
           bindings: {
             const SingleActivator(LogicalKeyboardKey.enter): _activate,
@@ -102,8 +122,8 @@ class _QuickSwitchDialogState extends State<QuickSwitchDialog> {
                   children: [
                     Expanded(
                       child: Text(
-                        l10n.auxQuickSwitchTitle,
-                        style: theme.textTheme.titleLarge,
+                        widget.title ?? l10n.auxQuickSwitchTitle,
+                        style: theme.textTheme.titleSmall,
                       ),
                     ),
                     IconButton(
@@ -128,7 +148,7 @@ class _QuickSwitchDialogState extends State<QuickSwitchDialog> {
                   },
                   onSubmitted: (_) => _activate(),
                   decoration: InputDecoration(
-                    hintText: l10n.auxQuickSwitchSearch,
+                    hintText: widget.searchHint ?? l10n.auxQuickSwitchSearch,
                     prefixIcon: const Icon(Icons.search),
                   ),
                 ),
@@ -136,35 +156,72 @@ class _QuickSwitchDialogState extends State<QuickSwitchDialog> {
               const SizedBox(height: 12),
               Expanded(
                 child: results.isEmpty
-                    ? Center(child: Text(l10n.auxQuickSwitchNoMatches))
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Text(
+                            widget.emptyMessage ?? l10n.auxQuickSwitchNoMatches,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      )
                     : ListView.builder(
                         controller: _scroll,
                         itemCount: results.length,
-                        itemExtent: _rowHeight,
                         itemBuilder: (context, index) {
                           final item = results[index];
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: ListTile(
-                              key: Key('quick-switch-result-$index'),
-                              selected: index == _selected,
-                              selectedTileColor:
-                                  theme.colorScheme.secondaryContainer,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              leading: Icon(item.icon),
-                              title: Text(
-                                item.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                item.subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              onTap: () => Navigator.of(context).pop(item),
+                          return SizedBox(
+                            height: _rowHeight + _headerHeight(results, index),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (_startsGroup(results, index))
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                      vertical: 8,
+                                    ),
+                                    child: Text(
+                                      item.group,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        height: 1,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    child: ListTile(
+                                      key: Key('quick-switch-result-$index'),
+                                      selected: index == _selected,
+                                      dense: true,
+                                      selectedTileColor:
+                                          theme.colorScheme.secondaryContainer,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      leading: Icon(item.icon),
+                                      title: Text(
+                                        item.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      subtitle: Text(
+                                        item.subtitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      onTap: () =>
+                                          Navigator.of(context).pop(item),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           );
                         },

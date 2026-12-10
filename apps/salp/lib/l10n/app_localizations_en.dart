@@ -15,6 +15,59 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appName => 'salp';
 
   @override
+  String get filesAssociations => 'File associations';
+
+  @override
+  String get filesAssociationsNote =>
+      'Choose a local application for each file extension. Double-click or Open uses the association; unmatched files keep the text preview. Remote files are downloaded to the local folder first. Changes in another application are not uploaded automatically. These settings stay on this device.';
+
+  @override
+  String get filesAssociationsEmpty =>
+      'No associations yet. Add one to open files in your preferred application.';
+
+  @override
+  String get filesAssociationAdd => 'Application association';
+
+  @override
+  String get filesAssociationExtension => 'File extension';
+
+  @override
+  String get filesAssociationApplication => 'Application executable';
+
+  @override
+  String get filesAssociationChoose => 'Choose application executable';
+
+  @override
+  String get filesAssociationArguments => 'Arguments · one per line';
+
+  @override
+  String filesAssociationArgumentsHint(String file) {
+    return 'Use $file on its own line for the file path, or leave it out to append the path. Spaces are preserved; do not add shell quotes. Compound extensions such as .tar.gz are supported.';
+  }
+
+  @override
+  String get filesAssociationInvalid =>
+      'Enter an extension such as .txt and an application executable. Use at most 64 arguments.';
+
+  @override
+  String get filesAssociationSaveFailed =>
+      'Could not save the association. Your input and previous settings are kept; try again.';
+
+  @override
+  String get filesAssociationOpenFailed =>
+      'Could not open the application. Check its path and arguments in File associations. The local file is kept; you can retry or use Text preview.';
+
+  @override
+  String get filesAssociationOpened => 'Sent to the associated application';
+
+  @override
+  String get filesAssociationDownloading =>
+      'Downloading to the local folder before opening…';
+
+  @override
+  String get filesTextPreview => 'Text preview';
+
+  @override
   String get appRetry => 'Retry';
 
   @override
@@ -2621,6 +2674,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeSectionTerminal => 'Terminal';
 
   @override
+  String get themeSectionShortcuts => 'Shortcuts';
+
+  @override
   String get themeSectionSecurity => 'Security';
 
   @override
@@ -2664,6 +2720,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get themeSearchTerminal =>
       'terminal font size output highlighting shortcuts';
+
+  @override
+  String get themeSearchShortcuts =>
+      'shortcuts keyboard hotkeys keys terminal files workspace library command palette copy paste search refresh navigation';
 
   @override
   String get themeSearchSecurity =>
@@ -2877,6 +2937,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Appearance preferences are stored only on this device.';
 
   @override
+  String get themeMode => 'Interface theme';
+
+  @override
+  String get themeModeDescription =>
+      'Changes the app interface. Terminals keep the selected palette.';
+
+  @override
+  String get themeModeLight => 'Light';
+
+  @override
+  String get themeModeDark => 'Dark';
+
+  @override
+  String get themeModeSystem => 'System';
+
+  @override
   String get themePresetGraphiteTeal => 'Graphite teal';
 
   @override
@@ -2948,6 +3024,245 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeEditHighlightRules => 'Edit highlighting rules';
+
+  @override
+  String get themeTerminalSettings => 'Terminal settings';
+
+  @override
+  String get themeTerminalSettingsDescription =>
+      'Keep terminal input and reconnect behavior close to the active shell.';
+
+  @override
+  String get themeAutocomplete => 'Autocomplete (beta)';
+
+  @override
+  String get themeAutocompleteDescription =>
+      'Show imported local shell-history commands on demand. Selecting one inserts text only; it never runs a command.';
+
+  @override
+  String get themeAutocompleteDisabled => 'Disabled';
+
+  @override
+  String get themeAutocompleteShellHistory => 'Shell history';
+
+  @override
+  String get themeAutoreconnect => 'Autoreconnect';
+
+  @override
+  String get themeAutoreconnectDescription =>
+      'Retry SSH and Mosh sessions with bounded backoff after an unexpected disconnect.';
+
+  @override
+  String get themeImportShellHistory => 'Import shell history';
+
+  @override
+  String get themeImportShellHistoryDescription =>
+      'Store a bounded, encrypted local copy of a user-selected Bash or Zsh history file.';
+
+  @override
+  String get themeImportShellHistoryButton => 'Choose history file';
+
+  @override
+  String get themeImportShellHistoryEmpty =>
+      'No usable commands were found in that file.';
+
+  @override
+  String get themeImportShellHistoryFailed =>
+      'Shell history could not be imported.';
+
+  @override
+  String get themeCopyOnSelect => 'Select text to copy';
+
+  @override
+  String get themeCopyOnSelectDescription =>
+      'Copy a terminal selection immediately when it is completed.';
+
+  @override
+  String get themeRightClickPaste => 'Right click to paste';
+
+  @override
+  String get themeRightClickPasteDescription =>
+      'Paste clipboard text directly on a terminal right click.';
+
+  @override
+  String get themeBellSound => 'Bell sound';
+
+  @override
+  String get themeBellSoundDescription =>
+      'Play the platform alert sound when the shell rings the terminal bell.';
+
+  @override
+  String get themeBrightBold => 'Use bright colours for bold text';
+
+  @override
+  String get themeBrightBoldDescription =>
+      'Render ANSI bold colours with the bright variant.';
+
+  @override
+  String get themeTerminalEmulation => 'Terminal emulation type';
+
+  @override
+  String get themeTerminalEmulationDescription =>
+      'Advertise this terminal type to SSH PTY sessions.';
+
+  @override
+  String get themeAutocompleteShortcut => 'Ctrl + Space';
+
+  @override
+  String get themeAutocompleteTitle => 'Shell history suggestions';
+
+  @override
+  String get themeAutocompleteSearchHint => 'Filter commands';
+
+  @override
+  String get themeAutocompleteInsert => 'Insert';
+
+  @override
+  String get themeAutocompleteNoHistory =>
+      'Import shell history to see suggestions.';
+
+  @override
+  String get themeImportShellHistoryDone => 'Shell history imported.';
+
+  @override
+  String get themeShortcutPageDescription =>
+      'Search actions, keys, and the surface where each shortcut is active. Text fields and terminals keep their own input rules.';
+
+  @override
+  String get themeShortcutSearchHint => 'Search shortcuts';
+
+  @override
+  String get themeShortcutClearSearch => 'Clear shortcut search';
+
+  @override
+  String get themeShortcutPlatform => 'Platform';
+
+  @override
+  String get themeShortcutPlatformAll => 'All platforms';
+
+  @override
+  String get themeShortcutPlatformPc => 'PC';
+
+  @override
+  String get themeShortcutPlatformApple => 'macOS / iOS';
+
+  @override
+  String get themeShortcutScope => 'Active in';
+
+  @override
+  String get themeShortcutScopeAll => 'All surfaces';
+
+  @override
+  String get themeShortcutScopeWorkspace => 'Workspace';
+
+  @override
+  String get themeShortcutScopeTerminal => 'Terminal';
+
+  @override
+  String get themeShortcutScopeFiles => 'Files';
+
+  @override
+  String get themeShortcutScopeLibrary => 'Hosts';
+
+  @override
+  String get themeShortcutScopePalette => 'Command palette';
+
+  @override
+  String get themeShortcutGroupWorkspace => 'Workspace';
+
+  @override
+  String get themeShortcutGroupTerminal => 'Terminal';
+
+  @override
+  String get themeShortcutGroupFiles => 'Files';
+
+  @override
+  String get themeShortcutGroupLibrary => 'Hosts';
+
+  @override
+  String get themeShortcutGroupPalette => 'Command palette';
+
+  @override
+  String get themeShortcutActionQuickSwitch =>
+      'Open quick switch outside a terminal';
+
+  @override
+  String get themeShortcutActionQuickSwitchGlobal =>
+      'Open quick switch from any workspace surface';
+
+  @override
+  String get themeShortcutActionTabs => 'Move to the previous or next tab';
+
+  @override
+  String get themeShortcutActionCopy => 'Copy terminal selection';
+
+  @override
+  String get themeShortcutActionPaste => 'Paste into the terminal';
+
+  @override
+  String get themeShortcutActionSelectAll => 'Select all terminal output';
+
+  @override
+  String get themeShortcutActionPasteInsert => 'Paste into the terminal';
+
+  @override
+  String get themeShortcutActionSearch => 'Open terminal output search';
+
+  @override
+  String get themeShortcutActionSearchNext => 'Move to the next terminal match';
+
+  @override
+  String get themeShortcutActionSearchPrevious =>
+      'Move to the previous terminal match';
+
+  @override
+  String get themeShortcutActionSearchClose => 'Close terminal search';
+
+  @override
+  String get themeShortcutActionFilesFilter => 'Filter the current file pane';
+
+  @override
+  String get themeShortcutActionFilesGoTo =>
+      'Go to the current file pane\'s folder';
+
+  @override
+  String get themeShortcutActionFilesRefresh => 'Refresh the current file pane';
+
+  @override
+  String get themeShortcutActionFilesBack => 'Go back in the file pane';
+
+  @override
+  String get themeShortcutActionFilesForward => 'Go forward in the file pane';
+
+  @override
+  String get themeShortcutActionFilesParent => 'Open the parent folder';
+
+  @override
+  String get themeShortcutActionFilesOpen => 'Open the focused file or folder';
+
+  @override
+  String get themeShortcutActionFilesClear =>
+      'Clear the file filter or leave the file pane';
+
+  @override
+  String get themeShortcutActionLibraryOpen => 'Open the focused host';
+
+  @override
+  String get themeShortcutActionLibrarySelect => 'Select the focused host';
+
+  @override
+  String get themeShortcutActionPaletteMove =>
+      'Move through command palette results';
+
+  @override
+  String get themeShortcutActionPaletteAccept =>
+      'Open the selected command palette result';
+
+  @override
+  String get themeShortcutActionPaletteClose => 'Close the command palette';
+
+  @override
+  String get themeShortcutNoMatches => 'No shortcuts match this search';
 
   @override
   String get themeCommonShortcuts => 'Common shortcuts';
@@ -3234,7 +3549,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolsScriptsDescription =>
-      'Backed by existing snippets; saving and pasting are explicit actions and nothing runs automatically.';
+      'Save reusable commands and paste them into one selected terminal.';
+
+  @override
+  String get scriptNew => 'New script';
+
+  @override
+  String get scriptEdit => 'Edit script';
+
+  @override
+  String get scriptDiscard => 'Discard unsaved script?';
+
+  @override
+  String get scriptDiscardNote =>
+      'Your changes have not been saved. Cancel to keep editing, or confirm to discard them.';
+
+  @override
+  String scriptDeleteNote(String name) {
+    return 'Delete $name? Only this saved script is removed; connected terminals are unchanged.';
+  }
+
+  @override
+  String get scriptNameExists =>
+      'This name already exists. Choose another name.';
+
+  @override
+  String get scriptChanged =>
+      'This script changed or was deleted. Reopen it before saving.';
 
   @override
   String toolsScriptsCount(int count) {
@@ -3265,6 +3606,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolsLogsDeleteFailed => 'Delete failed';
 
   @override
+  String get toolsLogsSaveFailed => 'Could not save the log bookmark';
+
+  @override
+  String get toolsLogsExportFailed => 'Could not export the log';
+
+  @override
+  String get toolsLogsCommentFailed =>
+      'Could not save the comment. Your text is kept; try again.';
+
+  @override
+  String get toolsLogsCommentTooLong =>
+      'Comments can contain up to 2000 characters.';
+
+  @override
+  String get toolsLogsCommentLimit =>
+      'The local comment limit has been reached. Remove comments you no longer need.';
+
+  @override
   String get toolsLogsBack => 'Back to list';
 
   @override
@@ -3280,7 +3639,84 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolsLogsSettings => 'Log settings';
 
   @override
+  String get toolsLogsCompactEnabled =>
+      'New connections are recorded automatically. Logs may contain secrets.';
+
+  @override
+  String get toolsLogsCompactDisabled =>
+      'Automatic recording is off. Existing logs may contain secrets.';
+
+  @override
   String get toolsLogsEmpty => 'No local logs';
+
+  @override
+  String get toolsLogsAll => 'All';
+
+  @override
+  String get toolsLogsSavedFilter => 'Saved';
+
+  @override
+  String get toolsLogsSavedOnly => 'Saved only';
+
+  @override
+  String get toolsLogsSave => 'Save log';
+
+  @override
+  String get toolsLogsUnsave => 'Remove from saved logs';
+
+  @override
+  String get toolsLogsExport => 'Export log';
+
+  @override
+  String get toolsLogsExported => 'Log exported';
+
+  @override
+  String get toolsLogsReadable => 'Readable text';
+
+  @override
+  String get toolsLogsRaw => 'Raw records';
+
+  @override
+  String get toolsLogsComment => 'Local comment';
+
+  @override
+  String get toolsLogsCommentHint =>
+      'Record findings, reasons for a change or follow-up work';
+
+  @override
+  String get toolsLogsCommentNote =>
+      'Comments are encrypted on this device and not synced. Original records and exported output stay unchanged. Clear the text and save to remove a comment.';
+
+  @override
+  String get toolsLogsReadableNote =>
+      'Terminal text · 120 columns · Last 10,000 screen lines · Export keeps the original output';
+
+  @override
+  String get toolsLogsRawNote =>
+      'Original output with record timestamps · Export omits timestamps';
+
+  @override
+  String get toolsLogsReplay => 'Replay';
+
+  @override
+  String get toolsLogsReplayNote =>
+      'Text by record time · 120 columns · Last 10,000 screen lines · Original viewport not recorded';
+
+  @override
+  String get toolsLogsReplayUnavailable =>
+      'This log is empty or has no valid timestamps. Use readable text or raw records.';
+
+  @override
+  String get toolsLogsReplayPlay => 'Play';
+
+  @override
+  String get toolsLogsReplayPause => 'Pause';
+
+  @override
+  String get toolsLogsReplayRestart => 'Back to start';
+
+  @override
+  String get toolsLogsReplaySpeed => 'Playback speed';
 
   @override
   String toolsLogsRowMeta(String status, String size, String time) {
@@ -3306,7 +3742,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolsLogsFilesNote =>
-      'The file list does not attach host, user or comment metadata; reading content still requires the existing log-view sensitive authentication.';
+      'Session details are encrypted snapshots from log creation. Legacy logs have no session details. Logs stay on this device and are not synced.';
+
+  @override
+  String get toolsLogsSearch => 'Search hosts, users, logs or comments';
+
+  @override
+  String get toolsLogsDateFilter => 'Date';
+
+  @override
+  String get toolsLogsAllDates => 'All dates';
+
+  @override
+  String get toolsLogsToday => 'Today';
+
+  @override
+  String get toolsLogsWeek => 'Last 7 days';
+
+  @override
+  String get toolsLogsMonth => 'Last 30 days';
+
+  @override
+  String get toolsLogsNoMatch => 'No matching logs';
+
+  @override
+  String get toolsLogsLegacy => 'Legacy log';
+
+  @override
+  String get toolsLogsMetadataFailed => 'Details unreadable';
+
+  @override
+  String get toolsLogsUser => 'User';
+
+  @override
+  String get toolsLogsHost => 'Host / session';
+
+  @override
+  String get toolsLogsStatus => 'Status / size';
+
+  @override
+  String get toolsLogsRefresh => 'Refresh logs';
 
   @override
   String get toolsAuditTitle => 'Local MCP audit';
@@ -3498,7 +3973,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolsKnownDescription =>
-      'Shows endpoints, algorithms and SHA256 fingerprints; removal needs confirmation and public fingerprints can be copied.';
+      'Manage the SSH server fingerprints trusted on this device.';
 
   @override
   String toolsKnownCount(int count) {
@@ -3513,7 +3988,96 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolsKnownNote =>
-      'A key change blocks the connection until it is verified again. Removal asks for confirmation; there is no import.';
+      'A changed server key requires verification. Trust records only affect future connections and stay on this device.';
+
+  @override
+  String get knownImport => 'Import known_hosts';
+
+  @override
+  String get knownImportPreview => 'Import preview';
+
+  @override
+  String get knownImportNote =>
+      'Select the server keys you have verified. Existing trust is kept unless you select its replacement. One key per endpoint can be stored.';
+
+  @override
+  String get knownImportFailed =>
+      'Could not read known_hosts. Choose a UTF-8 file up to 2 MiB (maximum 20,000 lines).';
+
+  @override
+  String get knownImportChanged =>
+      'Trust records changed after this preview. Reopen the file and review again; nothing was imported.';
+
+  @override
+  String get knownImportApply => 'Import selected';
+
+  @override
+  String get knownImportNew => 'New trust';
+
+  @override
+  String get knownImportSame => 'Already trusted';
+
+  @override
+  String get knownImportConflict => 'Different key · kept by default';
+
+  @override
+  String get knownImportCurrent => 'Current fingerprint';
+
+  @override
+  String get knownImportIncoming => 'Imported fingerprint';
+
+  @override
+  String get knownImportReplaceTitle => 'Replace selected host trust?';
+
+  @override
+  String get knownImportReplaceBody =>
+      'The selected keys differ from the currently trusted fingerprints. Verify the imported fingerprints with the server administrator before replacing them. Only future connections are affected.';
+
+  @override
+  String get knownImportDone => 'Selected host trust imported';
+
+  @override
+  String knownImportSummary(int count, int skipped) {
+    return '$count keys · $skipped skipped';
+  }
+
+  @override
+  String get knownImportSkipped => 'Skipped lines';
+
+  @override
+  String knownImportLine(int line, String reason) {
+    return 'Line $line: $reason';
+  }
+
+  @override
+  String get knownImportComment => 'Comment';
+
+  @override
+  String get knownImportPattern =>
+      'Hashed name, wildcard or negation is not supported';
+
+  @override
+  String get knownImportMarker =>
+      'Certificate/revocation markers are not supported';
+
+  @override
+  String get knownImportInvalid =>
+      'Invalid endpoint or unsupported/malformed public key';
+
+  @override
+  String get knownImportDuplicate => 'Duplicate key';
+
+  @override
+  String get knownDetails => 'Host trust details';
+
+  @override
+  String get knownDetailsEndpoint => 'Endpoint';
+
+  @override
+  String get knownDetailsAlgorithm => 'Key type';
+
+  @override
+  String get knownDetailsFingerprint => 'SHA256 fingerprint';
 
   @override
   String get toolsKnownSearch => 'Search endpoint, algorithm or fingerprint';
@@ -4293,6 +4857,298 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workspaceSearchHostsHint => 'Search hosts';
+
+  @override
+  String get workspaceHostSearchConnect =>
+      'Find a host or enter ssh user@hostname…';
+
+  @override
+  String get workspaceHostSort => 'Sort hosts';
+
+  @override
+  String get workspaceHostGrid => 'Grid view';
+
+  @override
+  String get workspaceHostList => 'List view';
+
+  @override
+  String get workspaceSftpTitle => 'SFTP';
+
+  @override
+  String get workspaceSftpChooseHost => 'Select a host for file transfer';
+
+  @override
+  String get workspaceSwitchSessions => 'Open sessions';
+
+  @override
+  String get workspaceSwitchNavigation => 'Go to';
+
+  @override
+  String get workspaceSwitchActions => 'Quick actions';
+
+  @override
+  String get keyLibraryGenerate => 'Generate key pair';
+
+  @override
+  String get keyLibraryAlgorithm => 'Key type';
+
+  @override
+  String get keyLibraryGenerateNote =>
+      'Generate locally and save in the encrypted vault. Add the public key to your server’s authorized_keys before connecting.';
+
+  @override
+  String get keyLibraryGenerateFailed =>
+      'Could not generate the key pair. Please try again.';
+
+  @override
+  String get keyLibraryGenerating => 'Generating and saving…';
+
+  @override
+  String get keyLibraryGenerateSave => 'Generate and save';
+
+  @override
+  String get keyLibraryCopyPublic => 'Copy public key';
+
+  @override
+  String get keyLibraryPublicCopied => 'Public key copied';
+
+  @override
+  String get keyLibraryNew => 'New key';
+
+  @override
+  String get keyLibraryImport => 'Import key file';
+
+  @override
+  String get keyLibraryEdit => 'Key details';
+
+  @override
+  String get keyLibraryLegacy => 'Host credentials';
+
+  @override
+  String get keyLibrarySaved => 'Saved keys';
+
+  @override
+  String get keyLibraryEmpty => 'Keep your SSH keys in one place';
+
+  @override
+  String get keyLibraryNote =>
+      'Keys are encrypted in your vault and can be reused by multiple hosts. When vault sync is enabled, keys sync with their host references. Update other clients before syncing.';
+
+  @override
+  String get keyLibraryName => 'Label';
+
+  @override
+  String get keyLibraryPrivate => 'Private key';
+
+  @override
+  String get keyLibraryReplace => 'Replacement private key (optional)';
+
+  @override
+  String get keyLibraryReplaceNote =>
+      'Leave the private key empty to keep the saved key and passphrase. Pasting or importing a new key replaces both.';
+
+  @override
+  String get keyLibraryPublic => 'Public key';
+
+  @override
+  String get keyLibraryReferences => 'Host references';
+
+  @override
+  String get keyLibraryNoReferences => 'Not used by any hosts yet';
+
+  @override
+  String get keyLibraryChoose => 'Saved SSH key';
+
+  @override
+  String get keyLibraryNone => 'No saved key';
+
+  @override
+  String get keyLibraryInvalid =>
+      'Enter a label and one valid SSH private key with its correct passphrase (maximum 1 MiB).';
+
+  @override
+  String get keyLibraryMissing =>
+      'The referenced SSH key is missing or conflicts with another authentication method. Select a valid key again.';
+
+  @override
+  String get keyLibraryChanged =>
+      'This key changed or was deleted. Reopen it before saving.';
+
+  @override
+  String get keyLibraryInUse =>
+      'This key is used by hosts. Remove their references before deleting it.';
+
+  @override
+  String get keyLibraryDelete => 'Delete key?';
+
+  @override
+  String get keyLibraryDeleteNote =>
+      'This removes the saved key from your vault. This action cannot be undone.';
+
+  @override
+  String get keyLibraryDiscard => 'Discard key changes?';
+
+  @override
+  String get keyLibraryDiscardNote => 'Your unsaved key changes will be lost.';
+
+  @override
+  String get keyLibraryImportFailed =>
+      'Unable to read the key file. Choose a UTF-8 private key file smaller than 1 MiB.';
+
+  @override
+  String get forwardingRuleNew => 'New forwarding';
+
+  @override
+  String get forwardingWizardType => 'Select forwarding type';
+
+  @override
+  String get forwardingWizardHost => 'Label and SSH host';
+
+  @override
+  String get forwardingWizardPorts => 'Ports and destination';
+
+  @override
+  String get forwardingWizardReview => 'Review forwarding rule';
+
+  @override
+  String get forwardingWizardContinue => 'Continue';
+
+  @override
+  String get forwardingWizardBack => 'Back';
+
+  @override
+  String get forwardingWizardSkip => 'Skip wizard';
+
+  @override
+  String get forwardingWizardOpen => 'Open port forwarding wizard';
+
+  @override
+  String get forwardingWizardDevice => 'This device';
+
+  @override
+  String get forwardingWizardDestination => 'Destination';
+
+  @override
+  String get forwardingWizardLocalListen => 'Local listen port';
+
+  @override
+  String get forwardingWizardRemoteListen => 'SSH host listen port';
+
+  @override
+  String get forwardingWizardLoopback =>
+      'Listen on 127.0.0.1; use 0 to assign a port';
+
+  @override
+  String get forwardingWizardAutomatic => '127.0.0.1 · Port assigned on start';
+
+  @override
+  String get forwardingWizardLocalPorts =>
+      'The destination is reached from the SSH host. The listen port is on this device.';
+
+  @override
+  String get forwardingWizardRemotePorts =>
+      'The destination is reached from this device. The listen port is on the SSH host.';
+
+  @override
+  String get forwardingWizardNameError =>
+      'Enter a label of 1–100 characters without control characters.';
+
+  @override
+  String get forwardingWizardListenError =>
+      'Enter 0–65535; 0 assigns a port automatically.';
+
+  @override
+  String get forwardingWizardTargetError =>
+      'Enter a destination hostname or IP without whitespace.';
+
+  @override
+  String get forwardingWizardPortError =>
+      'Enter a destination port from 1–65535.';
+
+  @override
+  String get forwardingRuleEdit => 'Forwarding details';
+
+  @override
+  String get forwardingRuleName => 'Label';
+
+  @override
+  String get forwardingRuleHost => 'SSH host';
+
+  @override
+  String get forwardingRuleSaved => 'Saved rules';
+
+  @override
+  String get forwardingRuleEmpty => 'Set up port forwarding';
+
+  @override
+  String get forwardingRuleNote =>
+      'Save access to databases, web apps and other services. Rules stay encrypted on this device and only start when you choose Start.';
+
+  @override
+  String get forwardingRuleInvalid =>
+      'Enter a label, a listen port from 0–65535 and a valid destination (port 1–65535).';
+
+  @override
+  String get forwardingRuleHostMissing =>
+      'Select a saved SSH host. The previous host may have been removed or changed.';
+
+  @override
+  String get forwardingRuleChanged =>
+      'The saved rule changed. Select it again before starting.';
+
+  @override
+  String get forwardingRuleStart => 'Start';
+
+  @override
+  String get forwardingRuleStop => 'Stop';
+
+  @override
+  String get forwardingRuleStopped => 'Stopped';
+
+  @override
+  String get forwardingRuleRunning => 'Running';
+
+  @override
+  String get forwardingRuleBusy => 'Starting…';
+
+  @override
+  String get forwardingRuleStopToEdit =>
+      'Stop this rule before editing or deleting it. Closing the SSH tab also stops its tunnels.';
+
+  @override
+  String get forwardingRuleLocal => 'Local';
+
+  @override
+  String get forwardingRuleRemote => 'Remote';
+
+  @override
+  String get forwardingRuleDynamic => 'Dynamic';
+
+  @override
+  String get forwardingRuleLocalNote =>
+      'This device → SSH host → destination. Listen address: 127.0.0.1 on this device.';
+
+  @override
+  String get forwardingRuleRemoteNote =>
+      'SSH host → this device → destination. Listen address: 127.0.0.1 on the SSH host.';
+
+  @override
+  String get forwardingRuleDynamicNote =>
+      'SOCKS5 proxy on this device → SSH host. Listen address: 127.0.0.1; no fixed destination.';
+
+  @override
+  String get forwardingRuleDiscard => 'Discard unsaved rule changes?';
+
+  @override
+  String get forwardingRuleDiscardNote =>
+      'Saved rules and running tunnels will not be changed.';
+
+  @override
+  String get forwardingRuleDelete => 'Delete rule';
+
+  @override
+  String get forwardingRuleDeleteNote =>
+      'Remove this saved configuration from this device?';
 
   @override
   String get workspaceClearHostSearch => 'Clear host search';

@@ -4,8 +4,9 @@ import 'dart:io';
 ///
 /// The home search field only creates a draft when the whole text is an
 /// unambiguous `host`, `host:port`, `user@host`, bracketed IPv6 or a bare IPv6
-/// address. Anything else stays a search query; no username or credential is
-/// guessed from partial text.
+/// address, or `ssh [-p port] user@host`. SSH input is parsed as data, never
+/// passed to a shell; extra options and remote commands are not supported.
+/// Anything else stays a search query; no username or credential is guessed.
 class HostTarget {
   const HostTarget({
     required this.address,
@@ -28,6 +29,36 @@ class HostTarget {
   static HostTarget? parse(String raw) {
     final text = raw.trim();
     if (text.isEmpty || RegExp(_controls).hasMatch(text)) return null;
+    if (text == 'ssh') return null;
+    if (text.startsWith('ssh ')) {
+      if (RegExp(r'''[;&|`$<>(){}!"']''').hasMatch(text)) return null;
+      final command = RegExp(
+        r'^ssh +(?:-p +([0-9]{1,5}) +)?([^\s]+)(?: +-p +([0-9]{1,5}))?$',
+      ).firstMatch(text);
+      if (command == null || (command[1] != null && command[3] != null)) {
+        return null;
+      }
+      final targetText = command[2]!;
+      if (targetText.startsWith('-')) return null;
+      final target = parse(targetText);
+      if (target == null) return null;
+      final portText = command[1] ?? command[3];
+      if (portText == null) return target;
+      final port = _parsePort(portText);
+      // Do not silently choose between a port in the target and a -p flag.
+      final endpoint = targetText.split('@').last;
+      if (port == null ||
+          (endpoint.startsWith('[')
+              ? !endpoint.endsWith(']')
+              : _count(endpoint, ':') == 1)) {
+        return null;
+      }
+      return HostTarget(
+        address: target.address,
+        username: target.username,
+        port: port,
+      );
+    }
     if (text.contains('://')) return null;
     if (text.contains('@') ? _count(text, '@') > 1 : false) return null;
     if (text.contains(RegExp(r'[\s/\\?#]'))) return null;

@@ -17,6 +17,8 @@ import '../core/repository.dart';
 import '../core/master_password.dart';
 import '../core/sensitive_authentication.dart';
 import '../core/connection.dart';
+import '../core/auto_reconnect_policy.dart';
+import '../core/appearance.dart';
 import '../core/workspace.dart';
 import '../core/sftp_session.dart';
 import '../l10n/localization.dart';
@@ -265,6 +267,8 @@ class _WorkbenchState extends State<Workbench>
   String? get mcpAutoStartMessage => _mcpAutoStartMessage;
   @visibleForTesting
   Future<void>? get mcpAutoStartTask => _mcpAutoStartTask;
+  @visibleForTesting
+  int get autoReconnectTimerCountForTesting => _autoReconnectTimers.length;
 
   /// Opens terminal/SFTP tabs with their host metadata but without dialing
   /// either endpoint. Quick-switch tests need the tabs' labels and keywords,
@@ -303,7 +307,11 @@ class _WorkbenchState extends State<Workbench>
       final host = eligible.where((h) => h.id == id).firstOrNull;
       final signature = host == null
           ? ''
-          : jsonEncode([host.toJson(), repo.credentials[id]?.toJson()]);
+          : jsonEncode([
+              host.toJson(),
+              repo.credentials[id]?.toJson(),
+              repo.sshKey(repo.credentials[id]?.keyId ?? '')?.toJson(),
+            ]);
       if (host == null || signature != _probeSignatures[id]) {
         _probes.remove(id)?.dispose();
         _probeSignatures.remove(id);
@@ -324,6 +332,7 @@ class _WorkbenchState extends State<Workbench>
       _probeSignatures[host.id] = jsonEncode([
         host.toJson(),
         repo.credentials[host.id]?.toJson(),
+        repo.sshKey(repo.credentials[host.id]?.keyId ?? '')?.toJson(),
       ]);
     }
   }
@@ -628,6 +637,15 @@ class _WorkbenchState extends State<Workbench>
     widget.shutdown?.detach(_shutdownResources);
     _authGeneration++;
     idleTimer?.cancel();
+    for (final entry in _autoReconnectListeners.entries) {
+      entry.key.terminal?.removeListener(entry.value);
+    }
+    for (final timer in _autoReconnectTimers.values) {
+      timer.cancel();
+    }
+    _autoReconnectListeners.clear();
+    _autoReconnectTimers.clear();
+    _autoReconnectAttempts.clear();
     repo.revision.removeListener(reconcileProbes);
     for (final probe in _probes.values) {
       probe.dispose();
@@ -676,6 +694,11 @@ class _WorkbenchState extends State<Workbench>
     repo.locked = true;
     repo.epoch++;
     _resumeProbes.clear();
+    for (final timer in _autoReconnectTimers.values) {
+      timer.cancel();
+    }
+    _autoReconnectTimers.clear();
+    _autoReconnectAttempts.clear();
     for (final probe in _probes.values) {
       probe.pause(appStrings.workspaceProbePausedLocked);
     }
@@ -817,6 +840,7 @@ class _WorkbenchState extends State<Workbench>
   void settingsChanged() {
     for (final tab in tabs) {
       tab.terminal?.configureHighlight(repo);
+      _scheduleAutoReconnect(tab);
     }
     if (mounted) setState(() {});
   }
@@ -827,6 +851,10 @@ class _WorkbenchState extends State<Workbench>
   SessionWorkspace<_Tab>? _workspace;
   final _closingTabs = <_Tab>{};
   final _reconnectingTabs = <_Tab>{};
+  final _autoReconnectListeners = <_Tab, VoidCallback>{};
+  final _autoReconnectTimers = <_Tab, Timer>{};
+  final _autoReconnectAttempts = <_Tab, int>{};
+  static const _autoReconnectPolicy = AutoReconnectPolicy();
 
   /// Workspaces whose server inspector is open. Closed by default so a plain
   /// terminal keeps the full width, matching the Termius terminal surface.
@@ -1081,6 +1109,17 @@ class _WorkbenchState extends State<Workbench>
       unawaited(quickSwitch());
       return KeyEventResult.handled;
     }
+    // Keep Ctrl+K available to the shell; the existing Ctrl+Shift+K chord
+    // remains global. Library/settings also accept the familiar shorter chord.
+    if (!_sessionsVisible &&
+        const SingleActivator(
+          LogicalKeyboardKey.keyK,
+          control: true,
+          includeRepeats: false,
+        ).accepts(event, HardwareKeyboard.instance)) {
+      unawaited(quickSwitch());
+      return KeyEventResult.handled;
+    }
     for (final entry in {
       LogicalKeyboardKey.pageDown: 1,
       LogicalKeyboardKey.pageUp: -1,
@@ -1120,6 +1159,7 @@ class _WorkbenchState extends State<Workbench>
             for (final tab in tabs)
               QuickSwitchItem(
                 title: tab.title,
+                group: l10n.workspaceSwitchSessions,
                 subtitle: l10n.workspaceQuickSwitchSession(tab.status),
                 keywords: _quickSwitchKeywords(tab, l10n),
                 icon: tab.files != null
@@ -1132,6 +1172,7 @@ class _WorkbenchState extends State<Workbench>
             for (final host in repo.hosts)
               QuickSwitchItem(
                 title: host.label,
+                group: l10n.workspaceSavedHosts,
                 subtitle:
                     '${l10n.workspaceNewConnection} · ${host.username}@${host.address}:${host.port}',
                 keywords: hostSearchText(host),
@@ -1140,21 +1181,47 @@ class _WorkbenchState extends State<Workbench>
                   if (repo.hosts.contains(host)) unawaited(terminal(host));
                 },
               ),
+            for (final value in LibrarySection.values)
+              QuickSwitchItem(
+                title: value.label(context),
+                group: l10n.workspaceSwitchNavigation,
+                subtitle: l10n.workspaceLibraryTab,
+                icon: value.icon,
+                onActivate: () => openLibrary(value),
+              ),
             QuickSwitchItem(
-              title: l10n.workspaceAllHosts,
-              subtitle: l10n.workspaceOpenHostOverview,
-              icon: Icons.grid_view_outlined,
-              onActivate: () => openLibrary(LibrarySection.hosts),
+              title: l10n.workspaceSftpTitle,
+              group: l10n.workspaceSwitchActions,
+              subtitle: l10n.workspaceSftpChooseHost,
+              icon: Icons.folder_outlined,
+              onActivate: () => unawaited(chooseFilesHost()),
+            ),
+            QuickSwitchItem(
+              title: l10n.workspaceNewHost,
+              group: l10n.workspaceSwitchActions,
+              subtitle: l10n.workspaceNewConnectionDraftNote,
+              icon: Icons.add,
+              onActivate: () => unawaited(edit()),
             ),
             if (!Platform.isAndroid)
               QuickSwitchItem(
                 title: l10n.workspaceLocalTerminal,
+                group: l10n.workspaceSwitchActions,
                 subtitle: l10n.workspaceNewLocalSession,
                 icon: Icons.add,
                 onActivate: local,
               ),
+            if (!Platform.isAndroid)
+              QuickSwitchItem(
+                title: l10n.workspaceSerial,
+                group: l10n.workspaceSwitchActions,
+                subtitle: l10n.workspaceNewConnection,
+                icon: Icons.usb,
+                onActivate: () => unawaited(serial()),
+              ),
             QuickSwitchItem(
               title: l10n.workspaceSettings,
+              group: l10n.workspaceSwitchActions,
               subtitle: l10n.workspaceSettingsSubtitle,
               icon: Icons.settings_outlined,
               onActivate: settings,
@@ -1243,6 +1310,7 @@ class _WorkbenchState extends State<Workbench>
       _focusedPane = tab;
     });
     requestPaneFocus(tab);
+    _watchAutoReconnect(tab);
     closeDrawerIfNarrow();
     if (MediaQuery.disableAnimationsOf(context)) {
       _sessionEntry.value = 1;
@@ -1383,11 +1451,115 @@ class _WorkbenchState extends State<Workbench>
     }
   }
 
-  Future<void> reconnect(_Tab tab) async {
+  Future<TerminalSession?> connectForwardingHost(Host host) async {
+    if (repo.locked || host.protocol != Protocol.ssh) return null;
+    final existing = tabs
+        .map((tab) => tab.terminal)
+        .whereType<TerminalSession>()
+        .where(
+          (session) =>
+              !session.closed &&
+              session.connected &&
+              session.ssh != null &&
+              jsonEncode(session.host?.toJson()) == jsonEncode(host.toJson()),
+        )
+        .firstOrNull;
+    if (existing != null) return existing;
+    final authority = repo.epoch;
+    final session = TerminalSession(host.label, host: host);
+    session.configureHighlight(repo);
+    openTab(_Tab.terminal(session));
+    openLibrary(LibrarySection.tunnels);
+    await session.openSsh(
+      repo,
+      (h, a, f, p) => verifyHostDialog(context, h, a, f, p),
+      (request) => authDialog(context, request),
+    );
+    if (!mounted ||
+        repo.locked ||
+        repo.epoch != authority ||
+        session.closed ||
+        !session.connected) {
+      return null;
+    }
+    return session;
+  }
+
+  bool _autoReconnectEligible(_Tab tab) {
+    final session = tab.terminal;
+    final protocol = session?.host?.protocol;
+    return session != null &&
+        !tab.agent &&
+        (protocol == Protocol.ssh || protocol == Protocol.mosh);
+  }
+
+  void _watchAutoReconnect(_Tab tab, {int attempts = 0}) {
+    if (!_autoReconnectEligible(tab) ||
+        _autoReconnectListeners.containsKey(tab)) {
+      return;
+    }
+    final session = tab.terminal!;
+    void changed() => _scheduleAutoReconnect(tab);
+    _autoReconnectAttempts[tab] = attempts;
+    _autoReconnectListeners[tab] = changed;
+    session.addListener(changed);
+    _scheduleAutoReconnect(tab);
+  }
+
+  void _unwatchAutoReconnect(_Tab tab, {bool clearAttempts = true}) {
+    final listener = _autoReconnectListeners.remove(tab);
+    if (listener != null) tab.terminal?.removeListener(listener);
+    _autoReconnectTimers.remove(tab)?.cancel();
+    if (clearAttempts) _autoReconnectAttempts.remove(tab);
+  }
+
+  void _scheduleAutoReconnect(_Tab tab) {
+    final session = tab.terminal;
+    if (session == null || !_autoReconnectEligible(tab)) return;
+    if (repo.locked ||
+        !repo.appearance.value.autoReconnect ||
+        session.closed ||
+        !session.everConnected ||
+        !tabs.contains(tab) ||
+        _closingTabs.contains(tab) ||
+        session.connected ||
+        session.phase == TerminalConnectionPhase.connecting ||
+        _reconnectingTabs.contains(tab)) {
+      _autoReconnectTimers.remove(tab)?.cancel();
+      if (session.connected) _autoReconnectAttempts[tab] = 0;
+      return;
+    }
+    if (_autoReconnectTimers.containsKey(tab)) return;
+    final attempt = _autoReconnectAttempts[tab] ?? 0;
+    final delay = _autoReconnectPolicy.delayFor(attempt);
+    if (delay == null) return;
+    _autoReconnectTimers[tab] = Timer(delay, () {
+      _autoReconnectTimers.remove(tab);
+      final current = tab.terminal;
+      if (!mounted ||
+          repo.locked ||
+          !repo.appearance.value.autoReconnect ||
+          current == null ||
+          current.closed ||
+          !current.everConnected ||
+          !tabs.contains(tab) ||
+          _closingTabs.contains(tab) ||
+          current.connected ||
+          current.phase == TerminalConnectionPhase.connecting ||
+          _reconnectingTabs.contains(tab)) {
+        return;
+      }
+      _autoReconnectAttempts[tab] = attempt + 1;
+      unawaited(reconnect(tab, automatic: true));
+    });
+  }
+
+  Future<void> reconnect(_Tab tab, {bool automatic = false}) async {
     final previous = tab.terminal;
     if (repo.locked ||
         previous == null ||
         previous.host == null ||
+        previous.closed ||
         previous.connected ||
         previous.phase == TerminalConnectionPhase.connecting ||
         _closingTabs.contains(tab) ||
@@ -1395,6 +1567,8 @@ class _WorkbenchState extends State<Workbench>
       return;
     }
     final authority = repo.epoch;
+    final attempts = automatic ? (_autoReconnectAttempts[tab] ?? 0) : 0;
+    _unwatchAutoReconnect(tab, clearAttempts: false);
     setState(() {});
     try {
       await previous.close();
@@ -1434,6 +1608,7 @@ class _WorkbenchState extends State<Workbench>
         '\r\n\x1b[0m── ${context.l10n.workspaceReconnect} ──\r\n',
       );
       session.configureHighlight(repo);
+      session.everConnected = previous.everConnected;
       final replacement = _Tab.terminal(session);
       observeSuccess(replacement);
       final wasFocused = currentTab == tab;
@@ -1444,14 +1619,17 @@ class _WorkbenchState extends State<Workbench>
       });
       tab.paneFocus.dispose();
       if (wasFocused) requestPaneFocus(replacement);
+      _watchAutoReconnect(replacement, attempts: attempts);
       startTerminal(session);
     } finally {
       _reconnectingTabs.remove(tab);
+      _autoReconnectAttempts.remove(tab);
       if (mounted) setState(() {});
     }
   }
 
   void files(Host host) {
+    if (repo.locked) return;
     if (host.protocol != Protocol.ssh && host.protocol != Protocol.mosh) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.workspaceFilesNeedSsh)),
@@ -1467,6 +1645,71 @@ class _WorkbenchState extends State<Workbench>
         (request) => authDialog(context, request),
       ),
     );
+  }
+
+  bool _filesPickerOpen = false;
+
+  Future<void> chooseFilesHost() async {
+    if (_filesPickerOpen || repo.locked) return;
+    _filesPickerOpen = true;
+    final authority = repo.epoch;
+    final l10n = context.l10n;
+    try {
+      final hosts =
+          repo.hosts
+              .where(
+                (host) =>
+                    host.protocol == Protocol.ssh ||
+                    host.protocol == Protocol.mosh,
+              )
+              .toList()
+            ..sort(
+              (a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()),
+            );
+      final item = await showDialog<QuickSwitchItem>(
+        context: context,
+        builder: (_) => QuickSwitchDialog(
+          title: l10n.workspaceSftpChooseHost,
+          searchHint: l10n.workspaceSearchHostsHint,
+          items: [
+            for (final tab in tabs.where((tab) => tab.files != null))
+              QuickSwitchItem(
+                title: tab.title,
+                group: l10n.workspaceSwitchSessions,
+                subtitle: tab.status,
+                icon: Icons.folder_outlined,
+                keywords: hostSearchText(tab.files!.host),
+                onActivate: () {
+                  if (tabs.contains(tab)) selectTab(tab);
+                },
+              ),
+            for (final host in hosts)
+              QuickSwitchItem(
+                title: host.label,
+                group: l10n.workspaceSavedHosts,
+                subtitle: '${host.username}@${host.address}:${host.port}',
+                keywords: hostSearchText(host),
+                icon: Icons.dns_outlined,
+                onActivate: () {
+                  if (repo.hosts.contains(host)) files(host);
+                },
+              ),
+            if (hosts.isEmpty)
+              QuickSwitchItem(
+                title: l10n.workspaceNewHost,
+                subtitle: l10n.workspaceFilesNeedSsh,
+                icon: Icons.add,
+                onActivate: () => unawaited(edit()),
+              ),
+          ],
+        ),
+      );
+      if (item != null && mounted && !repo.locked && repo.epoch == authority) {
+        item.onActivate();
+      }
+    } finally {
+      _filesPickerOpen = false;
+    }
   }
 
   Future<void> reconnectFiles(_Tab tab) async {
@@ -1525,6 +1768,7 @@ class _WorkbenchState extends State<Workbench>
     if (index < 0 || index >= tabs.length) return;
     final tab = tabs[index];
     if (!_closingTabs.add(tab)) return;
+    _unwatchAutoReconnect(tab);
     try {
       await tab.close();
     } catch (_) {
@@ -1534,6 +1778,7 @@ class _WorkbenchState extends State<Workbench>
         );
       }
       _closingTabs.remove(tab);
+      _watchAutoReconnect(tab);
       return;
     }
     if (!mounted) return;
@@ -1710,6 +1955,7 @@ class _WorkbenchState extends State<Workbench>
       return SftpView(
         key: ObjectKey(tab),
         session: tab.files!,
+        repository: repo,
         onReconnect: () => reconnectFiles(tab),
         workspaceActions: workspaceActions(tab),
       );
@@ -1790,6 +2036,17 @@ class _WorkbenchState extends State<Workbench>
                           onPressed: () =>
                               tab.terminalPane.currentState?.toggleSearch(),
                           icon: const Icon(Icons.search, size: 18),
+                        ),
+                      if (!tiny &&
+                          repo.appearance.value.autocompleteMode ==
+                              TerminalAutocomplete.shellHistory)
+                        IconButton(
+                          key: const Key('terminal-autocomplete-button'),
+                          tooltip:
+                              '${l10n.themeAutocomplete} · ${l10n.themeAutocompleteShortcut}',
+                          onPressed: () => tab.terminalPane.currentState
+                              ?.showHistorySuggestions(),
+                          icon: const Icon(Icons.auto_awesome, size: 18),
                         ),
                       if (!compact &&
                           (session.host?.protocol == Protocol.ssh ||
@@ -2115,7 +2372,10 @@ class _WorkbenchState extends State<Workbench>
   Widget workspace() {
     final colors = Theme.of(context).colorScheme;
     final l10n = context.l10n;
-    final palette = SalpPalette.forPreset(repo.appearance.value.preset);
+    final palette = SalpPalette.forPreset(
+      repo.appearance.value.preset,
+      brightness: colors.brightness,
+    );
     Widget page(bool visible, Widget child) => Offstage(
       offstage: !visible,
       child: ExcludeFocus(
@@ -2145,6 +2405,13 @@ class _WorkbenchState extends State<Workbench>
                   scrollDirection: Axis.horizontal,
                   children: [
                     libraryTab(),
+                    TextButton.icon(
+                      key: const Key('sftp-open-button'),
+                      onPressed: () => unawaited(chooseFilesHost()),
+                      style: tabButtonStyle,
+                      icon: const Icon(Icons.folder_outlined, size: 18),
+                      label: Text(l10n.workspaceSftpTitle),
+                    ),
                     for (final group in workspaces) workspaceTab(group),
                     if (settingsOpen) settingsTab(),
                   ],
@@ -2223,12 +2490,18 @@ class _WorkbenchState extends State<Workbench>
                   section: section,
                   onSectionChanged: openLibrary,
                   onConnect: terminal,
+                  onForwardingConnect: connectForwardingHost,
                   menuBuilder: hostMenu,
                   onSaved: (host) {
                     reconcileProbes();
                     restartProbe(host);
                   },
                   onImport: () => unawaited(importHosts()),
+                  onTarget: (target) => unawaited(openTarget(target)),
+                  onLocal: Platform.isAndroid ? null : local,
+                  onSerial: Platform.isAndroid
+                      ? null
+                      : () => unawaited(serial()),
                   onOpenNavigation: () =>
                       _scaffoldKey.currentState?.openDrawer(),
                   sessions: [

@@ -72,20 +72,23 @@ class Credential {
     this.privateKey = '',
     this.passphrase = '',
     this.useAgent = false,
+    this.keyId = '',
   });
-  final String password, privateKey, passphrase;
+  final String password, privateKey, passphrase, keyId;
   final bool useAgent;
   Map<String, dynamic> toJson() => {
     'password': password,
     'privateKey': privateKey,
     'passphrase': passphrase,
     'useAgent': useAgent,
+    if (keyId.isNotEmpty) 'keyId': keyId,
   };
   factory Credential.fromJson(Map<String, dynamic> j) => Credential(
     password: j['password'] as String? ?? '',
     privateKey: j['privateKey'] as String? ?? '',
     passphrase: j['passphrase'] as String? ?? '',
     useAgent: j['useAgent'] == true,
+    keyId: j['keyId'] as String? ?? '',
   );
 }
 

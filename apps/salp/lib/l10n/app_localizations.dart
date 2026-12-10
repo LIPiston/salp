@@ -105,6 +105,96 @@ abstract class AppLocalizations {
   /// **'salp'**
   String get appName;
 
+  /// No description provided for @filesAssociations.
+  ///
+  /// In en, this message translates to:
+  /// **'File associations'**
+  String get filesAssociations;
+
+  /// No description provided for @filesAssociationsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a local application for each file extension. Double-click or Open uses the association; unmatched files keep the text preview. Remote files are downloaded to the local folder first. Changes in another application are not uploaded automatically. These settings stay on this device.'**
+  String get filesAssociationsNote;
+
+  /// No description provided for @filesAssociationsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No associations yet. Add one to open files in your preferred application.'**
+  String get filesAssociationsEmpty;
+
+  /// No description provided for @filesAssociationAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Application association'**
+  String get filesAssociationAdd;
+
+  /// No description provided for @filesAssociationExtension.
+  ///
+  /// In en, this message translates to:
+  /// **'File extension'**
+  String get filesAssociationExtension;
+
+  /// No description provided for @filesAssociationApplication.
+  ///
+  /// In en, this message translates to:
+  /// **'Application executable'**
+  String get filesAssociationApplication;
+
+  /// No description provided for @filesAssociationChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose application executable'**
+  String get filesAssociationChoose;
+
+  /// No description provided for @filesAssociationArguments.
+  ///
+  /// In en, this message translates to:
+  /// **'Arguments · one per line'**
+  String get filesAssociationArguments;
+
+  /// No description provided for @filesAssociationArgumentsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {file} on its own line for the file path, or leave it out to append the path. Spaces are preserved; do not add shell quotes. Compound extensions such as .tar.gz are supported.'**
+  String filesAssociationArgumentsHint(String file);
+
+  /// No description provided for @filesAssociationInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an extension such as .txt and an application executable. Use at most 64 arguments.'**
+  String get filesAssociationInvalid;
+
+  /// No description provided for @filesAssociationSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the association. Your input and previous settings are kept; try again.'**
+  String get filesAssociationSaveFailed;
+
+  /// No description provided for @filesAssociationOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the application. Check its path and arguments in File associations. The local file is kept; you can retry or use Text preview.'**
+  String get filesAssociationOpenFailed;
+
+  /// No description provided for @filesAssociationOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to the associated application'**
+  String get filesAssociationOpened;
+
+  /// No description provided for @filesAssociationDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading to the local folder before opening…'**
+  String get filesAssociationDownloading;
+
+  /// No description provided for @filesTextPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Text preview'**
+  String get filesTextPreview;
+
   /// No description provided for @appRetry.
   ///
   /// In en, this message translates to:
@@ -4452,6 +4542,12 @@ abstract class AppLocalizations {
   /// **'Terminal'**
   String get themeSectionTerminal;
 
+  /// No description provided for @themeSectionShortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcuts'**
+  String get themeSectionShortcuts;
+
   /// No description provided for @themeSectionSecurity.
   ///
   /// In en, this message translates to:
@@ -4535,6 +4631,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'terminal font size output highlighting shortcuts'**
   String get themeSearchTerminal;
+
+  /// No description provided for @themeSearchShortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'shortcuts keyboard hotkeys keys terminal files workspace library command palette copy paste search refresh navigation'**
+  String get themeSearchShortcuts;
 
   /// No description provided for @themeSearchSecurity.
   ///
@@ -4902,6 +5004,36 @@ abstract class AppLocalizations {
   /// **'Appearance preferences are stored only on this device.'**
   String get themeColorPresetsDescription;
 
+  /// No description provided for @themeMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface theme'**
+  String get themeMode;
+
+  /// No description provided for @themeModeDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes the app interface. Terminals keep the selected palette.'**
+  String get themeModeDescription;
+
+  /// No description provided for @themeModeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeModeLight;
+
+  /// No description provided for @themeModeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeModeDark;
+
+  /// No description provided for @themeModeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeModeSystem;
+
   /// No description provided for @themePresetGraphiteTeal.
   ///
   /// In en, this message translates to:
@@ -5033,6 +5165,444 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit highlighting rules'**
   String get themeEditHighlightRules;
+
+  /// No description provided for @themeTerminalSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal settings'**
+  String get themeTerminalSettings;
+
+  /// No description provided for @themeTerminalSettingsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep terminal input and reconnect behavior close to the active shell.'**
+  String get themeTerminalSettingsDescription;
+
+  /// No description provided for @themeAutocomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Autocomplete (beta)'**
+  String get themeAutocomplete;
+
+  /// No description provided for @themeAutocompleteDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Show imported local shell-history commands on demand. Selecting one inserts text only; it never runs a command.'**
+  String get themeAutocompleteDescription;
+
+  /// No description provided for @themeAutocompleteDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get themeAutocompleteDisabled;
+
+  /// No description provided for @themeAutocompleteShellHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Shell history'**
+  String get themeAutocompleteShellHistory;
+
+  /// No description provided for @themeAutoreconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Autoreconnect'**
+  String get themeAutoreconnect;
+
+  /// No description provided for @themeAutoreconnectDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry SSH and Mosh sessions with bounded backoff after an unexpected disconnect.'**
+  String get themeAutoreconnectDescription;
+
+  /// No description provided for @themeImportShellHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Import shell history'**
+  String get themeImportShellHistory;
+
+  /// No description provided for @themeImportShellHistoryDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Store a bounded, encrypted local copy of a user-selected Bash or Zsh history file.'**
+  String get themeImportShellHistoryDescription;
+
+  /// No description provided for @themeImportShellHistoryButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose history file'**
+  String get themeImportShellHistoryButton;
+
+  /// No description provided for @themeImportShellHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No usable commands were found in that file.'**
+  String get themeImportShellHistoryEmpty;
+
+  /// No description provided for @themeImportShellHistoryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Shell history could not be imported.'**
+  String get themeImportShellHistoryFailed;
+
+  /// No description provided for @themeCopyOnSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select text to copy'**
+  String get themeCopyOnSelect;
+
+  /// No description provided for @themeCopyOnSelectDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy a terminal selection immediately when it is completed.'**
+  String get themeCopyOnSelectDescription;
+
+  /// No description provided for @themeRightClickPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Right click to paste'**
+  String get themeRightClickPaste;
+
+  /// No description provided for @themeRightClickPasteDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste clipboard text directly on a terminal right click.'**
+  String get themeRightClickPasteDescription;
+
+  /// No description provided for @themeBellSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Bell sound'**
+  String get themeBellSound;
+
+  /// No description provided for @themeBellSoundDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Play the platform alert sound when the shell rings the terminal bell.'**
+  String get themeBellSoundDescription;
+
+  /// No description provided for @themeBrightBold.
+  ///
+  /// In en, this message translates to:
+  /// **'Use bright colours for bold text'**
+  String get themeBrightBold;
+
+  /// No description provided for @themeBrightBoldDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Render ANSI bold colours with the bright variant.'**
+  String get themeBrightBoldDescription;
+
+  /// No description provided for @themeTerminalEmulation.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal emulation type'**
+  String get themeTerminalEmulation;
+
+  /// No description provided for @themeTerminalEmulationDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Advertise this terminal type to SSH PTY sessions.'**
+  String get themeTerminalEmulationDescription;
+
+  /// No description provided for @themeAutocompleteShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl + Space'**
+  String get themeAutocompleteShortcut;
+
+  /// No description provided for @themeAutocompleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shell history suggestions'**
+  String get themeAutocompleteTitle;
+
+  /// No description provided for @themeAutocompleteSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter commands'**
+  String get themeAutocompleteSearchHint;
+
+  /// No description provided for @themeAutocompleteInsert.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert'**
+  String get themeAutocompleteInsert;
+
+  /// No description provided for @themeAutocompleteNoHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Import shell history to see suggestions.'**
+  String get themeAutocompleteNoHistory;
+
+  /// No description provided for @themeImportShellHistoryDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Shell history imported.'**
+  String get themeImportShellHistoryDone;
+
+  /// No description provided for @themeShortcutPageDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Search actions, keys, and the surface where each shortcut is active. Text fields and terminals keep their own input rules.'**
+  String get themeShortcutPageDescription;
+
+  /// No description provided for @themeShortcutSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search shortcuts'**
+  String get themeShortcutSearchHint;
+
+  /// No description provided for @themeShortcutClearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear shortcut search'**
+  String get themeShortcutClearSearch;
+
+  /// No description provided for @themeShortcutPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'Platform'**
+  String get themeShortcutPlatform;
+
+  /// No description provided for @themeShortcutPlatformAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All platforms'**
+  String get themeShortcutPlatformAll;
+
+  /// No description provided for @themeShortcutPlatformPc.
+  ///
+  /// In en, this message translates to:
+  /// **'PC'**
+  String get themeShortcutPlatformPc;
+
+  /// No description provided for @themeShortcutPlatformApple.
+  ///
+  /// In en, this message translates to:
+  /// **'macOS / iOS'**
+  String get themeShortcutPlatformApple;
+
+  /// No description provided for @themeShortcutScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Active in'**
+  String get themeShortcutScope;
+
+  /// No description provided for @themeShortcutScopeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All surfaces'**
+  String get themeShortcutScopeAll;
+
+  /// No description provided for @themeShortcutScopeWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace'**
+  String get themeShortcutScopeWorkspace;
+
+  /// No description provided for @themeShortcutScopeTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal'**
+  String get themeShortcutScopeTerminal;
+
+  /// No description provided for @themeShortcutScopeFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get themeShortcutScopeFiles;
+
+  /// No description provided for @themeShortcutScopeLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosts'**
+  String get themeShortcutScopeLibrary;
+
+  /// No description provided for @themeShortcutScopePalette.
+  ///
+  /// In en, this message translates to:
+  /// **'Command palette'**
+  String get themeShortcutScopePalette;
+
+  /// No description provided for @themeShortcutGroupWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace'**
+  String get themeShortcutGroupWorkspace;
+
+  /// No description provided for @themeShortcutGroupTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal'**
+  String get themeShortcutGroupTerminal;
+
+  /// No description provided for @themeShortcutGroupFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get themeShortcutGroupFiles;
+
+  /// No description provided for @themeShortcutGroupLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosts'**
+  String get themeShortcutGroupLibrary;
+
+  /// No description provided for @themeShortcutGroupPalette.
+  ///
+  /// In en, this message translates to:
+  /// **'Command palette'**
+  String get themeShortcutGroupPalette;
+
+  /// No description provided for @themeShortcutActionQuickSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Open quick switch outside a terminal'**
+  String get themeShortcutActionQuickSwitch;
+
+  /// No description provided for @themeShortcutActionQuickSwitchGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Open quick switch from any workspace surface'**
+  String get themeShortcutActionQuickSwitchGlobal;
+
+  /// No description provided for @themeShortcutActionTabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to the previous or next tab'**
+  String get themeShortcutActionTabs;
+
+  /// No description provided for @themeShortcutActionCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy terminal selection'**
+  String get themeShortcutActionCopy;
+
+  /// No description provided for @themeShortcutActionPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste into the terminal'**
+  String get themeShortcutActionPaste;
+
+  /// No description provided for @themeShortcutActionSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all terminal output'**
+  String get themeShortcutActionSelectAll;
+
+  /// No description provided for @themeShortcutActionPasteInsert.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste into the terminal'**
+  String get themeShortcutActionPasteInsert;
+
+  /// No description provided for @themeShortcutActionSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Open terminal output search'**
+  String get themeShortcutActionSearch;
+
+  /// No description provided for @themeShortcutActionSearchNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to the next terminal match'**
+  String get themeShortcutActionSearchNext;
+
+  /// No description provided for @themeShortcutActionSearchPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to the previous terminal match'**
+  String get themeShortcutActionSearchPrevious;
+
+  /// No description provided for @themeShortcutActionSearchClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close terminal search'**
+  String get themeShortcutActionSearchClose;
+
+  /// No description provided for @themeShortcutActionFilesFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter the current file pane'**
+  String get themeShortcutActionFilesFilter;
+
+  /// No description provided for @themeShortcutActionFilesGoTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to the current file pane\'s folder'**
+  String get themeShortcutActionFilesGoTo;
+
+  /// No description provided for @themeShortcutActionFilesRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh the current file pane'**
+  String get themeShortcutActionFilesRefresh;
+
+  /// No description provided for @themeShortcutActionFilesBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back in the file pane'**
+  String get themeShortcutActionFilesBack;
+
+  /// No description provided for @themeShortcutActionFilesForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Go forward in the file pane'**
+  String get themeShortcutActionFilesForward;
+
+  /// No description provided for @themeShortcutActionFilesParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the parent folder'**
+  String get themeShortcutActionFilesParent;
+
+  /// No description provided for @themeShortcutActionFilesOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the focused file or folder'**
+  String get themeShortcutActionFilesOpen;
+
+  /// No description provided for @themeShortcutActionFilesClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the file filter or leave the file pane'**
+  String get themeShortcutActionFilesClear;
+
+  /// No description provided for @themeShortcutActionLibraryOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the focused host'**
+  String get themeShortcutActionLibraryOpen;
+
+  /// No description provided for @themeShortcutActionLibrarySelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the focused host'**
+  String get themeShortcutActionLibrarySelect;
+
+  /// No description provided for @themeShortcutActionPaletteMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move through command palette results'**
+  String get themeShortcutActionPaletteMove;
+
+  /// No description provided for @themeShortcutActionPaletteAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the selected command palette result'**
+  String get themeShortcutActionPaletteAccept;
+
+  /// No description provided for @themeShortcutActionPaletteClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close the command palette'**
+  String get themeShortcutActionPaletteClose;
+
+  /// No description provided for @themeShortcutNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No shortcuts match this search'**
+  String get themeShortcutNoMatches;
 
   /// No description provided for @themeCommonShortcuts.
   ///
@@ -5511,8 +6081,50 @@ abstract class AppLocalizations {
   /// No description provided for @toolsScriptsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Backed by existing snippets; saving and pasting are explicit actions and nothing runs automatically.'**
+  /// **'Save reusable commands and paste them into one selected terminal.'**
   String get toolsScriptsDescription;
+
+  /// No description provided for @scriptNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New script'**
+  String get scriptNew;
+
+  /// No description provided for @scriptEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit script'**
+  String get scriptEdit;
+
+  /// No description provided for @scriptDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard unsaved script?'**
+  String get scriptDiscard;
+
+  /// No description provided for @scriptDiscardNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes have not been saved. Cancel to keep editing, or confirm to discard them.'**
+  String get scriptDiscardNote;
+
+  /// No description provided for @scriptDeleteNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}? Only this saved script is removed; connected terminals are unchanged.'**
+  String scriptDeleteNote(String name);
+
+  /// No description provided for @scriptNameExists.
+  ///
+  /// In en, this message translates to:
+  /// **'This name already exists. Choose another name.'**
+  String get scriptNameExists;
+
+  /// No description provided for @scriptChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This script changed or was deleted. Reopen it before saving.'**
+  String get scriptChanged;
 
   /// No description provided for @toolsScriptsCount.
   ///
@@ -5550,6 +6162,36 @@ abstract class AppLocalizations {
   /// **'Delete failed'**
   String get toolsLogsDeleteFailed;
 
+  /// No description provided for @toolsLogsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the log bookmark'**
+  String get toolsLogsSaveFailed;
+
+  /// No description provided for @toolsLogsExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export the log'**
+  String get toolsLogsExportFailed;
+
+  /// No description provided for @toolsLogsCommentFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the comment. Your text is kept; try again.'**
+  String get toolsLogsCommentFailed;
+
+  /// No description provided for @toolsLogsCommentTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments can contain up to 2000 characters.'**
+  String get toolsLogsCommentTooLong;
+
+  /// No description provided for @toolsLogsCommentLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'The local comment limit has been reached. Remove comments you no longer need.'**
+  String get toolsLogsCommentLimit;
+
   /// No description provided for @toolsLogsBack.
   ///
   /// In en, this message translates to:
@@ -5574,11 +6216,149 @@ abstract class AppLocalizations {
   /// **'Log settings'**
   String get toolsLogsSettings;
 
+  /// No description provided for @toolsLogsCompactEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'New connections are recorded automatically. Logs may contain secrets.'**
+  String get toolsLogsCompactEnabled;
+
+  /// No description provided for @toolsLogsCompactDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic recording is off. Existing logs may contain secrets.'**
+  String get toolsLogsCompactDisabled;
+
   /// No description provided for @toolsLogsEmpty.
   ///
   /// In en, this message translates to:
   /// **'No local logs'**
   String get toolsLogsEmpty;
+
+  /// No description provided for @toolsLogsAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get toolsLogsAll;
+
+  /// No description provided for @toolsLogsSavedFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get toolsLogsSavedFilter;
+
+  /// No description provided for @toolsLogsSavedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved only'**
+  String get toolsLogsSavedOnly;
+
+  /// No description provided for @toolsLogsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save log'**
+  String get toolsLogsSave;
+
+  /// No description provided for @toolsLogsUnsave.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from saved logs'**
+  String get toolsLogsUnsave;
+
+  /// No description provided for @toolsLogsExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export log'**
+  String get toolsLogsExport;
+
+  /// No description provided for @toolsLogsExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Log exported'**
+  String get toolsLogsExported;
+
+  /// No description provided for @toolsLogsReadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Readable text'**
+  String get toolsLogsReadable;
+
+  /// No description provided for @toolsLogsRaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Raw records'**
+  String get toolsLogsRaw;
+
+  /// No description provided for @toolsLogsComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Local comment'**
+  String get toolsLogsComment;
+
+  /// No description provided for @toolsLogsCommentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Record findings, reasons for a change or follow-up work'**
+  String get toolsLogsCommentHint;
+
+  /// No description provided for @toolsLogsCommentNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments are encrypted on this device and not synced. Original records and exported output stay unchanged. Clear the text and save to remove a comment.'**
+  String get toolsLogsCommentNote;
+
+  /// No description provided for @toolsLogsReadableNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal text · 120 columns · Last 10,000 screen lines · Export keeps the original output'**
+  String get toolsLogsReadableNote;
+
+  /// No description provided for @toolsLogsRawNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Original output with record timestamps · Export omits timestamps'**
+  String get toolsLogsRawNote;
+
+  /// No description provided for @toolsLogsReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay'**
+  String get toolsLogsReplay;
+
+  /// No description provided for @toolsLogsReplayNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Text by record time · 120 columns · Last 10,000 screen lines · Original viewport not recorded'**
+  String get toolsLogsReplayNote;
+
+  /// No description provided for @toolsLogsReplayUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This log is empty or has no valid timestamps. Use readable text or raw records.'**
+  String get toolsLogsReplayUnavailable;
+
+  /// No description provided for @toolsLogsReplayPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get toolsLogsReplayPlay;
+
+  /// No description provided for @toolsLogsReplayPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get toolsLogsReplayPause;
+
+  /// No description provided for @toolsLogsReplayRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to start'**
+  String get toolsLogsReplayRestart;
+
+  /// No description provided for @toolsLogsReplaySpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback speed'**
+  String get toolsLogsReplaySpeed;
 
   /// No description provided for @toolsLogsRowMeta.
   ///
@@ -5619,8 +6399,86 @@ abstract class AppLocalizations {
   /// No description provided for @toolsLogsFilesNote.
   ///
   /// In en, this message translates to:
-  /// **'The file list does not attach host, user or comment metadata; reading content still requires the existing log-view sensitive authentication.'**
+  /// **'Session details are encrypted snapshots from log creation. Legacy logs have no session details. Logs stay on this device and are not synced.'**
   String get toolsLogsFilesNote;
+
+  /// No description provided for @toolsLogsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search hosts, users, logs or comments'**
+  String get toolsLogsSearch;
+
+  /// No description provided for @toolsLogsDateFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get toolsLogsDateFilter;
+
+  /// No description provided for @toolsLogsAllDates.
+  ///
+  /// In en, this message translates to:
+  /// **'All dates'**
+  String get toolsLogsAllDates;
+
+  /// No description provided for @toolsLogsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get toolsLogsToday;
+
+  /// No description provided for @toolsLogsWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get toolsLogsWeek;
+
+  /// No description provided for @toolsLogsMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get toolsLogsMonth;
+
+  /// No description provided for @toolsLogsNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching logs'**
+  String get toolsLogsNoMatch;
+
+  /// No description provided for @toolsLogsLegacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy log'**
+  String get toolsLogsLegacy;
+
+  /// No description provided for @toolsLogsMetadataFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Details unreadable'**
+  String get toolsLogsMetadataFailed;
+
+  /// No description provided for @toolsLogsUser.
+  ///
+  /// In en, this message translates to:
+  /// **'User'**
+  String get toolsLogsUser;
+
+  /// No description provided for @toolsLogsHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host / session'**
+  String get toolsLogsHost;
+
+  /// No description provided for @toolsLogsStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status / size'**
+  String get toolsLogsStatus;
+
+  /// No description provided for @toolsLogsRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh logs'**
+  String get toolsLogsRefresh;
 
   /// No description provided for @toolsAuditTitle.
   ///
@@ -5937,7 +6795,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolsKnownDescription.
   ///
   /// In en, this message translates to:
-  /// **'Shows endpoints, algorithms and SHA256 fingerprints; removal needs confirmation and public fingerprints can be copied.'**
+  /// **'Manage the SSH server fingerprints trusted on this device.'**
   String get toolsKnownDescription;
 
   /// No description provided for @toolsKnownCount.
@@ -5949,8 +6807,164 @@ abstract class AppLocalizations {
   /// No description provided for @toolsKnownNote.
   ///
   /// In en, this message translates to:
-  /// **'A key change blocks the connection until it is verified again. Removal asks for confirmation; there is no import.'**
+  /// **'A changed server key requires verification. Trust records only affect future connections and stay on this device.'**
   String get toolsKnownNote;
+
+  /// No description provided for @knownImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import known_hosts'**
+  String get knownImport;
+
+  /// No description provided for @knownImportPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Import preview'**
+  String get knownImportPreview;
+
+  /// No description provided for @knownImportNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the server keys you have verified. Existing trust is kept unless you select its replacement. One key per endpoint can be stored.'**
+  String get knownImportNote;
+
+  /// No description provided for @knownImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read known_hosts. Choose a UTF-8 file up to 2 MiB (maximum 20,000 lines).'**
+  String get knownImportFailed;
+
+  /// No description provided for @knownImportChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust records changed after this preview. Reopen the file and review again; nothing was imported.'**
+  String get knownImportChanged;
+
+  /// No description provided for @knownImportApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Import selected'**
+  String get knownImportApply;
+
+  /// No description provided for @knownImportNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New trust'**
+  String get knownImportNew;
+
+  /// No description provided for @knownImportSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Already trusted'**
+  String get knownImportSame;
+
+  /// No description provided for @knownImportConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Different key · kept by default'**
+  String get knownImportConflict;
+
+  /// No description provided for @knownImportCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current fingerprint'**
+  String get knownImportCurrent;
+
+  /// No description provided for @knownImportIncoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported fingerprint'**
+  String get knownImportIncoming;
+
+  /// No description provided for @knownImportReplaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace selected host trust?'**
+  String get knownImportReplaceTitle;
+
+  /// No description provided for @knownImportReplaceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected keys differ from the currently trusted fingerprints. Verify the imported fingerprints with the server administrator before replacing them. Only future connections are affected.'**
+  String get knownImportReplaceBody;
+
+  /// No description provided for @knownImportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected host trust imported'**
+  String get knownImportDone;
+
+  /// No description provided for @knownImportSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} keys · {skipped} skipped'**
+  String knownImportSummary(int count, int skipped);
+
+  /// No description provided for @knownImportSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped lines'**
+  String get knownImportSkipped;
+
+  /// No description provided for @knownImportLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Line {line}: {reason}'**
+  String knownImportLine(int line, String reason);
+
+  /// No description provided for @knownImportComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment'**
+  String get knownImportComment;
+
+  /// No description provided for @knownImportPattern.
+  ///
+  /// In en, this message translates to:
+  /// **'Hashed name, wildcard or negation is not supported'**
+  String get knownImportPattern;
+
+  /// No description provided for @knownImportMarker.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate/revocation markers are not supported'**
+  String get knownImportMarker;
+
+  /// No description provided for @knownImportInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid endpoint or unsupported/malformed public key'**
+  String get knownImportInvalid;
+
+  /// No description provided for @knownImportDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate key'**
+  String get knownImportDuplicate;
+
+  /// No description provided for @knownDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Host trust details'**
+  String get knownDetails;
+
+  /// No description provided for @knownDetailsEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint'**
+  String get knownDetailsEndpoint;
+
+  /// No description provided for @knownDetailsAlgorithm.
+  ///
+  /// In en, this message translates to:
+  /// **'Key type'**
+  String get knownDetailsAlgorithm;
+
+  /// No description provided for @knownDetailsFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'SHA256 fingerprint'**
+  String get knownDetailsFingerprint;
 
   /// No description provided for @toolsKnownSearch.
   ///
@@ -7253,6 +8267,534 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search hosts'**
   String get workspaceSearchHostsHint;
+
+  /// No description provided for @workspaceHostSearchConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a host or enter ssh user@hostname…'**
+  String get workspaceHostSearchConnect;
+
+  /// No description provided for @workspaceHostSort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort hosts'**
+  String get workspaceHostSort;
+
+  /// No description provided for @workspaceHostGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid view'**
+  String get workspaceHostGrid;
+
+  /// No description provided for @workspaceHostList.
+  ///
+  /// In en, this message translates to:
+  /// **'List view'**
+  String get workspaceHostList;
+
+  /// No description provided for @workspaceSftpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SFTP'**
+  String get workspaceSftpTitle;
+
+  /// No description provided for @workspaceSftpChooseHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a host for file transfer'**
+  String get workspaceSftpChooseHost;
+
+  /// No description provided for @workspaceSwitchSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Open sessions'**
+  String get workspaceSwitchSessions;
+
+  /// No description provided for @workspaceSwitchNavigation.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to'**
+  String get workspaceSwitchNavigation;
+
+  /// No description provided for @workspaceSwitchActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick actions'**
+  String get workspaceSwitchActions;
+
+  /// No description provided for @keyLibraryGenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate key pair'**
+  String get keyLibraryGenerate;
+
+  /// No description provided for @keyLibraryAlgorithm.
+  ///
+  /// In en, this message translates to:
+  /// **'Key type'**
+  String get keyLibraryAlgorithm;
+
+  /// No description provided for @keyLibraryGenerateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate locally and save in the encrypted vault. Add the public key to your server’s authorized_keys before connecting.'**
+  String get keyLibraryGenerateNote;
+
+  /// No description provided for @keyLibraryGenerateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not generate the key pair. Please try again.'**
+  String get keyLibraryGenerateFailed;
+
+  /// No description provided for @keyLibraryGenerating.
+  ///
+  /// In en, this message translates to:
+  /// **'Generating and saving…'**
+  String get keyLibraryGenerating;
+
+  /// No description provided for @keyLibraryGenerateSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate and save'**
+  String get keyLibraryGenerateSave;
+
+  /// No description provided for @keyLibraryCopyPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy public key'**
+  String get keyLibraryCopyPublic;
+
+  /// No description provided for @keyLibraryPublicCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Public key copied'**
+  String get keyLibraryPublicCopied;
+
+  /// No description provided for @keyLibraryNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New key'**
+  String get keyLibraryNew;
+
+  /// No description provided for @keyLibraryImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import key file'**
+  String get keyLibraryImport;
+
+  /// No description provided for @keyLibraryEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Key details'**
+  String get keyLibraryEdit;
+
+  /// No description provided for @keyLibraryLegacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Host credentials'**
+  String get keyLibraryLegacy;
+
+  /// No description provided for @keyLibrarySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved keys'**
+  String get keyLibrarySaved;
+
+  /// No description provided for @keyLibraryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep your SSH keys in one place'**
+  String get keyLibraryEmpty;
+
+  /// No description provided for @keyLibraryNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys are encrypted in your vault and can be reused by multiple hosts. When vault sync is enabled, keys sync with their host references. Update other clients before syncing.'**
+  String get keyLibraryNote;
+
+  /// No description provided for @keyLibraryName.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get keyLibraryName;
+
+  /// No description provided for @keyLibraryPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Private key'**
+  String get keyLibraryPrivate;
+
+  /// No description provided for @keyLibraryReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replacement private key (optional)'**
+  String get keyLibraryReplace;
+
+  /// No description provided for @keyLibraryReplaceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave the private key empty to keep the saved key and passphrase. Pasting or importing a new key replaces both.'**
+  String get keyLibraryReplaceNote;
+
+  /// No description provided for @keyLibraryPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Public key'**
+  String get keyLibraryPublic;
+
+  /// No description provided for @keyLibraryReferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Host references'**
+  String get keyLibraryReferences;
+
+  /// No description provided for @keyLibraryNoReferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used by any hosts yet'**
+  String get keyLibraryNoReferences;
+
+  /// No description provided for @keyLibraryChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved SSH key'**
+  String get keyLibraryChoose;
+
+  /// No description provided for @keyLibraryNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved key'**
+  String get keyLibraryNone;
+
+  /// No description provided for @keyLibraryInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a label and one valid SSH private key with its correct passphrase (maximum 1 MiB).'**
+  String get keyLibraryInvalid;
+
+  /// No description provided for @keyLibraryMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The referenced SSH key is missing or conflicts with another authentication method. Select a valid key again.'**
+  String get keyLibraryMissing;
+
+  /// No description provided for @keyLibraryChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This key changed or was deleted. Reopen it before saving.'**
+  String get keyLibraryChanged;
+
+  /// No description provided for @keyLibraryInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'This key is used by hosts. Remove their references before deleting it.'**
+  String get keyLibraryInUse;
+
+  /// No description provided for @keyLibraryDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete key?'**
+  String get keyLibraryDelete;
+
+  /// No description provided for @keyLibraryDeleteNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the saved key from your vault. This action cannot be undone.'**
+  String get keyLibraryDeleteNote;
+
+  /// No description provided for @keyLibraryDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard key changes?'**
+  String get keyLibraryDiscard;
+
+  /// No description provided for @keyLibraryDiscardNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your unsaved key changes will be lost.'**
+  String get keyLibraryDiscardNote;
+
+  /// No description provided for @keyLibraryImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to read the key file. Choose a UTF-8 private key file smaller than 1 MiB.'**
+  String get keyLibraryImportFailed;
+
+  /// No description provided for @forwardingRuleNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New forwarding'**
+  String get forwardingRuleNew;
+
+  /// No description provided for @forwardingWizardType.
+  ///
+  /// In en, this message translates to:
+  /// **'Select forwarding type'**
+  String get forwardingWizardType;
+
+  /// No description provided for @forwardingWizardHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Label and SSH host'**
+  String get forwardingWizardHost;
+
+  /// No description provided for @forwardingWizardPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'Ports and destination'**
+  String get forwardingWizardPorts;
+
+  /// No description provided for @forwardingWizardReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review forwarding rule'**
+  String get forwardingWizardReview;
+
+  /// No description provided for @forwardingWizardContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get forwardingWizardContinue;
+
+  /// No description provided for @forwardingWizardBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get forwardingWizardBack;
+
+  /// No description provided for @forwardingWizardSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip wizard'**
+  String get forwardingWizardSkip;
+
+  /// No description provided for @forwardingWizardOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open port forwarding wizard'**
+  String get forwardingWizardOpen;
+
+  /// No description provided for @forwardingWizardDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get forwardingWizardDevice;
+
+  /// No description provided for @forwardingWizardDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination'**
+  String get forwardingWizardDestination;
+
+  /// No description provided for @forwardingWizardLocalListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Local listen port'**
+  String get forwardingWizardLocalListen;
+
+  /// No description provided for @forwardingWizardRemoteListen.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH host listen port'**
+  String get forwardingWizardRemoteListen;
+
+  /// No description provided for @forwardingWizardLoopback.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen on 127.0.0.1; use 0 to assign a port'**
+  String get forwardingWizardLoopback;
+
+  /// No description provided for @forwardingWizardAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'127.0.0.1 · Port assigned on start'**
+  String get forwardingWizardAutomatic;
+
+  /// No description provided for @forwardingWizardLocalPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'The destination is reached from the SSH host. The listen port is on this device.'**
+  String get forwardingWizardLocalPorts;
+
+  /// No description provided for @forwardingWizardRemotePorts.
+  ///
+  /// In en, this message translates to:
+  /// **'The destination is reached from this device. The listen port is on the SSH host.'**
+  String get forwardingWizardRemotePorts;
+
+  /// No description provided for @forwardingWizardNameError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a label of 1–100 characters without control characters.'**
+  String get forwardingWizardNameError;
+
+  /// No description provided for @forwardingWizardListenError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 0–65535; 0 assigns a port automatically.'**
+  String get forwardingWizardListenError;
+
+  /// No description provided for @forwardingWizardTargetError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a destination hostname or IP without whitespace.'**
+  String get forwardingWizardTargetError;
+
+  /// No description provided for @forwardingWizardPortError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a destination port from 1–65535.'**
+  String get forwardingWizardPortError;
+
+  /// No description provided for @forwardingRuleEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarding details'**
+  String get forwardingRuleEdit;
+
+  /// No description provided for @forwardingRuleName.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get forwardingRuleName;
+
+  /// No description provided for @forwardingRuleHost.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH host'**
+  String get forwardingRuleHost;
+
+  /// No description provided for @forwardingRuleSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved rules'**
+  String get forwardingRuleSaved;
+
+  /// No description provided for @forwardingRuleEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up port forwarding'**
+  String get forwardingRuleEmpty;
+
+  /// No description provided for @forwardingRuleNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Save access to databases, web apps and other services. Rules stay encrypted on this device and only start when you choose Start.'**
+  String get forwardingRuleNote;
+
+  /// No description provided for @forwardingRuleInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a label, a listen port from 0–65535 and a valid destination (port 1–65535).'**
+  String get forwardingRuleInvalid;
+
+  /// No description provided for @forwardingRuleHostMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a saved SSH host. The previous host may have been removed or changed.'**
+  String get forwardingRuleHostMissing;
+
+  /// No description provided for @forwardingRuleChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved rule changed. Select it again before starting.'**
+  String get forwardingRuleChanged;
+
+  /// No description provided for @forwardingRuleStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get forwardingRuleStart;
+
+  /// No description provided for @forwardingRuleStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get forwardingRuleStop;
+
+  /// No description provided for @forwardingRuleStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get forwardingRuleStopped;
+
+  /// No description provided for @forwardingRuleRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get forwardingRuleRunning;
+
+  /// No description provided for @forwardingRuleBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting…'**
+  String get forwardingRuleBusy;
+
+  /// No description provided for @forwardingRuleStopToEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop this rule before editing or deleting it. Closing the SSH tab also stops its tunnels.'**
+  String get forwardingRuleStopToEdit;
+
+  /// No description provided for @forwardingRuleLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local'**
+  String get forwardingRuleLocal;
+
+  /// No description provided for @forwardingRuleRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote'**
+  String get forwardingRuleRemote;
+
+  /// No description provided for @forwardingRuleDynamic.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamic'**
+  String get forwardingRuleDynamic;
+
+  /// No description provided for @forwardingRuleLocalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This device → SSH host → destination. Listen address: 127.0.0.1 on this device.'**
+  String get forwardingRuleLocalNote;
+
+  /// No description provided for @forwardingRuleRemoteNote.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH host → this device → destination. Listen address: 127.0.0.1 on the SSH host.'**
+  String get forwardingRuleRemoteNote;
+
+  /// No description provided for @forwardingRuleDynamicNote.
+  ///
+  /// In en, this message translates to:
+  /// **'SOCKS5 proxy on this device → SSH host. Listen address: 127.0.0.1; no fixed destination.'**
+  String get forwardingRuleDynamicNote;
+
+  /// No description provided for @forwardingRuleDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard unsaved rule changes?'**
+  String get forwardingRuleDiscard;
+
+  /// No description provided for @forwardingRuleDiscardNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved rules and running tunnels will not be changed.'**
+  String get forwardingRuleDiscardNote;
+
+  /// No description provided for @forwardingRuleDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete rule'**
+  String get forwardingRuleDelete;
+
+  /// No description provided for @forwardingRuleDeleteNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this saved configuration from this device?'**
+  String get forwardingRuleDeleteNote;
 
   /// No description provided for @workspaceClearHostSearch.
   ///

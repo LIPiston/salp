@@ -4,9 +4,9 @@ import '../core/host.dart';
 import '../core/repository.dart';
 import '../l10n/localization.dart';
 import 'app_theme.dart';
+import 'key_library.dart';
 
-/// Metadata-only inventory of hosts that authenticate with a key or agent.
-/// Private key material, passphrases and fingerprints are never rendered here.
+/// Independent keys with a metadata-only compatibility view for host credentials.
 class KeyInventory extends StatelessWidget {
   const KeyInventory({
     super.key,
@@ -30,7 +30,10 @@ class KeyInventory extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => KeyLibrary(repository: repository,
+    onEditHost: onEdit, query: query, legacy: Builder(builder: _legacy));
+
+  Widget _legacy(BuildContext context) {
     final l10n = context.l10n;
     final needle = query.trim().toLowerCase();
     final entries = repository.hosts.where((host) {

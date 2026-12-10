@@ -15,6 +15,55 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appName => 'salp';
 
   @override
+  String get filesAssociations => '文件关联';
+
+  @override
+  String get filesAssociationsNote =>
+      '为扩展名选择本地应用。双击或“打开”使用关联应用；未关联的文件继续文本预览。远端文件先下载到本地目录；外部应用中的修改不会自动上传。关联配置仅保存在此设备。';
+
+  @override
+  String get filesAssociationsEmpty => '还没有文件关联，添加后可用偏好的应用打开文件。';
+
+  @override
+  String get filesAssociationAdd => '应用关联';
+
+  @override
+  String get filesAssociationExtension => '文件扩展名';
+
+  @override
+  String get filesAssociationApplication => '应用程序路径';
+
+  @override
+  String get filesAssociationChoose => '选择应用程序';
+
+  @override
+  String get filesAssociationArguments => '启动参数 · 每行一个';
+
+  @override
+  String filesAssociationArgumentsHint(String file) {
+    return '单独一行填写 $file 作为文件路径；不填时将路径追加到末尾。空格会保留，无需 shell 引号。支持 .tar.gz 等复合扩展名。';
+  }
+
+  @override
+  String get filesAssociationInvalid => '请输入 .txt 等扩展名和应用程序路径，启动参数最多 64 个。';
+
+  @override
+  String get filesAssociationSaveFailed => '未能保存关联，输入和原配置均已保留，请重试。';
+
+  @override
+  String get filesAssociationOpenFailed =>
+      '无法打开应用，请在“文件关联”检查程序路径和参数。本地文件已保留，可重试或使用“文本预览”。';
+
+  @override
+  String get filesAssociationOpened => '已交给关联应用打开';
+
+  @override
+  String get filesAssociationDownloading => '正在下载到本地目录，完成后打开…';
+
+  @override
+  String get filesTextPreview => '文本预览';
+
+  @override
   String get appRetry => '重试';
 
   @override
@@ -2402,6 +2451,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeSectionTerminal => '终端';
 
   @override
+  String get themeSectionShortcuts => '快捷键';
+
+  @override
   String get themeSectionSecurity => '安全';
 
   @override
@@ -2443,6 +2495,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get themeSearchTerminal => '终端 字体 字号 输出 着色 快捷键';
+
+  @override
+  String get themeSearchShortcuts =>
+      '快捷键 键盘 按键 终端 文件 工作区 主机 命令面板 复制 粘贴 查找 刷新 导航';
 
   @override
   String get themeSearchSecurity => '安全 主密码 锁定 敏感操作 身份核验';
@@ -2635,6 +2691,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeColorPresetsDescription => '外观偏好仅保存在本机。';
 
   @override
+  String get themeMode => '界面主题';
+
+  @override
+  String get themeModeDescription => '仅改变应用界面；终端保持所选配色。';
+
+  @override
+  String get themeModeLight => '浅色';
+
+  @override
+  String get themeModeDark => '深色';
+
+  @override
+  String get themeModeSystem => '跟随系统';
+
+  @override
   String get themePresetGraphiteTeal => '石墨青绿';
 
   @override
@@ -2701,6 +2772,227 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get themeEditHighlightRules => '编辑高亮规则';
+
+  @override
+  String get themeTerminalSettings => '终端设置';
+
+  @override
+  String get themeTerminalSettingsDescription => '让终端输入与重连行为贴近当前 Shell。';
+
+  @override
+  String get themeAutocomplete => '自动补全（Beta）';
+
+  @override
+  String get themeAutocompleteDescription =>
+      '按需显示已导入的本地 Shell History 命令。选择只插入文本，不会执行命令。';
+
+  @override
+  String get themeAutocompleteDisabled => '禁用';
+
+  @override
+  String get themeAutocompleteShellHistory => 'Shell History';
+
+  @override
+  String get themeAutoreconnect => '自动重连';
+
+  @override
+  String get themeAutoreconnectDescription => 'SSH 和 Mosh 意外断开后使用有限退避重试。';
+
+  @override
+  String get themeImportShellHistory => '导入 Shell History';
+
+  @override
+  String get themeImportShellHistoryDescription =>
+      '从用户选择的 Bash 或 Zsh 历史文件中读取有限条目，并加密保存在本机。';
+
+  @override
+  String get themeImportShellHistoryButton => '选择 History 文件';
+
+  @override
+  String get themeImportShellHistoryEmpty => '文件中没有找到可用命令。';
+
+  @override
+  String get themeImportShellHistoryFailed => '无法导入 Shell History。';
+
+  @override
+  String get themeCopyOnSelect => '选择文本后复制';
+
+  @override
+  String get themeCopyOnSelectDescription => '完成终端选择后立即复制文本。';
+
+  @override
+  String get themeRightClickPaste => '右键粘贴';
+
+  @override
+  String get themeRightClickPasteDescription => '在终端右键时直接粘贴剪贴板文本。';
+
+  @override
+  String get themeBellSound => 'Bell 声音';
+
+  @override
+  String get themeBellSoundDescription => 'Shell 触发终端 Bell 时播放系统提示音。';
+
+  @override
+  String get themeBrightBold => '粗体使用亮色';
+
+  @override
+  String get themeBrightBoldDescription => 'ANSI 粗体颜色使用对应的亮色变体。';
+
+  @override
+  String get themeTerminalEmulation => '终端仿真类型';
+
+  @override
+  String get themeTerminalEmulationDescription => 'SSH PTY 会向远端声明此终端类型。';
+
+  @override
+  String get themeAutocompleteShortcut => 'Ctrl + Space';
+
+  @override
+  String get themeAutocompleteTitle => 'Shell History 候选';
+
+  @override
+  String get themeAutocompleteSearchHint => '筛选命令';
+
+  @override
+  String get themeAutocompleteInsert => '插入';
+
+  @override
+  String get themeAutocompleteNoHistory => '导入 Shell History 后才能显示候选。';
+
+  @override
+  String get themeImportShellHistoryDone => 'Shell History 已导入。';
+
+  @override
+  String get themeShortcutPageDescription => '按操作、按键或生效界面搜索。输入框和终端继续保留各自的输入规则。';
+
+  @override
+  String get themeShortcutSearchHint => '搜索快捷键';
+
+  @override
+  String get themeShortcutClearSearch => '清空快捷键搜索';
+
+  @override
+  String get themeShortcutPlatform => '平台';
+
+  @override
+  String get themeShortcutPlatformAll => '所有平台';
+
+  @override
+  String get themeShortcutPlatformPc => 'PC';
+
+  @override
+  String get themeShortcutPlatformApple => 'macOS / iOS';
+
+  @override
+  String get themeShortcutScope => '生效于';
+
+  @override
+  String get themeShortcutScopeAll => '所有界面';
+
+  @override
+  String get themeShortcutScopeWorkspace => '工作区';
+
+  @override
+  String get themeShortcutScopeTerminal => '终端';
+
+  @override
+  String get themeShortcutScopeFiles => '文件页';
+
+  @override
+  String get themeShortcutScopeLibrary => '主机页';
+
+  @override
+  String get themeShortcutScopePalette => '命令面板';
+
+  @override
+  String get themeShortcutGroupWorkspace => '工作区';
+
+  @override
+  String get themeShortcutGroupTerminal => '终端';
+
+  @override
+  String get themeShortcutGroupFiles => '文件页';
+
+  @override
+  String get themeShortcutGroupLibrary => '主机页';
+
+  @override
+  String get themeShortcutGroupPalette => '命令面板';
+
+  @override
+  String get themeShortcutActionQuickSwitch => '在终端外打开快速切换';
+
+  @override
+  String get themeShortcutActionQuickSwitchGlobal => '从任意工作区界面打开快速切换';
+
+  @override
+  String get themeShortcutActionTabs => '切换到上一个或下一个标签';
+
+  @override
+  String get themeShortcutActionCopy => '复制终端选区';
+
+  @override
+  String get themeShortcutActionPaste => '粘贴到终端';
+
+  @override
+  String get themeShortcutActionSelectAll => '选择全部终端输出';
+
+  @override
+  String get themeShortcutActionPasteInsert => '粘贴到终端';
+
+  @override
+  String get themeShortcutActionSearch => '打开终端输出查找';
+
+  @override
+  String get themeShortcutActionSearchNext => '跳到下一处终端匹配';
+
+  @override
+  String get themeShortcutActionSearchPrevious => '跳到上一处终端匹配';
+
+  @override
+  String get themeShortcutActionSearchClose => '关闭终端查找';
+
+  @override
+  String get themeShortcutActionFilesFilter => '筛选当前文件面板';
+
+  @override
+  String get themeShortcutActionFilesGoTo => '转到当前文件面板目录';
+
+  @override
+  String get themeShortcutActionFilesRefresh => '刷新当前文件面板';
+
+  @override
+  String get themeShortcutActionFilesBack => '在文件面板中后退';
+
+  @override
+  String get themeShortcutActionFilesForward => '在文件面板中前进';
+
+  @override
+  String get themeShortcutActionFilesParent => '打开上级目录';
+
+  @override
+  String get themeShortcutActionFilesOpen => '打开聚焦的文件或目录';
+
+  @override
+  String get themeShortcutActionFilesClear => '清空文件筛选或返回文件区';
+
+  @override
+  String get themeShortcutActionLibraryOpen => '打开聚焦的主机';
+
+  @override
+  String get themeShortcutActionLibrarySelect => '选择聚焦的主机';
+
+  @override
+  String get themeShortcutActionPaletteMove => '在命令面板结果中移动';
+
+  @override
+  String get themeShortcutActionPaletteAccept => '打开选中的命令面板结果';
+
+  @override
+  String get themeShortcutActionPaletteClose => '关闭命令面板';
+
+  @override
+  String get themeShortcutNoMatches => '没有匹配的快捷键';
 
   @override
   String get themeCommonShortcuts => '常用快捷键';
@@ -2962,7 +3254,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toolsScriptsTitle => '脚本管理';
 
   @override
-  String get toolsScriptsDescription => '基于现有 snippets；保存与粘贴都需要明确操作，不会自动执行。';
+  String get toolsScriptsDescription => '保存常用命令，按需粘贴到一个选定的终端。';
+
+  @override
+  String get scriptNew => '新建脚本';
+
+  @override
+  String get scriptEdit => '编辑脚本';
+
+  @override
+  String get scriptDiscard => '放弃未保存的脚本？';
+
+  @override
+  String get scriptDiscardNote => '更改尚未保存。取消可继续编辑，确认后将放弃这些更改。';
+
+  @override
+  String scriptDeleteNote(String name) {
+    return '删除 $name？只移除此条已保存脚本，不影响已连接终端。';
+  }
+
+  @override
+  String get scriptNameExists => '该名称已存在，请使用其他名称。';
+
+  @override
+  String get scriptChanged => '脚本已变更或删除，请重新打开后再保存。';
 
   @override
   String toolsScriptsCount(int count) {
@@ -2985,6 +3300,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toolsLogsDeleteFailed => '删除失败';
 
   @override
+  String get toolsLogsSaveFailed => '无法保存日志书签';
+
+  @override
+  String get toolsLogsExportFailed => '无法导出日志';
+
+  @override
+  String get toolsLogsCommentFailed => '无法保存备注，请重试。输入的内容仍保留。';
+
+  @override
+  String get toolsLogsCommentTooLong => '备注最多 2000 个字符。';
+
+  @override
+  String get toolsLogsCommentLimit => '本地备注数量已达上限，请先移除不再需要的备注。';
+
+  @override
   String get toolsLogsBack => '返回列表';
 
   @override
@@ -3000,7 +3330,76 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toolsLogsSettings => '日志设置';
 
   @override
+  String get toolsLogsCompactEnabled => '新连接自动记录；日志可能含有机密。';
+
+  @override
+  String get toolsLogsCompactDisabled => '自动记录已关闭；已有日志仍可能含有机密。';
+
+  @override
   String get toolsLogsEmpty => '没有本地日志';
+
+  @override
+  String get toolsLogsAll => '全部';
+
+  @override
+  String get toolsLogsSavedFilter => '保存状态';
+
+  @override
+  String get toolsLogsSavedOnly => '仅已保存';
+
+  @override
+  String get toolsLogsSave => '保存日志';
+
+  @override
+  String get toolsLogsUnsave => '从已保存日志移除';
+
+  @override
+  String get toolsLogsExport => '导出日志';
+
+  @override
+  String get toolsLogsExported => '日志已导出';
+
+  @override
+  String get toolsLogsReadable => '可读文本';
+
+  @override
+  String get toolsLogsRaw => '原始记录';
+
+  @override
+  String get toolsLogsComment => '本地备注';
+
+  @override
+  String get toolsLogsCommentHint => '记录排查结论、变更原因或后续事项';
+
+  @override
+  String get toolsLogsCommentNote => '备注在本机加密保存，不同步；不会修改原始记录或导出正文。清空后保存可移除备注。';
+
+  @override
+  String get toolsLogsReadableNote => '终端文本 · 120 列 · 最近 10,000 屏幕行 · 导出保留原始正文';
+
+  @override
+  String get toolsLogsRawNote => '原始正文与记录时间戳 · 导出不含时间戳';
+
+  @override
+  String get toolsLogsReplay => '时间回放';
+
+  @override
+  String get toolsLogsReplayNote => '按记录时间回放文本 · 120列 · 最近10,000屏幕行 · 未录制原窗口尺寸';
+
+  @override
+  String get toolsLogsReplayUnavailable => '日志为空或缺少有效时间戳，请使用可读文本或原始记录。';
+
+  @override
+  String get toolsLogsReplayPlay => '播放';
+
+  @override
+  String get toolsLogsReplayPause => '暂停';
+
+  @override
+  String get toolsLogsReplayRestart => '回到开头';
+
+  @override
+  String get toolsLogsReplaySpeed => '回放速度';
 
   @override
   String toolsLogsRowMeta(String status, String size, String time) {
@@ -3023,7 +3422,46 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toolsAuditFilesNote => '文件清单不附加主机、用户或评论元数据。';
 
   @override
-  String get toolsLogsFilesNote => '文件清单不附加主机、用户或评论元数据；内容读取前沿用查看日志的敏感认证。';
+  String get toolsLogsFilesNote => '会话信息来自日志创建时的加密快照；历史日志没有会话信息。日志仅保存在本机，不同步。';
+
+  @override
+  String get toolsLogsSearch => '搜索主机、用户、日志或备注';
+
+  @override
+  String get toolsLogsDateFilter => '日期';
+
+  @override
+  String get toolsLogsAllDates => '全部日期';
+
+  @override
+  String get toolsLogsToday => '今天';
+
+  @override
+  String get toolsLogsWeek => '最近7天';
+
+  @override
+  String get toolsLogsMonth => '最近30天';
+
+  @override
+  String get toolsLogsNoMatch => '没有匹配的日志';
+
+  @override
+  String get toolsLogsLegacy => '历史日志';
+
+  @override
+  String get toolsLogsMetadataFailed => '信息不可读';
+
+  @override
+  String get toolsLogsUser => '用户';
+
+  @override
+  String get toolsLogsHost => '主机 / 会话';
+
+  @override
+  String get toolsLogsStatus => '状态 / 大小';
+
+  @override
+  String get toolsLogsRefresh => '刷新日志';
 
   @override
   String get toolsAuditTitle => '本地MCP审计';
@@ -3194,7 +3632,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toolsKnownSubtitle => '本机信任记录 · 不参与同步';
 
   @override
-  String get toolsKnownDescription => '显示端点、算法与 SHA256 指纹；移除需确认并可复制公开指纹。';
+  String get toolsKnownDescription => '管理此设备信任的 SSH 服务器指纹。';
 
   @override
   String toolsKnownCount(int count) {
@@ -3202,7 +3640,92 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get toolsKnownNote => '密钥变更会阻断连接，重新核验后才能再次连接。删除提供确认，不提供导入。';
+  String get toolsKnownNote => '服务器密钥变更需要重新核验。信任记录只影响后续连接，并仅保存在此设备。';
+
+  @override
+  String get knownImport => '导入 known_hosts';
+
+  @override
+  String get knownImportPreview => '导入预览';
+
+  @override
+  String get knownImportNote =>
+      '请选择已核验的服务器密钥。已有信任默认保留，选中替换项后才会更改。每个端点只能保存一把密钥。';
+
+  @override
+  String get knownImportFailed =>
+      '无法读取 known_hosts。请选择不超过 2 MiB、20,000 行的 UTF-8 文件。';
+
+  @override
+  String get knownImportChanged => '信任记录在预览后已改变。请重新打开文件并核对，本次未导入。';
+
+  @override
+  String get knownImportApply => '导入所选';
+
+  @override
+  String get knownImportNew => '新增信任';
+
+  @override
+  String get knownImportSame => '已经信任';
+
+  @override
+  String get knownImportConflict => '密钥不同 · 默认保留原记录';
+
+  @override
+  String get knownImportCurrent => '当前指纹';
+
+  @override
+  String get knownImportIncoming => '导入指纹';
+
+  @override
+  String get knownImportReplaceTitle => '替换所选主机信任？';
+
+  @override
+  String get knownImportReplaceBody =>
+      '所选密钥与当前信任的指纹不同。替换前请向服务器管理员核验导入指纹。更改只影响后续连接。';
+
+  @override
+  String get knownImportDone => '已导入所选主机信任';
+
+  @override
+  String knownImportSummary(int count, int skipped) {
+    return '$count 把密钥 · 跳过 $skipped 项';
+  }
+
+  @override
+  String get knownImportSkipped => '跳过的行';
+
+  @override
+  String knownImportLine(int line, String reason) {
+    return '第 $line 行：$reason';
+  }
+
+  @override
+  String get knownImportComment => '注释';
+
+  @override
+  String get knownImportPattern => '暂不支持哈希名称、通配符或否定匹配';
+
+  @override
+  String get knownImportMarker => '暂不支持证书或撤销标记';
+
+  @override
+  String get knownImportInvalid => '端点无效，或公钥类型不支持、格式不正确';
+
+  @override
+  String get knownImportDuplicate => '重复密钥';
+
+  @override
+  String get knownDetails => '主机信任详情';
+
+  @override
+  String get knownDetailsEndpoint => '端点';
+
+  @override
+  String get knownDetailsAlgorithm => '密钥类型';
+
+  @override
+  String get knownDetailsFingerprint => 'SHA256 指纹';
 
   @override
   String get toolsKnownSearch => '搜索端点、算法或指纹';
@@ -3921,6 +4444,276 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get workspaceSearchHostsHint => '搜索主机';
+
+  @override
+  String get workspaceHostSearchConnect => '搜索主机或输入 ssh user@hostname…';
+
+  @override
+  String get workspaceHostSort => '主机排序';
+
+  @override
+  String get workspaceHostGrid => '网格视图';
+
+  @override
+  String get workspaceHostList => '列表视图';
+
+  @override
+  String get workspaceSftpTitle => 'SFTP';
+
+  @override
+  String get workspaceSftpChooseHost => '选择文件传输主机';
+
+  @override
+  String get workspaceSwitchSessions => '已打开的会话';
+
+  @override
+  String get workspaceSwitchNavigation => '前往';
+
+  @override
+  String get workspaceSwitchActions => '快捷操作';
+
+  @override
+  String get keyLibraryGenerate => '生成密钥对';
+
+  @override
+  String get keyLibraryAlgorithm => '密钥类型';
+
+  @override
+  String get keyLibraryGenerateNote =>
+      '在本机生成并加密保存到保险库。连接前，请将公钥添加到服务器的 authorized_keys。';
+
+  @override
+  String get keyLibraryGenerateFailed => '无法生成密钥对，请重试。';
+
+  @override
+  String get keyLibraryGenerating => '正在生成并保存…';
+
+  @override
+  String get keyLibraryGenerateSave => '生成并保存';
+
+  @override
+  String get keyLibraryCopyPublic => '复制公钥';
+
+  @override
+  String get keyLibraryPublicCopied => '公钥已复制';
+
+  @override
+  String get keyLibraryNew => '新建密钥';
+
+  @override
+  String get keyLibraryImport => '从文件导入密钥';
+
+  @override
+  String get keyLibraryEdit => '密钥详情';
+
+  @override
+  String get keyLibraryLegacy => '主机凭据';
+
+  @override
+  String get keyLibrarySaved => '已保存的密钥';
+
+  @override
+  String get keyLibraryEmpty => '集中管理 SSH 密钥';
+
+  @override
+  String get keyLibraryNote =>
+      '密钥加密保存在保险库中，可供多台主机复用。启用保险库同步时，密钥会随主机引用一起同步；同步前请更新其他客户端。';
+
+  @override
+  String get keyLibraryName => '名称';
+
+  @override
+  String get keyLibraryPrivate => '私钥';
+
+  @override
+  String get keyLibraryReplace => '替换私钥（可选）';
+
+  @override
+  String get keyLibraryReplaceNote => '私钥留空则保留已保存的密钥和口令。粘贴或导入新私钥会同时替换两者。';
+
+  @override
+  String get keyLibraryPublic => '公钥';
+
+  @override
+  String get keyLibraryReferences => '引用主机';
+
+  @override
+  String get keyLibraryNoReferences => '尚无主机引用';
+
+  @override
+  String get keyLibraryChoose => '已保存的 SSH 密钥';
+
+  @override
+  String get keyLibraryNone => '不使用独立密钥';
+
+  @override
+  String get keyLibraryInvalid => '请输入名称，以及一份有效的 SSH 私钥和正确口令（最大 1 MiB）。';
+
+  @override
+  String get keyLibraryMissing => '引用的 SSH 密钥不存在或与其他认证方式冲突，请重新选择有效密钥。';
+
+  @override
+  String get keyLibraryChanged => '此密钥已被修改或删除，请重新打开后保存。';
+
+  @override
+  String get keyLibraryInUse => '此密钥仍被主机引用，请先移除主机引用再删除。';
+
+  @override
+  String get keyLibraryDelete => '删除密钥？';
+
+  @override
+  String get keyLibraryDeleteNote => '将从保险库中移除此密钥，操作无法撤销。';
+
+  @override
+  String get keyLibraryDiscard => '放弃密钥修改？';
+
+  @override
+  String get keyLibraryDiscardNote => '尚未保存的密钥修改将丢失。';
+
+  @override
+  String get keyLibraryImportFailed => '无法读取密钥文件，请选择小于 1 MiB 的 UTF-8 私钥文件。';
+
+  @override
+  String get forwardingRuleNew => '新建转发';
+
+  @override
+  String get forwardingWizardType => '选择转发类型';
+
+  @override
+  String get forwardingWizardHost => '名称与 SSH 主机';
+
+  @override
+  String get forwardingWizardPorts => '端口与目标服务';
+
+  @override
+  String get forwardingWizardReview => '确认转发规则';
+
+  @override
+  String get forwardingWizardContinue => '继续';
+
+  @override
+  String get forwardingWizardBack => '上一步';
+
+  @override
+  String get forwardingWizardSkip => '跳过向导';
+
+  @override
+  String get forwardingWizardOpen => '打开端口转发向导';
+
+  @override
+  String get forwardingWizardDevice => '本机';
+
+  @override
+  String get forwardingWizardDestination => '目标服务';
+
+  @override
+  String get forwardingWizardLocalListen => '本机监听端口';
+
+  @override
+  String get forwardingWizardRemoteListen => 'SSH 主机监听端口';
+
+  @override
+  String get forwardingWizardLoopback => '监听 127.0.0.1；填 0 自动分配端口';
+
+  @override
+  String get forwardingWizardAutomatic => '127.0.0.1 · 启动时自动分配端口';
+
+  @override
+  String get forwardingWizardLocalPorts => '目标地址从 SSH 主机访问，监听端口位于本机。';
+
+  @override
+  String get forwardingWizardRemotePorts => '目标地址从本机访问，监听端口位于 SSH 主机。';
+
+  @override
+  String get forwardingWizardNameError => '请输入 1–100 个字符的名称，不能包含控制字符。';
+
+  @override
+  String get forwardingWizardListenError => '请输入 0–65535；0 表示自动分配。';
+
+  @override
+  String get forwardingWizardTargetError => '请输入目标主机名或 IP，不能包含空白字符。';
+
+  @override
+  String get forwardingWizardPortError => '请输入 1–65535 的目标端口。';
+
+  @override
+  String get forwardingRuleEdit => '转发详情';
+
+  @override
+  String get forwardingRuleName => '名称';
+
+  @override
+  String get forwardingRuleHost => 'SSH 主机';
+
+  @override
+  String get forwardingRuleSaved => '已保存的规则';
+
+  @override
+  String get forwardingRuleEmpty => '设置端口转发';
+
+  @override
+  String get forwardingRuleNote => '保存数据库、网页和其他服务的访问规则。规则加密保存在本机，仅在点击“启动”时运行。';
+
+  @override
+  String get forwardingRuleInvalid =>
+      '请填写名称、0–65535 的监听端口及有效的目标地址和端口（1–65535）。';
+
+  @override
+  String get forwardingRuleHostMissing => '请选择已保存的 SSH 主机。原主机可能已被删除或更改。';
+
+  @override
+  String get forwardingRuleChanged => '已保存的规则发生了变化，请重新选择后启动。';
+
+  @override
+  String get forwardingRuleStart => '启动';
+
+  @override
+  String get forwardingRuleStop => '停止';
+
+  @override
+  String get forwardingRuleStopped => '已停止';
+
+  @override
+  String get forwardingRuleRunning => '运行中';
+
+  @override
+  String get forwardingRuleBusy => '启动中…';
+
+  @override
+  String get forwardingRuleStopToEdit => '请先停止规则再编辑或删除。关闭来源 SSH 标签页也会停止其隧道。';
+
+  @override
+  String get forwardingRuleLocal => '本地';
+
+  @override
+  String get forwardingRuleRemote => '远程';
+
+  @override
+  String get forwardingRuleDynamic => '动态';
+
+  @override
+  String get forwardingRuleLocalNote =>
+      '本机 → SSH 主机 → 目标服务。监听地址为本机的 127.0.0.1。';
+
+  @override
+  String get forwardingRuleRemoteNote =>
+      'SSH 主机 → 本机 → 目标服务。监听地址为 SSH 主机的 127.0.0.1。';
+
+  @override
+  String get forwardingRuleDynamicNote =>
+      '本机 SOCKS5 代理 → SSH 主机。监听 127.0.0.1，无需固定目标地址。';
+
+  @override
+  String get forwardingRuleDiscard => '放弃未保存的规则更改？';
+
+  @override
+  String get forwardingRuleDiscardNote => '已保存的规则与运行中的隧道不会受影响。';
+
+  @override
+  String get forwardingRuleDelete => '删除规则';
+
+  @override
+  String get forwardingRuleDeleteNote => '从本机删除这条已保存的配置？';
 
   @override
   String get workspaceClearHostSearch => '清除主机搜索';

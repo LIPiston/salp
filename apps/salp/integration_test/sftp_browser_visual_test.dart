@@ -61,6 +61,9 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           theme: salpTheme(
             touch: true,
+            brightness: const bool.fromEnvironment('SALP_LIGHT_WORKFLOWS')
+                ? Brightness.light
+                : Brightness.dark,
             appearance: const AppearanceSettings(uiFontSize: 18),
           ),
           builder: (context, child) => MediaQuery(
@@ -102,6 +105,11 @@ void main() {
         .writeAsString('local fixture\n');
     await Directory('${localDirectory.path}/本地资料').create();
     final repo = Repository(Directory('$fixture/repository'), Uint8List(32));
+    repo.appearance.value = const AppearanceSettings(
+      themeMode: bool.fromEnvironment('SALP_LIGHT_WORKFLOWS')
+          ? AppearanceThemeMode.light
+          : AppearanceThemeMode.dark,
+    );
     await repo.directory.create(recursive: true);
     final host = Host(
       id: 'sftp',
@@ -129,7 +137,11 @@ void main() {
         locale: locale,
         localizationsDelegates: salpLocalizationDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        theme: salpTheme(),
+        theme: salpTheme(
+          brightness: const bool.fromEnvironment('SALP_LIGHT_WORKFLOWS')
+              ? Brightness.light
+              : Brightness.dark,
+        ),
         home: Scaffold(body: SftpView(session: files)),
       ),
     );
@@ -173,6 +185,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('打开文件传输'));
     final dynamic workbench = tester.state(find.byType(Workbench));
+    expect(
+      Theme.of(tester.element(find.byType(Workbench))).brightness,
+      const bool.fromEnvironment('SALP_LIGHT_WORKFLOWS')
+          ? Brightness.light
+          : Brightness.dark,
+    );
     final activeFiles = workbench.tabs.single.files as SftpSession;
     addTearDown(activeFiles.close);
     await until(
@@ -212,7 +230,10 @@ void main() {
         matching: find.text('配置'),
       ),
     );
-    await tester.pump();
+    await until(
+      tester,
+      () => activeFiles.browser.focused == base64.encode(utf8.encode('配置')),
+    );
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await until(
       tester,
@@ -330,7 +351,13 @@ void main() {
     await shot(tester, root, 'transfer-results');
     await tester.tap(find.byTooltip('查看失败原因'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('本地文件'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining('本地文件'),
+      ),
+      findsOneWidget,
+    );
     await shot(tester, root, 'transfer-error-detail');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('关闭'));

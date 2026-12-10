@@ -27,6 +27,137 @@ class _ThrowingRandom implements Random {
 }
 
 void main() {
+  test('metadata allocation failure leaves no active file and later recording succeeds', () async {
+    final dir = await Directory.systemTemp.createTemp('salp-log-header-limit-');
+    addTearDown(() => dir.delete(recursive: true));
+    final key = Uint8List(32);
+    final metadata = LogMetadata(
+      title: 'Header allocation',
+      startedAt: DateTime.now(),
+    );
+    await expectLater(
+      SessionLog.start(dir, key, maxBytes: 32, metadata: metadata),
+      throwsFormatException,
+    );
+    expect(await dir.list().toList(), isEmpty);
+    final log = await SessionLog.start(dir, key, metadata: metadata);
+    addTearDown(log.close);
+    expect(
+      (await SessionLog.readMetadata(log.file, key))!.title,
+      'Header allocation',
+    );
+    expect(await SessionLog.read(log.file, key), isEmpty);
+    expect(log.append('next output', flush: true), true);
+    await log.close();
+    expect(SessionLog.isActive(log.file), false);
+    expect(
+      (await SessionLog.read(log.file, key)).single['text'],
+      'next output',
+    );
+  });
+
+  test(
+    'session metadata is encrypted, snapshotted and excluded from output rows',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('salp-log-metadata-');
+      addTearDown(() => dir.delete(recursive: true));
+      final key = Uint8List(32);
+      final repo = Repository(dir, key);
+      final session = TerminalSession(
+        'Deploy terminal',
+        host: Host(
+          id: 'deploy-id',
+          name: 'Production',
+          address: '192.0.2.12',
+          port: 2222,
+          username: 'deploy',
+        ),
+      );
+      addTearDown(session.close);
+      final before = DateTime.now().toUtc();
+      await session.startLog(repo);
+      final file = session.log!.file;
+      session.log!.append('actual output', flush: true);
+      await session.stopLog();
+      final metadata = await SessionLog.readMetadata(file, key);
+      expect(metadata!.title, 'Deploy terminal');
+      expect(metadata.host, 'Production');
+      expect(metadata.username, 'deploy');
+      expect(metadata.address, '192.0.2.12');
+      expect(metadata.port, 2222);
+      expect(metadata.startedAt.isBefore(before), false);
+      expect(
+        (await SessionLog.read(file, key)).single['text'],
+        'actual output',
+      );
+      final cipher = latin1.decode(await file.readAsBytes());
+      for (final secret in [
+        'Deploy terminal',
+        'Production',
+        'deploy',
+        '192.0.2.12',
+        'actual output',
+      ]) {
+        expect(cipher, isNot(contains(secret)));
+      }
+      final legacy = await SessionLog.start(
+        Directory('${dir.path}/legacy'),
+        key,
+      );
+      legacy.append('legacy output');
+      await legacy.close();
+      expect(await SessionLog.readMetadata(legacy.file, key), isNull);
+      expect(
+        (await SessionLog.read(legacy.file, key)).single['text'],
+        'legacy output',
+      );
+    },
+  );
+
+  test('each rolled file retains metadata without leaking it into output or exceeding limits', () async {
+    final dir = await Directory.systemTemp.createTemp('salp-log-meta-roll-');
+    addTearDown(() => dir.delete(recursive: true));
+    final key = Uint8List(32);
+    final metadata = LogMetadata(
+      title: 'Rolling session',
+      startedAt: DateTime.utc(2026, 12, 7),
+    );
+    final log = await SessionLog.start(
+      dir,
+      key,
+      maxBytes: 1024,
+      rolling: true,
+      metadata: metadata,
+    );
+    addTearDown(log.close);
+    final expected = StringBuffer();
+    for (var i = 0; i < 8; i++) {
+      final text = 'line-$i ${'x' * 150}\n';
+      expected.write(text);
+      expect(log.append(text), true);
+    }
+    await log.close();
+    final files = dir.listSync().whereType<File>().toList();
+    expect(files.length, greaterThan(1));
+    final output = <String>[];
+    for (final file in files) {
+      expect(await file.length(), lessThanOrEqualTo(1024));
+      expect(
+        (await SessionLog.readMetadata(file, key))!.title,
+        'Rolling session',
+      );
+      output.add(
+        (await SessionLog.read(file, key)).map((row) => row['text']).join(),
+      );
+    }
+    expect(
+      output.join().split('\n').where((line) => line.isNotEmpty).toList()
+        ..sort(),
+      expected.toString().split('\n').where((line) => line.isNotEmpty).toList()
+        ..sort(),
+    );
+  });
+
   test(
     'redaction failure emits a marker instead of the original line',
     () async {
@@ -436,30 +567,33 @@ void main() {
     }
   });
 
-  test('zero-width matches insert no tokens but real rules still apply', () async {
-    final dir = await Directory.systemTemp.createTemp('salp-zero-width-');
-    final key = Uint8List(32);
-    final log = await SessionLog.start(
-      dir,
-      key,
-      policy: LogPolicy(redact: true, redactRules: [r'\b', r'TOKEN=\S+']),
-      random: Random(18),
-    );
-    try {
-      expect(log.append('plain line\nTOKEN=abc-secret\n'), true);
-      await log.close();
-      final actual = (await SessionLog.read(
-        log.file,
+  test(
+    'zero-width matches insert no tokens but real rules still apply',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('salp-zero-width-');
+      final key = Uint8List(32);
+      final log = await SessionLog.start(
+        dir,
         key,
-      )).map((row) => row['text']).join();
-      expect(actual, startsWith('plain line\n'));
-      expect(actual, isNot(contains('abc-secret')));
-      expect(RegExp(r'<[^<>]{6,12}>').allMatches(actual), hasLength(1));
-    } finally {
-      await log.close();
-      await dir.delete(recursive: true);
-    }
-  });
+        policy: LogPolicy(redact: true, redactRules: [r'\b', r'TOKEN=\S+']),
+        random: Random(18),
+      );
+      try {
+        expect(log.append('plain line\nTOKEN=abc-secret\n'), true);
+        await log.close();
+        final actual = (await SessionLog.read(
+          log.file,
+          key,
+        )).map((row) => row['text']).join();
+        expect(actual, startsWith('plain line\n'));
+        expect(actual, isNot(contains('abc-secret')));
+        expect(RegExp(r'<[^<>]{6,12}>').allMatches(actual), hasLength(1));
+      } finally {
+        await log.close();
+        await dir.delete(recursive: true);
+      }
+    },
+  );
 
   test(
     'regex redaction stays responsive for repeated terminal output',

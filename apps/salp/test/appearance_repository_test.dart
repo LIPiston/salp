@@ -35,6 +35,17 @@ void main() {
       await repository.load();
       expect(repository.appearance.value, const AppearanceSettings());
       expect(repository.appearance.value.showStatusBarHints, isFalse);
+      expect(repository.appearance.value.autoReconnect, isFalse);
+      expect(repository.appearance.value.importShellHistory, isFalse);
+      expect(
+        repository.appearance.value.autocompleteMode,
+        TerminalAutocomplete.disabled,
+      );
+      expect(repository.appearance.value.copyOnSelect, isFalse);
+      expect(repository.appearance.value.rightClickPaste, isFalse);
+      expect(repository.appearance.value.bellSound, isFalse);
+      expect(repository.appearance.value.brightBold, isFalse);
+      expect(repository.appearance.value.terminalEmulation, 'xterm-256color');
 
       await writeVault(directory, key, {
         'hosts': <Object>[],
@@ -46,6 +57,15 @@ void main() {
           'uiFontSize': 'not-a-number',
           'terminalFontFamily': '   ',
           'terminalFontSize': 1000,
+          'autoReconnect': true,
+          'importShellHistory': true,
+          'autocompleteMode': 'shellHistory',
+          'shellHistory': ['git status', 'ssh host'],
+          'copyOnSelect': true,
+          'rightClickPaste': true,
+          'bellSound': true,
+          'brightBold': true,
+          'terminalEmulation': 'xterm',
         },
       });
       await repository.load();
@@ -56,6 +76,15 @@ void main() {
       expect(restored.terminalFontFamily, isNull);
       expect(restored.terminalFontSize, AppearanceSettings.maxTerminalFontSize);
       expect(restored.showStatusBarHints, isFalse);
+      expect(restored.autoReconnect, isTrue);
+      expect(restored.importShellHistory, isTrue);
+      expect(restored.autocompleteMode, TerminalAutocomplete.shellHistory);
+      expect(restored.shellHistory, ['git status', 'ssh host']);
+      expect(restored.copyOnSelect, isTrue);
+      expect(restored.rightClickPaste, isTrue);
+      expect(restored.bellSound, isTrue);
+      expect(restored.brightBold, isTrue);
+      expect(restored.terminalEmulation, 'xterm');
     } finally {
       await directory.delete(recursive: true);
     }
@@ -74,11 +103,21 @@ void main() {
         final syncBefore = jsonEncode(repository.syncEntries());
         const appearance = AppearanceSettings(
           preset: AppearancePreset.slateAzure,
+          themeMode: AppearanceThemeMode.system,
           uiFontFamily: 'Fixture UI Font',
           uiFontSize: 16,
           terminalFontFamily: 'Fixture Mono',
           terminalFontSize: 18,
           showStatusBarHints: true,
+          autoReconnect: true,
+          importShellHistory: true,
+          autocompleteMode: TerminalAutocomplete.shellHistory,
+          shellHistory: ['git status', 'ssh host'],
+          copyOnSelect: true,
+          rightClickPaste: true,
+          bellSound: true,
+          brightBold: true,
+          terminalEmulation: 'xterm',
         );
         await repository.update((draft) => draft.appearance.value = appearance);
 
@@ -92,6 +131,10 @@ void main() {
         final reopened = Repository(directory, key);
         await reopened.load();
         expect(reopened.appearance.value, appearance);
+        expect(reopened.appearance.value.shellHistory, [
+          'git status',
+          'ssh host',
+        ]);
         expect(reopened.syncEntries(), repository.syncEntries());
       } finally {
         await directory.delete(recursive: true);

@@ -83,6 +83,52 @@ void main() {
       });
 
       test(
+        'download completion receives the committed conflict path only',
+        () async {
+          final local = await Directory('${root.path}/downloads').create();
+          await File('${local.path}/readme.txt').writeAsString('keep existing');
+          final opened = Completer<String>();
+          files.download(
+            files.entries.singleWhere((e) => e.filename == 'readme.txt'),
+            local.path,
+            (_) async => ConflictChoice.keepBoth,
+            onComplete: (path) async {
+              expect(await File(path).readAsString(), 'test');
+              expect(
+                local.listSync().where((f) => f.path.endsWith('.part')),
+                isEmpty,
+              );
+              opened.complete(path);
+            },
+          );
+          final path = await opened.future.timeout(const Duration(seconds: 5));
+          expect(path, startsWith('${local.path}/readme.txt.copy-'));
+          expect(
+            await File('${local.path}/readme.txt').readAsString(),
+            'keep existing',
+          );
+          final failed = Completer<void>();
+          var called = false;
+          files.addListener(() {
+            if (!failed.isCompleted &&
+                files.jobs.last.state == TransferState.failed) {
+              failed.complete();
+            }
+          });
+          files.download(
+            files.entries.singleWhere((e) => e.filename == 'readme.txt'),
+            '${local.path}/missing',
+            (_) async => ConflictChoice.skip,
+            onComplete: (_) async {
+              called = true;
+            },
+          );
+          await failed.future.timeout(const Duration(seconds: 5));
+          expect(called, isFalse);
+        },
+      );
+
+      test(
         'returning to a directory never revives an old picker authorization',
         () async {
           final oldAction = files.captureAction();

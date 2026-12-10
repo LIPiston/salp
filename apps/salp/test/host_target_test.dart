@@ -22,6 +22,48 @@ void main() {
     expect(HostTarget.parse('example.com')?.username, '');
   });
 
+  test('accepts SSH command targets without executing shell syntax', () {
+    for (final input in [
+      'ssh -p 2222 deploy@example.com',
+      'ssh deploy@example.com -p 2222',
+    ]) {
+      final target = HostTarget.parse(input);
+      expect(target?.address, 'example.com', reason: input);
+      expect(target?.username, 'deploy');
+      expect(target?.port, 2222);
+    }
+    expect(
+      HostTarget.parse('ssh deploy@[2001:db8::1]')?.address,
+      '2001:db8::1',
+    );
+    expect(HostTarget.parse('ssh example.com')?.username, '');
+    expect(HostTarget.parse('ssh example.com')?.port, 22);
+  });
+
+  test(
+    'rejects SSH commands with options, remote commands or shell operators',
+    () {
+      for (final input in [
+        'ssh',
+        'ssh -p',
+        'ssh -p 0 host',
+        'ssh -p 65536 host',
+        'ssh -p 22 -p 23 host',
+        'ssh -p 22 host:23',
+        'ssh -i key host',
+        'ssh -o ProxyCommand=foo host',
+        'ssh host whoami',
+        'ssh host;whoami',
+        'ssh \$(whoami)',
+        'ssh host\nwhoami',
+        'ssh -host',
+        'ssh user@host | cat',
+      ]) {
+        expect(HostTarget.parse(input), isNull, reason: input);
+      }
+    },
+  );
+
   test('rejects ambiguous, unsafe or unsupported text', () {
     for (final text in [
       '',

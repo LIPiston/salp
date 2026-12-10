@@ -123,12 +123,42 @@ class SalpPalette {
   /// active tab reads as raised without adding another surface scale.
   final Color tabStrip;
 
-  static SalpPalette forPreset(AppearancePreset preset) => switch (preset) {
-    AppearancePreset.graphiteTeal => graphiteTeal,
-    AppearancePreset.termiusBlueGray => termiusBlueGray,
-    AppearancePreset.nocturneAmber => nocturneAmber,
-    AppearancePreset.slateAzure => slateAzure,
-  };
+  static SalpPalette forPreset(
+    AppearancePreset preset, {
+    Brightness brightness = Brightness.dark,
+  }) {
+    final dark = switch (preset) {
+      AppearancePreset.graphiteTeal => graphiteTeal,
+      AppearancePreset.termiusBlueGray => termiusBlueGray,
+      AppearancePreset.nocturneAmber => nocturneAmber,
+      AppearancePreset.slateAzure => slateAzure,
+    };
+    if (brightness == Brightness.dark) return dark;
+    final light = ColorScheme.fromSeed(
+      seedColor: dark.seed,
+      brightness: Brightness.light,
+      dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+    );
+    return SalpPalette(
+      seed: dark.seed,
+      background: light.surfaceContainerLowest,
+      surface: light.surfaceContainerLow,
+      surfaceRaised: light.surfaceContainer,
+      surfaceHigh: light.surfaceContainerHigh,
+      surfaceHighest: light.surfaceContainerHighest,
+      separator: light.outlineVariant,
+      outline: light.outline,
+      text: light.onSurface,
+      textSecondary: light.onSurfaceVariant,
+      textTertiary: light.onSurfaceVariant,
+      accent: light.primary,
+      onAccent: light.onPrimary,
+      accentContainer: light.primaryContainer,
+      onAccentContainer: light.onPrimaryContainer,
+      focus: light.primary,
+      tabStrip: light.surfaceContainerHigh,
+    );
+  }
 
   static const graphiteTeal = SalpPalette(
     seed: SalpTokens.seed,
@@ -307,6 +337,7 @@ TerminalTheme salpTerminalTheme(AppearanceSettings appearance) {
     searchHitBackground: ansi.searchHitBackground,
     searchHitBackgroundCurrent: ansi.searchHitBackgroundCurrent,
     searchHitForeground: ansi.searchHitForeground,
+    brightBold: appearance.brightBold,
   );
 }
 
@@ -317,15 +348,21 @@ TerminalTheme salpTerminalTheme(AppearanceSettings appearance) {
 /// [StyleVariant] are opted in here.
 ThemeData salpTheme({
   bool touch = false,
+  Brightness brightness = Brightness.dark,
   AppearanceSettings appearance = const AppearanceSettings(),
 }) {
-  final palette = SalpPalette.forPreset(appearance.preset);
+  final palette = SalpPalette.forPreset(
+    appearance.preset,
+    brightness: brightness,
+  );
   final textTheme = _buildTextTheme(appearance);
   final colors =
       ColorScheme.fromSeed(
         seedColor: palette.seed,
-        brightness: Brightness.dark,
-        dynamicSchemeVariant: DynamicSchemeVariant.expressive,
+        brightness: brightness,
+        dynamicSchemeVariant: brightness == Brightness.dark
+            ? DynamicSchemeVariant.expressive
+            : DynamicSchemeVariant.tonalSpot,
       ).copyWith(
         primary: palette.accent,
         onPrimary: palette.onAccent,
@@ -335,10 +372,14 @@ ThemeData salpTheme({
         onSecondary: palette.onAccent,
         secondaryContainer: palette.surfaceHighest,
         onSecondaryContainer: palette.text,
-        error: SalpTokens.negative,
-        onError: SalpTokens.onNegative,
-        errorContainer: SalpTokens.negativeContainer,
-        onErrorContainer: SalpTokens.onNegativeContainer,
+        error: brightness == Brightness.dark ? SalpTokens.negative : null,
+        onError: brightness == Brightness.dark ? SalpTokens.onNegative : null,
+        errorContainer: brightness == Brightness.dark
+            ? SalpTokens.negativeContainer
+            : null,
+        onErrorContainer: brightness == Brightness.dark
+            ? SalpTokens.onNegativeContainer
+            : null,
         surface: palette.surface,
         surfaceDim: palette.background,
         surfaceBright: palette.surfaceHighest,
@@ -382,7 +423,7 @@ ThemeData salpTheme({
 
   return ThemeData(
     useMaterial3: true,
-    brightness: Brightness.dark,
+    brightness: brightness,
     colorScheme: colors,
     scaffoldBackgroundColor: palette.background,
     visualDensity: touch ? VisualDensity.standard : VisualDensity.compact,
@@ -438,6 +479,7 @@ ThemeData salpTheme({
         alpha: SalpTokens.selectionAlpha,
       ),
       titleTextStyle: textTheme.bodyLarge?.copyWith(
+        color: colors.onSurface,
         fontWeight: FontWeight.w500,
       ),
       subtitleTextStyle: textTheme.bodySmall?.copyWith(

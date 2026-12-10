@@ -81,6 +81,43 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  testWidgets('closing a disconnected SSH session cancels auto reconnect', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = Repository(Directory.systemTemp, Uint8List(32));
+    repo.appearance.value = repo.appearance.value.copyWith(autoReconnect: true);
+    final host = Host(
+      id: 'auto-reconnect-host',
+      name: '自动重连测试',
+      address: 'auto-reconnect.test',
+    );
+    await tester.pumpWidget(
+      localizedTestApp(home: Workbench(repository: repo)),
+    );
+    final dynamic state = tester.state(find.byType(Workbench));
+    state.openSessionForTesting(terminal: host);
+    await tester.pump();
+    final dynamic session = state.tabs.first.terminal;
+    session.connected = true;
+    session.setPhaseForTesting(TerminalConnectionPhase.connected);
+    session.connected = false;
+    session.setPhaseForTesting(TerminalConnectionPhase.disconnected);
+    await tester.pump();
+    expect(state.autoReconnectTimerCountForTesting, 1);
+
+    await state.close(0);
+    await tester.pumpAndSettle();
+    expect(state.autoReconnectTimerCountForTesting, 0);
+    await tester.pump(const Duration(seconds: 2));
+    expect(state.tabs, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'OS lock gates the app even with no master password and only OS unlock restores it',
     (tester) async {
@@ -302,6 +339,8 @@ void main() {
         localizedTestApp(home: Workbench(repository: repo)),
       );
       await navigate(tester, '密钥');
+      await tester.tap(find.byKey(const Key('key-library-legacy')));
+      await tester.pumpAndSettle();
       expect(find.text('Key host'), findsWidgets);
       expect(find.textContaining('deploy@key.example'), findsWidgets);
       expect(find.textContaining('私钥'), findsWidgets);
@@ -326,7 +365,7 @@ void main() {
       );
       await navigate(tester, '脚本');
       expect(find.text('ops/health'), findsWidgets);
-      await tester.tap(find.widgetWithText(ActionChip, 'ops/health'));
+      await tester.tap(find.byKey(const ValueKey('script-card-ops/health')));
       await tester.pumpAndSettle();
       expect(
         tester
@@ -339,6 +378,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('请选择已连接的终端会话'), findsOneWidget);
       expect(find.text('已粘贴当前预览内容，不会自动追加回车'), findsNothing);
+      await tester.enterText(find.byKey(const Key('script-body')), 'unsaved');
+      final dynamic workbench = tester.state(find.byType(Workbench));
+      final Future<void> back = workbench.navigateBack();
+      await tester.pumpAndSettle();
+      expect(find.text('放弃未保存的脚本？'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, '取消'));
+      await tester.pumpAndSettle();
+      await back;
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('script-body')))
+            .controller!
+            .text,
+        'unsaved',
+      );
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
@@ -391,10 +445,7 @@ void main() {
     final hosts = find.byKey(const Key('library-nav-hosts'));
     final icon = find.descendant(of: hosts, matching: find.byType(Icon));
     expect(tester.getSize(nav).width, 80);
-    expect(
-      tester.getCenter(icon).dx,
-      closeTo(tester.getCenter(nav).dx, 1),
-    );
+    expect(tester.getCenter(icon).dx, closeTo(tester.getCenter(nav).dx, 1));
     expect(
       find.descendant(of: hosts, matching: find.byType(Text)),
       findsNothing,
@@ -428,7 +479,7 @@ void main() {
     expect(find.byIcon(Icons.shield_outlined), findsNothing);
     await tester.tap(find.byKey(const Key('library-nav-keys')));
     await tester.pumpAndSettle();
-    expect(find.text('密钥管理'), findsOneWidget);
+    expect(find.byKey(const Key('key-new')), findsOneWidget);
     expect(find.byKey(const Key('home-page')), findsNothing);
     await tester.tap(find.byKey(const Key('library-nav-button')));
     await tester.pumpAndSettle();

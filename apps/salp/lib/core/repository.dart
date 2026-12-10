@@ -9,6 +9,10 @@ import 'package:path_provider/path_provider.dart';
 
 import 'appearance.dart';
 import 'duplicate_launch.dart';
+import 'forwarding_rule.dart';
+import 'file_association.dart';
+import 'known_hosts_import.dart';
+import 'ssh_key.dart';
 import 'system_fonts.dart';
 import 'recent_connections.dart';
 import 'host.dart';
@@ -33,6 +37,13 @@ class Repository {
   final knownHosts = <String, String>{};
   final snippets = <String, String>{};
   final serialProfiles = <String, Map<String, dynamic>>{};
+  // Listener ports are device-local. Save configuration, never running state;
+  // like serial profiles these records are not uploaded by syncEntries().
+  final forwardingRules = <ForwardingRule>[];
+  final sshKeys = <SavedSshKey>[];
+  final savedLogs = <String>{};
+  final logComments = <String, String>{};
+  final fileAssociations = <FileAssociation>[];
   Map<String, String>? masterPassword;
   // Bootstrap credentials and merge history stay in the OS-key encrypted local vault.
   // Only syncEntries() is eligible for upload.
@@ -122,7 +133,10 @@ class Repository {
         preset: AppearancePreset.termiusBlueGray,
       );
     }
-    await SystemFontService.instance.restore([repo.appearance.value.uiFontFamily, repo.appearance.value.terminalFontFamily]);
+    await SystemFontService.instance.restore([
+      repo.appearance.value.uiFontFamily,
+      repo.appearance.value.terminalFontFamily,
+    ]);
     await SessionLog.pruneTree(
       Directory('${directory.path}/logs'),
       policy: repo.logPolicy,
@@ -149,6 +163,11 @@ class Repository {
     'knownHosts': knownHosts,
     'snippets': snippets,
     'serialProfiles': serialProfiles,
+    'forwardingRules': forwardingRules.map((rule) => rule.toJson()).toList(),
+    'sshKeys': sshKeys.map((key) => key.toJson()).toList(),
+    'savedLogs': savedLogs.toList()..sort(),
+    'logComments': logComments,
+    'fileAssociations': fileAssociations.map((rule) => rule.toJson()).toList(),
     'masterPassword': masterPassword,
     'startupAuthentication': startupAuthentication,
     'closeToTray': closeToTray,
@@ -216,6 +235,50 @@ class Repository {
     masterPassword = data['masterPassword'] == null
         ? null
         : Map<String, String>.from(data['masterPassword'] as Map);
+    forwardingRules
+      ..clear()
+      ..addAll(
+        (data['forwardingRules'] as List? ?? []).map(
+          (value) =>
+              ForwardingRule.fromJson(Map<String, dynamic>.from(value as Map)),
+        ),
+      );
+    sshKeys
+      ..clear()
+      ..addAll(
+        (data['sshKeys'] as List? ?? []).map(
+          (value) =>
+              SavedSshKey.fromJson(Map<String, dynamic>.from(value as Map)),
+        ),
+      );
+    savedLogs
+      ..clear()
+      ..addAll(
+        (data['savedLogs'] as List? ?? []).whereType<String>().take(10000),
+      );
+    logComments.clear();
+    final comments = data['logComments'];
+    if (comments is Map) {
+      for (final entry in comments.entries.take(10000)) {
+        if (entry.key is! String || entry.value is! String) continue;
+        final text = (entry.value as String).trim();
+        if (text.isNotEmpty && text.length <= 2000) {
+          logComments[entry.key as String] = text;
+        }
+      }
+    }
+    fileAssociations.clear();
+    final associations = data['fileAssociations'];
+    if (associations is List) {
+      for (final value in associations.take(256)) {
+        final rule = FileAssociation.restore(value);
+        if (rule == null) continue;
+        fileAssociations.removeWhere(
+          (existing) => existing.extension == rule.extension,
+        );
+        fileAssociations.add(rule);
+      }
+    }
     logPolicy = LogPolicy.fromJson(
       Map<String, dynamic>.from(data['logPolicy'] as Map? ?? {}),
     );
@@ -313,6 +376,11 @@ class Repository {
         jsonDecode(jsonEncode(_snapshot())) as Map<String, dynamic>,
       );
       change(draft);
+      _validateKeyReferences(
+        draft.hosts,
+        draft.credentials,
+        draft.sshKeys.map((key) => key.id).toSet(),
+      );
       // Silent startup depends on login autostart; a draft can never persist
       // the dependent switch while its parent is off.
       if (!draft.launchOnStartup) draft.silentStartup = false;
@@ -441,6 +509,37 @@ class Repository {
     authorize: authorize,
   );
 
+  Future<void> importKnownHosts(
+    List<KnownHostPin> entries, {
+    required Map<String, String?> expected,
+    required Set<String> replace,
+    required int expectedEpoch,
+    required void Function() authorize,
+  }) {
+    final selected = List<KnownHostPin>.of(entries);
+    final baseline = Map<String, String?>.of(expected);
+    final replacements = Set<String>.of(replace);
+    return update(
+      (draft) {
+        final endpoints = <String>{};
+        for (final entry in selected) {
+          final current = draft.knownHosts[entry.endpoint];
+          if (!endpoints.add(entry.endpoint) ||
+              !baseline.containsKey(entry.endpoint) ||
+              current != baseline[entry.endpoint] ||
+              (current != null &&
+                  current != entry.pin &&
+                  !replacements.contains(entry.endpoint))) {
+            throw LocalizedStateError((l10n) => l10n.knownImportChanged);
+          }
+          draft.knownHosts[entry.endpoint] = entry.pin;
+        }
+      },
+      authority: expectedEpoch,
+      authorize: authorize,
+    );
+  }
+
   Future<void> setSensitiveAuthentication(
     SensitiveAction action,
     bool enabled,
@@ -504,12 +603,7 @@ class Repository {
   }) {
     // `allowedOrigins` is accepted only so an old persisted configuration can
     // be rewritten without the retired field. It is never stored again.
-    const allowed = {
-      'address',
-      'port',
-      'allowedHosts',
-      'allowedOrigins',
-    };
+    const allowed = {'address', 'port', 'allowedHosts', 'allowedOrigins'};
     if (listen.keys.any((key) => !allowed.contains(key))) {
       throw const FormatException('MCP 监听配置包含不支持字段');
     }
@@ -605,7 +699,84 @@ class Repository {
     authority: authority,
   );
 
+  Future<void> saveForwardingRule(ForwardingRule rule, int authority) =>
+      update((draft) {
+        rule.validate();
+        if (!draft.hosts.any(
+          (host) => host.id == rule.hostId && host.protocol == Protocol.ssh,
+        )) {
+          throw LocalizedFormatException(
+            (l10n) => l10n.forwardingRuleHostMissing,
+          );
+        }
+        final index = draft.forwardingRules.indexWhere(
+          (value) => value.id == rule.id,
+        );
+        if (index < 0) {
+          draft.forwardingRules.add(rule);
+        } else {
+          draft.forwardingRules[index] = rule;
+        }
+      }, authority: authority);
+
+  Future<void> removeForwardingRule(String id, int authority) => update(
+    (draft) => draft.forwardingRules.removeWhere((rule) => rule.id == id),
+    authority: authority,
+  );
+
+  Future<void> setLogSaved(String path, bool saved, int authority) =>
+      update((draft) {
+        if (saved) {
+          draft.savedLogs.add(path);
+        } else {
+          draft.savedLogs.remove(path);
+        }
+      }, authority: authority);
+
+  Future<void> setLogComment(
+    String path,
+    String comment,
+    int authority,
+  ) => update((draft) {
+    final text = comment.trim();
+    if (text.length > 2000) {
+      throw LocalizedFormatException((l10n) => l10n.toolsLogsCommentTooLong);
+    }
+    if (text.isEmpty) {
+      draft.logComments.remove(path);
+    } else {
+      if (!draft.logComments.containsKey(path) &&
+          draft.logComments.length >= 10000) {
+        throw LocalizedFormatException((l10n) => l10n.toolsLogsCommentLimit);
+      }
+      draft.logComments[path] = text;
+    }
+  }, authority: authority);
+
+  Future<void> saveFileAssociation(
+    FileAssociation rule,
+    int authority, {
+    String? replacing,
+  }) => update((draft) {
+    draft.fileAssociations.removeWhere(
+      (value) =>
+          value.extension == rule.extension || value.extension == replacing,
+    );
+    if (draft.fileAssociations.length >= 256) {
+      throw const FormatException('Too many file associations');
+    }
+    draft.fileAssociations.add(rule);
+  }, authority: authority);
+
+  Future<void> removeFileAssociation(String extension, int authority) => update(
+    (draft) => draft.fileAssociations.removeWhere(
+      (rule) => rule.extension == extension,
+    ),
+    authority: authority,
+  );
+
   Map<String, dynamic> syncEntries() => {
+    for (final key in sshKeys) 'key:${key.id}': {'sshKey': key.toJson()},
     for (final host in hosts)
       'host:${host.id}': {
         'host': host.toJson(),
@@ -616,6 +787,8 @@ class Repository {
 
   static void validateSyncEntries(Map<String, dynamic> entries) {
     final hosts = <String, Host>{};
+    final credentials = <String, Credential>{};
+    final keys = <String>{};
     if (entries.length > 20000) {
       throw LocalizedFormatException((l10n) => l10n.repoTooManySyncEntries);
     }
@@ -627,16 +800,27 @@ class Repository {
         );
         host.validate();
         if (entry.key != 'host:${host.id}') {
-          throw LocalizedFormatException((l10n) => l10n.repoHostIdentityMismatch);
+          throw LocalizedFormatException(
+            (l10n) => l10n.repoHostIdentityMismatch,
+          );
         }
-        Credential.fromJson(
+        credentials[host.id] = Credential.fromJson(
           Map<String, dynamic>.from(value['credential'] as Map),
         );
         hosts[host.id] = host;
+      } else if (entry.key.startsWith('key:')) {
+        final value = Map<String, dynamic>.from(entry.value as Map);
+        final key = SavedSshKey.fromJson(
+          Map<String, dynamic>.from(value['sshKey'] as Map),
+        );
+        if (entry.key != 'key:${key.id}' || !keys.add(key.id)) {
+          throw LocalizedFormatException((l10n) => l10n.keyLibraryInvalid);
+        }
       } else if (!entry.key.startsWith('snippet:') || entry.value is! String) {
         throw LocalizedFormatException((l10n) => l10n.repoUnknownSyncEntry);
       }
     }
+    _validateKeyReferences(hosts.values, credentials, keys);
     for (final host in hosts.values) {
       if (host.jumpIds.any((id) => !hosts.containsKey(id))) {
         throw LocalizedFormatException((l10n) => l10n.repoMissingJumpHost);
@@ -648,6 +832,7 @@ class Repository {
     hosts.clear();
     credentials.clear();
     snippets.clear();
+    sshKeys.clear();
     for (final entry in entries.entries) {
       if (entry.key.startsWith('host:')) {
         final value = Map<String, dynamic>.from(entry.value as Map);
@@ -658,12 +843,96 @@ class Repository {
         credentials[host.id] = Credential.fromJson(
           Map<String, dynamic>.from(value['credential'] as Map),
         );
+      } else if (entry.key.startsWith('key:')) {
+        final value = Map<String, dynamic>.from(entry.value as Map);
+        sshKeys.add(
+          SavedSshKey.fromJson(
+            Map<String, dynamic>.from(value['sshKey'] as Map),
+          ),
+        );
       } else {
         snippets[entry.key.substring('snippet:'.length)] =
             entry.value as String;
       }
     }
   }
+
+  SavedSshKey? sshKey(String id) =>
+      sshKeys.where((key) => key.id == id).firstOrNull;
+
+  Credential sshCredential(String hostId) {
+    final credential = credentials[hostId] ?? const Credential();
+    if (credential.keyId.isEmpty) return credential;
+    final key = sshKey(credential.keyId);
+    if (key == null ||
+        credential.useAgent ||
+        credential.privateKey.isNotEmpty ||
+        credential.passphrase.isNotEmpty) {
+      throw LocalizedStateError((l10n) => l10n.keyLibraryMissing);
+    }
+    return Credential(
+      password: credential.password,
+      privateKey: key.privateKey,
+      passphrase: key.passphrase,
+    );
+  }
+
+  static void _validateKeyReferences(
+    Iterable<Host> hosts,
+    Map<String, Credential> credentials,
+    Set<String> keys,
+  ) {
+    for (final host in hosts) {
+      final c = credentials[host.id];
+      if (c == null || c.keyId.isEmpty) continue;
+      if (!keys.contains(c.keyId) ||
+          c.useAgent ||
+          c.privateKey.isNotEmpty ||
+          c.passphrase.isNotEmpty ||
+          (host.protocol != Protocol.ssh && host.protocol != Protocol.mosh)) {
+        throw LocalizedFormatException((l10n) => l10n.keyLibraryMissing);
+      }
+    }
+  }
+
+  Future<void> saveSshKey(
+    SavedSshKey key,
+    int authority, {
+    SavedSshKey? expected,
+    void Function()? authorize,
+  }) => update(
+    (draft) {
+      final current = draft.sshKey(key.id);
+      if ((expected == null && current != null) ||
+          (expected != null &&
+              (current == null ||
+                  !const DeepCollectionEquality().equals(
+                    current.toJson(),
+                    expected.toJson(),
+                  )))) {
+        throw LocalizedStateError((l10n) => l10n.keyLibraryChanged);
+      }
+      draft.sshKeys.removeWhere((value) => value.id == key.id);
+      draft.sshKeys.add(key);
+    },
+    authority: authority,
+    authorize: authorize,
+  );
+
+  Future<void> removeSshKey(
+    String id,
+    int authority, {
+    void Function()? authorize,
+  }) => update(
+    (draft) {
+      if (draft.hosts.any((host) => draft.credentials[host.id]?.keyId == id)) {
+        throw LocalizedStateError((l10n) => l10n.keyLibraryInUse);
+      }
+      draft.sshKeys.removeWhere((key) => key.id == id);
+    },
+    authority: authority,
+    authorize: authorize,
+  );
 
   Future<void> applySync(
     Map<String, dynamic> entries, {

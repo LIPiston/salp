@@ -720,7 +720,12 @@ class SftpSession extends ChangeNotifier {
     );
   }
 
-  void download(SftpName entry, String directory, ConflictPrompt conflict) {
+  void download(
+    SftpName entry,
+    String directory,
+    ConflictPrompt conflict, {
+    Future<void> Function(String path)? onComplete,
+  }) {
     final remote = remoteChild(path, entry.filenameBytes);
     final name = remoteLabel(entry.filenameBytes)
         .replaceAll(RegExp(r'[/\\\x00]'), '_');
@@ -769,6 +774,8 @@ class SftpSession extends ChangeNotifier {
           if (!outputClosed) await output.close();
           if (!committed && await temporary.exists()) await temporary.delete();
         }
+        check();
+        await onComplete?.call(target.path);
       }),
     );
   }

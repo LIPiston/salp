@@ -202,6 +202,8 @@ void main() {
         ),
       );
       await tester.pump();
+      await tester.tap(find.byKey(const Key('key-library-legacy')));
+      await tester.pumpAndSettle();
       expect(find.text('密钥管理'), findsOneWidget);
       expect(find.textContaining('2 台主机'), findsOneWidget);
       expect(find.text('生产环境'), findsWidgets);
@@ -248,6 +250,8 @@ void main() {
         ),
       );
       await tester.pump();
+      await tester.tap(find.byKey(const Key('key-library-legacy')));
+      await tester.pumpAndSettle();
       final header = find.byKey(ValueKey('key-inventory-group-$group'));
       expect(header, findsOneWidget);
       final label = tester.widget<Text>(header);
@@ -273,6 +277,8 @@ void main() {
         ),
       );
       await tester.pump();
+      await tester.tap(find.byKey(const Key('key-library-legacy')));
+      await tester.pumpAndSettle();
       expect(find.text('密钥管理'), findsOneWidget);
       expect(find.text('还没有密钥认证主机'), findsOneWidget);
       expect(find.textContaining('不显示私钥、口令或指纹'), findsWidgets);

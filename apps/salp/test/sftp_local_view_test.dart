@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/host.dart';
@@ -56,6 +55,28 @@ Future<void> surface(WidgetTester tester, Size size) async {
 void main() {
   setUpAll(() => LocaleController.synchronize('zh'));
   testWidgets(
+    'checkbox selection is immediate and survives a directory refresh',
+    (tester) async {
+      await surface(tester, const Size(1280, 800));
+      final files = localSession();
+      addTearDown(files.dispose);
+      await tester.pumpWidget(app(files));
+      final row = find.byKey(
+        const ValueKey('sftp-local-entry-/local/alpha.txt'),
+      );
+      await tester.tap(
+        find.descendant(of: row, matching: find.byType(Checkbox)),
+      );
+      await tester.pump();
+      expect(files.local.selected, contains('/local/alpha.txt'));
+      files.local.entries = List.of(files.local.entries);
+      files.local.notifyListeners();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
     'wide desktop shows both panes and narrow mode preserves each pane state',
     (tester) async {
       // The remote pane starts in SftpPhase.connecting and renders an
@@ -84,9 +105,7 @@ void main() {
       expect(find.text('alpha.txt'), findsOneWidget);
       expect(find.text('folder'), findsNothing);
       await tester.tap(find.byType(Checkbox).first);
-      // The row's double-tap recognizer holds the tap arena until its timeout,
-      // so advance the test clock past it for the checkbox to receive the tap.
-      await tester.pump(kDoubleTapTimeout);
+      await tester.pump();
       expect(files.local.selected, contains('/local/alpha.txt'));
 
       await tester.tap(find.byKey(const Key('sftp-remote-pane-header')));

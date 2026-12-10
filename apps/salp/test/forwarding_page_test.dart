@@ -61,6 +61,7 @@ void main() {
     )..ssh = SshConnection([]);
 
     await tester.pumpWidget(page(repo, [ssh, mosh, disconnected]));
+    await tester.tap(find.byKey(const Key('forwarding-live')));
     await tester.pumpAndSettle();
 
     expect(find.text('端口转发'), findsOneWidget);
@@ -122,6 +123,7 @@ void main() {
     session.tunnels.addAll([first, second]);
 
     await tester.pumpWidget(page(repo, [session]));
+    await tester.tap(find.byKey(const Key('forwarding-live')));
     await tester.pumpAndSettle();
     expect(find.text('127.0.0.1:8080 → 127.0.0.1:80'), findsOneWidget);
     expect(find.text('127.0.0.1:9090 → 127.0.0.1:443'), findsOneWidget);

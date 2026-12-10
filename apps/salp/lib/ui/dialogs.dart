@@ -304,6 +304,7 @@ class HostEditorState extends State<HostEditor> {
   int probeInterval = 300;
   List<String> jumps = [];
   bool saving = false, useAgent = false, closing = false;
+  String keyId = '';
   String? error;
   final errorKey = GlobalKey();
 
@@ -323,6 +324,7 @@ class HostEditorState extends State<HostEditor> {
     passphrase.text,
     protocol.name,
     '$useAgent',
+    keyId,
     '$probeEnabled:$probeInterval',
     ...jumps,
   ];
@@ -371,6 +373,7 @@ class HostEditorState extends State<HostEditor> {
       jumps = [...host.jumpIds];
       final c = widget.repository.credentials[host.id];
       useAgent = c?.useAgent ?? false;
+      keyId = c?.keyId ?? '';
       password.text = c?.password ?? '';
       privateKey.text = c?.privateKey ?? '';
       passphrase.text = c?.passphrase ?? '';
@@ -491,9 +494,10 @@ class HostEditorState extends State<HostEditor> {
         host,
         Credential(
           password: password.text,
-          privateKey: privateKey.text,
-          passphrase: passphrase.text,
+          privateKey: keyId.isEmpty ? privateKey.text : '',
+          passphrase: keyId.isEmpty ? passphrase.text : '',
           useAgent: useAgent,
+          keyId: protocol == Protocol.ssh || protocol == Protocol.mosh ? keyId : '',
         ),
       );
       return host;
@@ -821,9 +825,31 @@ class HostEditorState extends State<HostEditor> {
             value: useAgent,
             onChanged: saving
                 ? null
-                : (value) => setState(() => useAgent = value),
+                : (value) => setState(() {useAgent = value; if (value) keyId = ''; }),
           ),
         field(password, l10n.hostEditorPassword, secret: true),
+        KeyedSubtree(
+          key: const Key('host-saved-key'),
+          child: DropdownButtonFormField<String>(
+          key: ValueKey(('saved-key-selection', keyId)),
+          initialValue: keyId,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: l10n.keyLibraryChoose),
+          items: [
+            DropdownMenuItem(value: '', child: Text(l10n.keyLibraryNone)),
+            for (final key in widget.repository.sshKeys)
+              DropdownMenuItem(value: key.id, child: Text(key.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            if (keyId.isNotEmpty && widget.repository.sshKey(keyId) == null)
+              DropdownMenuItem(value: keyId, enabled: false, child: Text(l10n.keyLibraryMissing)),
+          ],
+          onChanged: saving ? null : (value) => setState(() {
+            keyId = value ?? '';
+            if (keyId.isNotEmpty) {useAgent = false; privateKey.clear(); passphrase.clear();}
+          }),
+        ),
+        ),
+        const SizedBox(height: 12),
+        if (keyId.isEmpty) ...[
         Row(
           children: [
             Expanded(
@@ -875,6 +901,7 @@ class HostEditorState extends State<HostEditor> {
           ],
         ),
         field(passphrase, l10n.hostEditorPassphrase, secret: true),
+        ],
       ] else if (protocol == Protocol.vnc || protocol == Protocol.rdp) ...[
         field(password, l10n.hostEditorPassword, secret: true),
         Text(

@@ -374,6 +374,10 @@ class SyncPanelState extends State<SyncPanel> {
         '${h['jumps']}',
       );
     }
+    if (value is Map && value['sshKey'] is Map) {
+      final key = value['sshKey'] as Map;
+      return '${l10n.keyLibrarySaved}: ${key['name']} · ${key['algorithm']}';
+    }
     return l10n.auxSyncSnippetHidden;
   }
 

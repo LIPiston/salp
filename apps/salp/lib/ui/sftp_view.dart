@@ -11,21 +11,26 @@ import '../core/platform_files.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/local_browser.dart';
+import '../core/file_association.dart';
+import '../core/repository.dart';
 import '../core/sftp_session.dart';
 import '../core/sftp_browser.dart';
 import '../core/sftp_browser_state.dart';
 import '../l10n/localization.dart';
 import 'app_theme.dart';
 import 'dialogs.dart';
+import 'file_associations_dialog.dart';
 
 class SftpView extends StatefulWidget {
   const SftpView({
     super.key,
     required this.session,
+    this.repository,
     this.onReconnect,
     this.workspaceActions,
   });
   final SftpSession session;
+  final Repository? repository;
   final Widget? workspaceActions;
   final Future<void> Function()? onReconnect;
   @override
@@ -456,6 +461,32 @@ class _SftpViewState extends State<SftpView> {
       await session.list(remoteChild(session.path, entry.filenameBytes));
       return;
     }
+    final rule = _association(remoteLabel(entry.filenameBytes));
+    if (rule != null && canDownloadEntry(entry)) {
+      final check = session.captureAction();
+      final localCheck = _local.captureAction();
+      final repo = widget.repository!;
+      final authority = repo.epoch;
+      var directory = _local.path;
+      directory ??= await _chooseLocalDirectory();
+      if (directory == null || !mounted) return;
+      check();
+      repo.checkAuthority(authority);
+      _associationMessage(context.l10n.filesAssociationDownloading);
+      session.download(
+        entry,
+        directory,
+        conflict,
+        onComplete: (path) async {
+          await _launchAssociated(rule, path, () {
+            check();
+            localCheck();
+            repo.checkAuthority(authority);
+          });
+        },
+      );
+      return;
+    }
     await preview(entry);
   }
 
@@ -465,10 +496,54 @@ class _SftpViewState extends State<SftpView> {
       return;
     }
     if (entry.isFile) {
+      final rule = _association(entry.name);
+      if (rule != null) {
+        final check = _local.captureAction();
+        final repo = widget.repository!;
+        final authority = repo.epoch;
+        await _launchAssociated(rule, entry.path, () {
+          check();
+          repo.checkAuthority(authority);
+        });
+        return;
+      }
       await _previewLocal(entry);
       return;
     }
     throw StateError(context.l10n.filesLinkNotOpenable);
+  }
+
+  FileAssociation? _association(String name) => _desktopLocal
+      ? FileAssociation.match(widget.repository?.fileAssociations ?? [], name)
+      : null;
+
+  void _associationMessage(String message) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _launchAssociated(
+    FileAssociation rule,
+    String path,
+    void Function() authorize,
+  ) async {
+    if (!mounted) return;
+    try {
+      await rule.open(path, authorize: authorize);
+      if (mounted) _associationMessage(context.l10n.filesAssociationOpened);
+    } catch (_) {
+      if (mounted) _associationMessage(context.l10n.filesAssociationOpenFailed);
+    }
+  }
+
+  Future<void> _configureAssociations() async {
+    final repo = widget.repository;
+    if (repo == null || !_desktopLocal) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => FileAssociationsDialog(repository: repo),
+    );
   }
 
   Future<void> _goTo() => act(() async {
@@ -1164,6 +1239,8 @@ class _SftpViewState extends State<SftpView> {
           _setPane(SftpPane.remote);
         case 'keyboard':
           _keyboardHelp();
+        case 'associations':
+          _configureAssociations();
         default:
           final sort = SftpSort.values
               .where((value) => value.name == action)
@@ -1254,6 +1331,11 @@ class _SftpViewState extends State<SftpView> {
         value: 'keyboard',
         child: Text(context.l10n.filesKeyboardShortcuts),
       ),
+      if (_desktopLocal && widget.repository != null)
+        PopupMenuItem(
+          value: 'associations',
+          child: Text(context.l10n.filesAssociations),
+        ),
     ],
   );
 
@@ -1507,156 +1589,172 @@ class _SftpViewState extends State<SftpView> {
                   alpha: SalpTokens.selectionAlpha,
                 )
               : Colors.transparent,
-          child: InkWell(
+          child: ConstrainedBox(
             key: ValueKey('sftp-local-entry-$entryKey'),
-            canRequestFocus: false,
-            onTap: !_canLocalBrowse
-                ? null
-                : () {
-                    Focus.of(rowContext).requestFocus();
-                    _selectLocal(entry);
-                  },
-            onDoubleTap: !_canLocalBrowse
-                ? null
-                : () => unawaited(act(() => _openLocalEntry(entry))),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: compact ? 56 : SalpTokens.rowDesktop,
-              ),
-              child: Container(
-                decoration: BoxDecoration(
-                  border: Border(
-                    left: BorderSide(
-                      color: isFocused ? colors.primary : Colors.transparent,
-                      width: 2,
-                    ),
+            constraints: BoxConstraints(
+              minHeight: compact ? 56 : SalpTokens.rowDesktop,
+            ),
+            child: Container(
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(
+                    color: isFocused ? colors.primary : Colors.transparent,
+                    width: 2,
                   ),
                 ),
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? SalpTokens.space1 : SalpTokens.space2,
-                  vertical: SalpTokens.space1,
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final width = constraints.maxWidth;
-                    final showType = width >= 520;
-                    final showTime = width >= 420;
-                    final showSize = width >= 300;
-                    return Row(
-                      children: [
-                        Checkbox(
-                          value: isSelected,
-                          onChanged: !entry.isFile
+              ),
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? SalpTokens.space1 : SalpTokens.space2,
+                vertical: SalpTokens.space1,
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  final showType = width >= 520;
+                  final showTime = width >= 420;
+                  final showSize = width >= 300;
+                  return Row(
+                    children: [
+                      Checkbox(
+                        value: isSelected,
+                        onChanged: !entry.isFile
+                            ? null
+                            : (checked) => setState(() {
+                                if (checked == true) {
+                                  _local.selected.add(entryKey);
+                                } else {
+                                  _local.selected.remove(entryKey);
+                                }
+                              }),
+                      ),
+                      Expanded(
+                        child: InkWell(
+                          canRequestFocus: false,
+                          onTap: !_canLocalBrowse
                               ? null
-                              : (checked) => setState(() {
-                                  if (checked == true) {
-                                    _local.selected.add(entryKey);
-                                  } else {
-                                    _local.selected.remove(entryKey);
-                                  }
-                                }),
-                        ),
-                        Container(
-                          width: SalpTokens.controlDesktop,
-                          height: SalpTokens.controlDesktop,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? colors.primaryContainer
-                                : colors.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(
-                              SalpTokens.radiusControl,
-                            ),
-                          ),
-                          child: Icon(
-                            entry.isDirectory
-                                ? Icons.folder_outlined
-                                : entry.isLink
-                                ? Icons.link
-                                : entry.isFile
-                                ? Icons.insert_drive_file_outlined
-                                : Icons.device_unknown_outlined,
-                            size: 19,
-                            color: isSelected
-                                ? colors.onPrimaryContainer
-                                : colors.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(width: SalpTokens.space3),
-                        Expanded(
-                          child: Text(
-                            entry.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.bodyMedium?.copyWith(
-                              color: colors.onSurface,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        if (showType)
-                          SizedBox(
-                            width: 72,
-                            child: Text(
-                              entry.typeLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.bodySmall?.copyWith(
-                                color: colors.onSurfaceVariant,
+                              : () {
+                                  Focus.of(rowContext).requestFocus();
+                                  _selectLocal(entry);
+                                },
+                          onDoubleTap: !_canLocalBrowse
+                              ? null
+                              : () => unawaited(
+                                  act(() => _openLocalEntry(entry)),
+                                ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: SalpTokens.controlDesktop,
+                                height: SalpTokens.controlDesktop,
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? colors.primaryContainer
+                                      : colors.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(
+                                    SalpTokens.radiusControl,
+                                  ),
+                                ),
+                                child: Icon(
+                                  entry.isDirectory
+                                      ? Icons.folder_outlined
+                                      : entry.isLink
+                                      ? Icons.link
+                                      : entry.isFile
+                                      ? Icons.insert_drive_file_outlined
+                                      : Icons.device_unknown_outlined,
+                                  size: 19,
+                                  color: isSelected
+                                      ? colors.onPrimaryContainer
+                                      : colors.onSurfaceVariant,
+                                ),
                               ),
-                            ),
-                          ),
-                        if (showTime)
-                          SizedBox(
-                            width: 128,
-                            child: Text(
-                              _localModifiedLabel(entry.modified),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.bodySmall?.copyWith(
-                                color: colors.onSurfaceVariant,
+                              const SizedBox(width: SalpTokens.space3),
+                              Expanded(
+                                child: Text(
+                                  entry.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.bodyMedium?.copyWith(
+                                    color: colors.onSurface,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
                               ),
-                            ),
+                              if (showType)
+                                SizedBox(
+                                  width: 72,
+                                  child: Text(
+                                    entry.typeLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.bodySmall?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              if (showTime)
+                                SizedBox(
+                                  width: 128,
+                                  child: Text(
+                                    _localModifiedLabel(entry.modified),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.bodySmall?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              if (showSize)
+                                SizedBox(
+                                  width: 80,
+                                  child: Text(
+                                    entry.isFile
+                                        ? fileSizeLabel(entry.size)
+                                        : '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.end,
+                                    style: text.bodySmall?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
-                        if (showSize)
-                          SizedBox(
-                            width: 80,
-                            child: Text(
-                              entry.isFile ? fileSizeLabel(entry.size) : '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.end,
-                              style: text.bodySmall?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
-                            ),
+                        ),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: context.l10n.filesLocalFileActions,
+                        enabled: _canLocalBrowse,
+                        onSelected: (action) => act(() async {
+                          if (action == 'open') await _openLocalEntry(entry);
+                          if (action == 'preview') await _previewLocal(entry);
+                          if (action == 'upload') {
+                            setState(() => _local.selected.add(entryKey));
+                            await _uploadLocalSelection();
+                          }
+                        }),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'open',
+                            child: Text(context.l10n.filesOpen),
                           ),
-                        PopupMenuButton<String>(
-                          tooltip: context.l10n.filesLocalFileActions,
-                          enabled: _canLocalBrowse,
-                          onSelected: (action) => act(() async {
-                            if (action == 'open') await _openLocalEntry(entry);
-                            if (action == 'upload') {
-                              setState(() => _local.selected.add(entryKey));
-                              await _uploadLocalSelection();
-                            }
-                          }),
-                          itemBuilder: (_) => [
+                          if (entry.isFile)
                             PopupMenuItem(
-                              value: 'open',
-                              child: Text(context.l10n.filesOpen),
+                              value: 'preview',
+                              child: Text(context.l10n.filesTextPreview),
                             ),
-                            if (entry.isFile)
-                              PopupMenuItem(
-                                value: 'upload',
-                                enabled: _canAct,
-                                child: Text(context.l10n.filesUpload),
-                              ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                ),
+                          if (entry.isFile)
+                            PopupMenuItem(
+                              value: 'upload',
+                              enabled: _canAct,
+                              child: Text(context.l10n.filesUpload),
+                            ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -1916,6 +2014,8 @@ class _SftpViewState extends State<SftpView> {
           _setPane(SftpPane.local);
         case 'keyboard':
           _keyboardHelp();
+        case 'associations':
+          _configureAssociations();
         default:
           final sort = SftpSort.values
               .where((value) => value.name == action)
@@ -2013,6 +2113,11 @@ class _SftpViewState extends State<SftpView> {
         value: 'keyboard',
         child: Text(context.l10n.filesKeyboardShortcuts),
       ),
+      if (_desktopLocal && widget.repository != null)
+        PopupMenuItem(
+          value: 'associations',
+          child: Text(context.l10n.filesAssociations),
+        ),
     ],
   );
 
@@ -2331,146 +2436,161 @@ class _SftpViewState extends State<SftpView> {
                   alpha: SalpTokens.selectionAlpha,
                 )
               : Colors.transparent,
-          child: InkWell(
+          child: ConstrainedBox(
             key: ValueKey('sftp-entry-$entryKey'),
-            canRequestFocus: false,
-            onTap: !_canAct
-                ? null
-                : () {
-                    Focus.of(rowContext).requestFocus();
-                    _selectRemote(entry);
-                  },
-            onDoubleTap: !_canAct
-                ? null
-                : () => unawaited(act(() => _openRemoteEntry(entry))),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: compact ? 56 : SalpTokens.rowDesktop,
+            constraints: BoxConstraints(
+              minHeight: compact ? 56 : SalpTokens.rowDesktop,
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? SalpTokens.space1 : SalpTokens.space2,
+                vertical: SalpTokens.space1,
               ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? SalpTokens.space1 : SalpTokens.space2,
-                  vertical: SalpTokens.space1,
-                ),
-                child: Row(
-                  children: [
-                    Checkbox(
-                      value: isSelected,
-                      onChanged: !canDownloadEntry(entry)
+              child: Row(
+                children: [
+                  Checkbox(
+                    value: isSelected,
+                    onChanged: !canDownloadEntry(entry)
+                        ? null
+                        : (checked) => setState(() {
+                            if (checked == true) {
+                              selected.add(entryKey);
+                            } else {
+                              selected.remove(entryKey);
+                            }
+                          }),
+                  ),
+                  Expanded(
+                    child: InkWell(
+                      canRequestFocus: false,
+                      onTap: !_canAct
                           ? null
-                          : (checked) => setState(() {
-                              if (checked == true) {
-                                selected.add(entryKey);
-                              } else {
-                                selected.remove(entryKey);
-                              }
-                            }),
-                    ),
-                    Container(
-                      width: SalpTokens.controlDesktop,
-                      height: SalpTokens.controlDesktop,
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? colors.primaryContainer
-                            : colors.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(
-                          SalpTokens.radiusControl,
-                        ),
-                      ),
-                      child: Icon(
-                        entry.attr.isDirectory
-                            ? Icons.folder_outlined
-                            : entry.attr.isSymbolicLink
-                            ? Icons.link
-                            : Icons.insert_drive_file_outlined,
-                        size: 19,
-                        color: isSelected
-                            ? colors.onPrimaryContainer
-                            : colors.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(width: SalpTokens.space3),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                          : () {
+                              Focus.of(rowContext).requestFocus();
+                              _selectRemote(entry);
+                            },
+                      onDoubleTap: !_canAct
+                          ? null
+                          : () => unawaited(act(() => _openRemoteEntry(entry))),
+                      child: Row(
                         children: [
-                          Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.bodyMedium?.copyWith(
-                              color: colors.onSurface,
-                              fontWeight: FontWeight.w500,
+                          Container(
+                            width: SalpTokens.controlDesktop,
+                            height: SalpTokens.controlDesktop,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? colors.primaryContainer
+                                  : colors.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(
+                                SalpTokens.radiusControl,
+                              ),
+                            ),
+                            child: Icon(
+                              entry.attr.isDirectory
+                                  ? Icons.folder_outlined
+                                  : entry.attr.isSymbolicLink
+                                  ? Icons.link
+                                  : Icons.insert_drive_file_outlined,
+                              size: 19,
+                              color: isSelected
+                                  ? colors.onPrimaryContainer
+                                  : colors.onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '$subtitle${!compact && modified.isNotEmpty ? ' · $modified' : ''}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
+                          const SizedBox(width: SalpTokens.space3),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.bodyMedium?.copyWith(
+                                    color: colors.onSurface,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '$subtitle${!compact && modified.isNotEmpty ? ' · $modified' : ''}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.bodySmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     ),
-                    PopupMenuButton<String>(
-                      tooltip: context.l10n.filesFileActions,
-                      enabled: _canAct,
-                      onSelected: (action) => act(() async {
-                        if (action == 'open') {
-                          await _openRemoteEntry(entry);
-                          return;
-                        }
-                        final check = session.captureAction();
-                        if (action == 'download') await download([entry]);
-                        if (action == 'rename' && context.mounted) {
-                          final name = await textDialog(
-                            context,
-                            context.l10n.filesRename,
-                            initial: label,
-                          );
-                          if (name != null && mounted) {
-                            check();
-                            await session.rename(entry, name);
-                          }
-                        }
-                        if (action == 'delete' &&
-                            context.mounted &&
-                            await confirmDialog(
-                              context,
-                              context.l10n.filesDeleteConfirmTitle,
-                              label,
-                            )) {
-                          if (!mounted) return;
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: context.l10n.filesFileActions,
+                    enabled: _canAct,
+                    onSelected: (action) => act(() async {
+                      if (action == 'open') {
+                        await _openRemoteEntry(entry);
+                        return;
+                      }
+                      if (action == 'preview') {
+                        await preview(entry);
+                        return;
+                      }
+                      final check = session.captureAction();
+                      if (action == 'download') await download([entry]);
+                      if (action == 'rename' && context.mounted) {
+                        final name = await textDialog(
+                          context,
+                          context.l10n.filesRename,
+                          initial: label,
+                        );
+                        if (name != null && mounted) {
                           check();
-                          await session.remove(entry);
+                          await session.rename(entry, name);
                         }
-                      }),
-                      itemBuilder: (_) => [
+                      }
+                      if (action == 'delete' &&
+                          context.mounted &&
+                          await confirmDialog(
+                            context,
+                            context.l10n.filesDeleteConfirmTitle,
+                            label,
+                          )) {
+                        if (!mounted) return;
+                        check();
+                        await session.remove(entry);
+                      }
+                    }),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'open',
+                        child: Text(context.l10n.filesOpen),
+                      ),
+                      if (canDownloadEntry(entry))
                         PopupMenuItem(
-                          value: 'open',
-                          child: Text(context.l10n.filesOpen),
+                          value: 'preview',
+                          child: Text(context.l10n.filesTextPreview),
                         ),
-                        if (canDownloadEntry(entry))
-                          PopupMenuItem(
-                            value: 'download',
-                            child: Text(context.l10n.filesDownload),
-                          ),
+                      if (canDownloadEntry(entry))
                         PopupMenuItem(
-                          value: 'rename',
-                          child: Text(context.l10n.filesRename),
+                          value: 'download',
+                          child: Text(context.l10n.filesDownload),
                         ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Text(context.l10n.filesDelete),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                      PopupMenuItem(
+                        value: 'rename',
+                        child: Text(context.l10n.filesRename),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(context.l10n.filesDelete),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),

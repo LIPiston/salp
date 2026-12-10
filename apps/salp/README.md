@@ -40,6 +40,10 @@ Linux 产物 `build/linux/x64/release/bundle/` 需要整个目录。它动态链
 
 文件会话保留筛选、排序、隐藏文件选项、勾选、列表滚动及队列收起状态，切换总览、设置和其他标签后可继续浏览。刷新核对选择，换目录回到顶部；锁定和关闭会话清理临时浏览状态，这些内容不写入磁盘设置。
 
+桌面 SFTP 的浏览菜单提供“文件关联”，按扩展名配置本地应用路径和启动参数，支持大小写无关及 `.tar.gz` 等最长复合扩展名。参数每行一个，独立一行的 `{file}` 替换为文件路径，未填写则追加路径；空格按字面保留，无需 Shell 引号。规则保存在本机加密保险库，不参加同步。文件的“打开”、双击及 Enter 使用匹配应用；没有匹配规则时继续文本预览，菜单也保留显式“文本预览”。
+
+打开关联的远端文件会先完整下载到当前本地目录，重名时继续选择跳过或保留双方，再将实际保存路径交给应用。应用启动失败会单独提示，已下载文件保留，传输仍显示已完成；外部编辑不会自动上传。程序启动最多等待一秒以捕获即时失败，不持续监测编辑器后续退出。Android 不提供本地程序关联。回归入口为 `test/file_association_test.dart`、`test/file_association_dialog_test.dart`、`test/sftp_file_association_test.dart`；真实 SSH 下载回调入口为 `tool/verify_ssh.py test/sftp_browser_test.dart`，Linux 原生界面与实际程序启动入口为 `tool/verify_ssh.py -d linux integration_test/file_associations_visual_test.dart`。
+
 文件页内：`Ctrl+L` 转到目录，`Ctrl+F` 筛选，`F5` / `Ctrl+R` 刷新，`Alt+←/→` 后退／前进，`Alt+↑` 上级目录。`Esc` 清空筛选，再按一次返回文件区。短窗口用筛选弹窗；弹窗打开时不会触发后台目录操作，输入框保留文字编辑快捷键。浏览菜单提供完整说明。
 
 持续迭代计划见 [工作台路线](../../docs/ryugi/2026-11-27-workbench-roadmap.md)，本轮功能与验证见 [文件管理交接](../../docs/handoff/2026-11-27-sftp-browser.md)。原生界面验证入口为 `integration_test/sftp_browser_visual_test.dart`，使用 `tool/verify_ssh.py -d linux` 提供临时回环服务；不要将验证程序指向真实保险库。
@@ -52,15 +56,75 @@ SFTP 断线后保留原目录快照，在当前标签点击“重新连接”可
 
 ## 工作台重整
 
-“主机库”和“主页”固定在全宽标签条前端且不可关闭，启动进入主机库；两个分屏会话共用一个标签。资源导航只在主机库显示，终端、SFTP 和设置不占用这列空间。主机库包含主机、密钥引用、运行中的端口转发、脚本、本机已知主机和加密日志；导入在主机页，本地终端与串口在主页。设置保留自己的分类栏和搜索，MCP 服务与客户端管理位于设置。主机编辑草稿跨标签和宽窄布局保持，取消或更换脏草稿前确认。
+“主机库”和“主页”固定在全宽标签条前端且不可关闭，启动进入主机库；两个分屏会话共用一个标签。资源导航只在主机库显示，终端、SFTP 和设置不占用这列空间。主机库包含主机、密钥引用、已保存和运行中的端口转发、脚本、本机已知主机和加密日志；导入在主机页，本地终端与串口在主页。设置保留自己的分类栏和搜索，MCP 服务与客户端管理位于设置。主机编辑草稿跨标签和宽窄布局保持，取消或更换脏草稿前确认。
 
 新增“Termius 蓝灰”深色预设，新建保险库默认使用；已有保险库的主题、字体和背景不覆盖。完整范围见 [Termius × Material 3 实施设计](../../docs/ryugi/specs/2026-11-30-termius-ui-design.md)。
+
+“设置 → 外观 → 界面主题”支持浅色、深色和跟随系统，四套预设提供对应明暗界面配色。模式保存在本机加密保险库，不参加同步；旧配置继续使用深色。切换即时生效并保留工作区和已连接会话，终端保持独立深色预设及 ANSI 色。回归入口为 `flutter test test/theme_mode_test.dart test/appearance_theme_test.dart test/appearance_repository_test.dart`；Linux 原生入口为 `dbus-run-session -- python3 tool/verify_terminal_input.py integration_test/theme_mode_visual_test.dart`。系统亮度验证使用测试接口注入，尚未驱动真实桌面系统设置。
 
 界面提供中文和英文，默认跟随系统语言（其他语言回退英文）；可在“设置 → 外观”手动选择。语言偏好仅保存在本机，切换语言保留已连接会话和未保存草稿。用户数据、终端及远端原始输出保持原样。
 
 外观支持系统字体列表、本机图片及HTTP/HTTPS背景URL；图片明确应用后下载到本机缓存。主机探测默认关闭，启用后底栏跟随当前窗格显示CPU、内存、网络；默认5分钟，低于60秒保持SSH，失败暂停等手动重试。MCP执行记录使用带客户端名称的字符框，原始协议输出保持独立。
 
 完整行为、批注处理、测试与平台边界见[工作台重整交接](../../docs/handoff/2026-11-27-workspace-refresh.md)。Linux隔离原生验证入口：`python3 tool/verify_workspace_refresh.py`。
+
+“设置 → 快捷键”集中列出当前实现的工作区、终端、文件页、主机页和命令面板键位，可按操作、按键、平台及生效界面搜索/筛选。PC 与 Apple 键位分开展示；只列出程序实际注册的快捷键，不代表可重映射。终端和文字输入框保留自身按键规则，普通 `Ctrl+A/C/V` 不被工作区拦截。回归入口为 `flutter test test/settings_shortcuts_test.dart test/terminal_input_test.dart test/terminal_search_test.dart test/sftp_keyboard_test.dart`；真实 Linux 设置与终端键盘流程为 `flutter test -d linux integration_test/shortcuts_visual_test.dart`。
+
+“设置 → 终端”提供本机 Shell History 导入与可选补全。选择 Bash 或 Zsh 历史文件后，最多读取 2 MiB、保留最近 1,000 条唯一命令；历史保存在本机加密保险库，不会读取远端 shell 文件，也不会同步。启用后在已连接终端按 `Ctrl+Space`，输入前缀并明确选择候选，只补入候选剩余部分、不发送回车。自动重连默认关闭，仅适用于曾成功连接的 SSH/Mosh，会按 2/4/8/16/30 秒退避、最多尝试 5 次；锁定或关闭会话会取消重试。SSH 与 Mosh 自动重连均已通过临时 OpenSSH 服务的真实 Linux 流程；SSH 使用 TCP gate 断线，Mosh 使用服务端协议关闭来模拟会话中断，Mosh 网络漫游仍未验证。终端仿真类型目前配置 SSH PTY；复制所选、右键粘贴、响铃和粗体亮色也可分别设置。回归入口为 `flutter test test/terminal_settings_test.dart test/shell_history_test.dart test/auto_reconnect_policy_test.dart test/terminal_input_test.dart test/workbench_test.dart`；Linux 原生设置与本地终端流程为 `dbus-run-session -- python3 tool/verify_terminal_input.py integration_test/terminal_settings_visual_test.dart`，真实 SSH/Mosh 自动重连流程为 `tool/verify_ssh.py -d linux integration_test/auto_reconnect_visual_test.dart`。两种原生流程均使用临时保险库和测试服务，不连接用户主机。
+
+## 已保存的端口转发
+
+主机库 → 端口转发 → 新建转发，按“类型 → 名称与 SSH 主机 → 端口与目标 → 确认”四步创建本地、远程或动态 SOCKS5 规则。每步校验当前字段，返回上一步、切换资源或窗口宽度保留草稿；也可“跳过向导”使用完整表单，并从表单重新打开向导。已有规则默认直接编辑，运行中需先停止。
+
+本地转发的目标从 SSH 主机访问，远程转发的目标从本机访问；动态 SOCKS5 不需要固定目标。确认页显示实际选择的主机与端点。规则加密写入本机保险库，不包含凭据副本，也不参加 WebDAV 同步。保存和重新加载都不会自动建立连接；点击卡片的启动按钮才运行。监听端口可用 `0` 自动分配，运行时卡片显示实际端口；监听地址保持 `127.0.0.1`（远程模式监听在 SSH 主机上）。
+
+启动时复用同一配置的已连接 SSH 标签；没有可用会话时新建 SSH 标签，沿用原有主机密钥验证、认证及跳板链。停止后可编辑并再次启动；关闭来源标签或 SSH 会话退出会停止其规则隧道。运行中的规则需先停止再编辑或删除。删除主机不会删除规则，需重新选择有效的 SSH 主机。旧的临时隧道工具保留在“运行中的隧道”入口中。
+
+回归测试：`test/forwarding_rule_test.dart`、`test/forwarding_editor_test.dart`、`test/forwarding_starter_test.dart`。原生界面与真实 SSH 三种转发验证：`tool/verify_ssh.py -d linux integration_test/forwarding_rules_visual_test.dart`（Linux 无桌面环境时用 `dbus-run-session -- xvfb-run -a` 包装）。测试使用临时保险库和回环 SSH 服务，不连接用户主机。
+
+## 独立 SSH 密钥库
+
+主机库 → 密钥 → 生成密钥对，在侧栏填写名称、选择 Ed25519（默认）或 RSA 3072，并可填写私钥加密口令，点击“生成并保存”。密钥在本机后台生成并加密写入保险库；填写口令时，OpenSSH 私钥文件本身也使用该口令加密。保存后可直接“复制公钥”，再将其添加到服务器的 `authorized_keys`；不会自动修改服务器。当前没有证书或 FIDO2 注册功能。
+
+已有私钥仍可通过“新建密钥”粘贴或“从文件导入密钥”读取，并填写其解密口令。单个 UTF-8 文件最多 1 MiB；保存前在后台解析验证，卡片只显示名称、类型、公钥指纹和引用数。保存的私钥与口令不自动回填到编辑框：仅改名称可直接保存，填写替换私钥时需同时填写新私钥的口令。
+
+在主机编辑页的“已保存的 SSH 密钥”中选择密钥，多个 SSH/Mosh 主机可引用同一密钥 ID，不保存私钥副本。SSH 连接、跳板链、SFTP、探测及转发连接复用此解析入口。仍被主机引用的密钥不能删除，需先在各主机中取消或更换引用；替换密钥只影响之后的认证，不会修改已经连接的会话。原有内嵌私钥/Agent 保留在“主机凭据”兼容入口，不自动迁移。
+
+密钥在本机保险库中加密保存；启用 WebDAV 保险库同步时，同步快照包含 `key:<id>` 记录和主机引用，合并及恢复拒绝悬空引用。旧版本不认识密钥记录，请先更新所有同步客户端。删除仅移除当前记录，同步历史与备份仍可能保留旧版本。敏感编辑沿用凭据编辑授权；锁定、授权策略变更和过期编辑会阻止提交。
+
+检查入口：`test/ssh_key_library_test.dart`、`test/key_library_ui_test.dart`；原生真实密钥认证：`tool/verify_ssh.py -d linux integration_test/key_library_visual_test.dart`。测试仅提供文件选择器的选中文件结果；实际读取、加密 PEM 解析、保险库持久化及两个主机的 SSH 认证均使用临时文件与回环服务。
+
+密钥生成的原生流程：`tool/verify_ssh.py -d linux integration_test/key_generation_visual_test.dart`，通过实际界面生成两种密钥、读取系统剪贴板、由 OpenSSH 检查口令/公钥/指纹，再重载保险库并通过主机引用连接回环 SSH 服务。测试仅将公钥添加到临时服务，不访问用户主机或保险库。
+
+## 已知主机信任导入
+
+主机库 → 已知主机 → 导入，选择 UTF-8 OpenSSH `known_hosts` 文件。文件最多 2 MiB、20,000 行和 10,000 个候选密钥；预览显示可识别的字面主机名/IP、端口、算法和 SHA256 指纹。注释、重复项、哈希主机名、通配/否定模式、证书授权行及无效密钥会列出跳过原因，不会被改写成字面信任。每个端点一次只能选择一个密钥；已有不同指纹时，必须在单独确认中明确替换。预览期间如果信任记录或授权状态变化，整批写入会拒绝且不会部分导入。
+
+记录在当前本机加密保险库中保存，不参加同步，也不会更改已建立的 SSH 会话。导入仅固定服务器公钥，不会自动验证网络上的服务器身份；确认前请通过可信渠道核对指纹。实现限制：目前不支持导出、哈希主机名匹配、证书/FIDO2 密钥或一个端点并存多个受信公钥。
+
+目标测试：`test/known_hosts_import_test.dart`、`test/known_hosts_repository_test.dart`、`test/known_hosts_page_test.dart`、`test/host_keys_test.dart`；Linux 真实文件解析、替换确认、加密重载及 Ed25519/RSA-SHA2 SSH 信任：`tool/verify_ssh.py -d linux integration_test/known_hosts_visual_test.dart`。原生测试只替代文件选择器返回的选中文件结果；实际临时文件字节读取、指纹核验、加密保险库和 SSH 连接均真实执行。
+
+## 脚本卡片与编辑
+
+主机库 → 脚本可按名称搜索，点击卡片打开编辑；“新建脚本”打开空白草稿。宽窗口使用 340px 侧栏，窄窗口使用全页编辑；切换资源页、语言和窗口宽度会保留当前草稿。关闭、返回、新建或切换另一脚本前，未保存内容会要求确认丢弃。
+
+名称不可为空，正文按 UTF-8 计算最多 64 KiB。保存沿用加密保险库事务；改名会移动原记录，同名目标拒绝覆盖。预览后记录已变更、锁定代次变化或磁盘写入失败时，保留草稿及最后提交的数据。删除需要确认，始终删除当前选中的原记录。脚本继续以 `snippet:<名称>` 参加既有加密同步快照。
+
+粘贴前必须明确选择一个仍然可用的已连接终端，不根据标签顺序自动选择，也不会自动追加回车。**正文自带换行仍可能触发 Shell 执行**，请先核对内容与目标。当前没有多主机批量执行、计划任务或独立说明字段。
+
+验证入口：`test/scripts_panel_test.dart`、`test/workbench_test.dart`；Linux 真实界面与两个 SSH 终端：`tool/verify_ssh.py -d linux integration_test/scripts_visual_test.dart`。原生流程验证草稿、加密重载、改名和删除，以及只向所选终端粘贴；无换行命令须另行发送回车后才产生远端文件。
+
+## 会话日志列表
+
+主机库 → 日志按时间、SSH 用户、主机/会话及记录状态展示本机日志，可搜索名称、地址、用户名、文件名或本地备注，并按今天、最近 7 天、最近 30 天筛选。切换资源页或窗口宽度保留当前筛选；“刷新日志”重新读取文件与记录状态。宽窗口使用紧凑表格，窄窗口使用分行记录；“日志设置”继续控制自动记录、保留期、容量和正文脱敏。日志可用书签标记为 Saved，并通过“仅已保存”筛选；打开日志默认进入可读终端文本视图，处理 ANSI 颜色/光标控制、进度覆盖和非显示控制字符串；可切换“原始记录”核对原文，或“时间回放”按加密记录中的时间戳查看输出。导出仍为解密原始正文，不包含界面显示的时间戳。
+
+时间回放支持播放／暂停、拖动定位、回到开头以及 0.5×、1×、2×、4× 速度；切换到终端或应用进入后台时暂停，切换视图后从开头重新打开。每个文件从首条输出计时，系统时钟倒退时保留原记录顺序并钳在上一帧时间，不排序、不改写历史日志。空日志或缺少有效时间戳时提示使用静态视图；只有一个时刻的日志可阅读，但禁用播放和定位。正文脱敏可能在完整行或刷新时才生成记录，因此回放依据保存时刻，不保证原始网络分块时间。可读和回放视图共用 120 列、最近 10,000 屏幕行的有界文本渲染；既有日志未记录原窗口尺寸，回放不还原原始窗口、颜色样式或键盘输入事件。
+
+新日志将开始记录时的会话标题、主机、SSH 用户、端点和时间写入加密首记录，每个滚动文件都携带相同快照；没有明文索引，也不参加同步。后续编辑主机不会改写历史信息。旧日志没有这些字段，显示为“历史日志”，日期沿用文件修改时间。损坏的首记录显示“信息不可读”，不隐藏其余日志；正文读取仍会报告截断或解密错误。
+
+查看、书签、备注和导出沿用日志敏感授权，删除需确认，正在记录的文件不可删除。本地备注最多 2,000 个字符，支持编辑、取消、清空、搜索和删除时清理；备注只保存在当前本机加密保险库，不参加同步，不改写原始日志或导出正文。Saved 书签仅保存在当前本机加密保险库，不参加同步；删除日志会同时移除对应书签和备注。导出的文件由用户在系统保存位置选择，正文可能含原始机密；正文脱敏规则不会回写旧文件，连接信息快照也不经过正文正则替换。账户归属和跨设备协作备注仍未实现。
+
+验证入口：`test/session_log_test.dart`、`test/session_log_failure_test.dart`、`test/log_text_test.dart`、`test/log_replay_test.dart`、`test/log_replay_view_test.dart`、`test/logs_panel_test.dart`、`test/log_comments_test.dart`、`test/log_settings_test.dart`。Linux 真实 SSH 与界面流程 `tool/verify_ssh.py -d linux integration_test/logs_visual_test.dart` 覆盖可读/原始切换、书签、筛选和备注；`tool/verify_ssh.py -d linux integration_test/log_replay_visual_test.dart` 录制真实分时 SSH 输出，覆盖加密重读、播放暂停、定位、倍速、末尾、重置、隐藏暂停、中英文宽窄窗口，以及精确导出和原文件不变。Saved/导出/备注组件回归覆盖本机加密持久化、同步排除、精确原始正文/文件名/MIME、导出失败提示和写入失败后的输入保留；日志解析回归覆盖控制序列和任意加密记录分块边界。可读预览跳过颜色样式指令及参数超过 10,000 的异常终端操作；原始记录和导出保留这些字节。真实系统保存窗口未在这些测试中驱动。MCP 审计继续采用原格式，不包含命令正文、文件路径、输出或密钥，且不提供会话备注或回放入口。
 
 ## Android arm64
 

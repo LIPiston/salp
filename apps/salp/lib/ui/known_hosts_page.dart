@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/known_hosts_import.dart';
+import '../core/platform_files.dart';
 import '../core/repository.dart';
 import '../core/sensitive_authentication.dart';
 import '../l10n/localization.dart';
@@ -44,6 +46,8 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
   String query = '';
   String? removing;
   String? failedEndpoint;
+  bool importing = false;
+  String? selectedEndpoint;
 
   @override
   void initState() {
@@ -147,6 +151,53 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
     }
   }
 
+  Future<void> _import() async {
+    if (importing) return;
+    final check = await authorizeSensitiveDialog(
+      context,
+      widget.repository,
+      SensitiveAction.credentialEdit,
+    );
+    if (check == null || !mounted) return;
+    void guard() {
+      if (!mounted) throw StateError('closed');
+      check();
+    }
+
+    setState(() {
+      importing = true;
+      failedEndpoint = null;
+    });
+    try {
+      guard();
+      final files = await PlatformFiles.pickFiles();
+      guard();
+      if (files.isEmpty) return;
+      final preview = await KnownHostsImport.read(
+        files.first.readAsByteStream(),
+        authorize: guard,
+      );
+      if (!mounted) return;
+      setState(() => importing = false);
+      await showDialog<void>(
+        context: context,
+        builder: (_) => _KnownHostsImportDialog(
+          repository: widget.repository,
+          preview: preview,
+          authorize: guard,
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.knownImportFailed)));
+      }
+    } finally {
+      if (mounted) setState(() => importing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -154,293 +205,567 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
     final colors = theme.colorScheme;
     final entries = _entries(l10n);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxWidth < 640;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                compact ? SalpTokens.space4 : SalpTokens.space6,
-                SalpTokens.space5,
-                compact ? SalpTokens.space4 : SalpTokens.space6,
-                SalpTokens.space3,
+    final selected = _entries(l10n)
+        .where((e) => e.endpoint == selectedEndpoint)
+        .firstOrNull;
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: colors.surfaceContainerLow,
+          child: Padding(
+            padding: const EdgeInsets.all(SalpTokens.space3),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.tonalIcon(
+                key: const Key('known-hosts-import'),
+                onPressed: importing ? null : _import,
+                icon: importing
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.file_open_outlined, size: 18),
+                label: Text(l10n.knownImport),
               ),
-              child: Column(
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(SalpTokens.space4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l10n.toolsKnownTitle,
-                              style: theme.textTheme.headlineSmall,
-                            ),
-                            const SizedBox(height: SalpTokens.space1),
-                            Text(
-                              l10n.toolsKnownSubtitle,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: colors.primary,
-                              ),
-                            ),
-                            const SizedBox(height: SalpTokens.space1),
-                            Text(
-                              l10n.toolsKnownDescription,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: SalpTokens.space3),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: SalpTokens.space3,
-                          vertical: SalpTokens.space1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.primaryContainer,
-                          borderRadius: BorderRadius.circular(
-                            SalpTokens.radiusFull,
-                          ),
-                        ),
-                        child: Text(
-                          l10n.toolsKnownCount(entries.length),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: colors.onPrimaryContainer,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: SalpTokens.space4),
-                  Container(
-                    padding: const EdgeInsets.all(SalpTokens.space4),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainer,
-                      borderRadius: BorderRadius.circular(
-                        SalpTokens.radiusGroup,
-                      ),
-                      border: Border.all(color: colors.outlineVariant),
-                    ),
-                    child: Row(
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.shield_outlined,
-                          size: 20,
-                          color: colors.primary,
+                        Text(
+                          l10n.toolsKnownTitle,
+                          style: theme.textTheme.titleMedium,
                         ),
-                        const SizedBox(width: SalpTokens.space3),
-                        Expanded(
-                          child: Text(
-                            l10n.toolsKnownNote,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
+                        const SizedBox(height: SalpTokens.space1),
+                        Text(
+                          l10n.toolsKnownSubtitle,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colors.primary,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: SalpTokens.space3),
-                  TextField(
-                    key: const Key('known-hosts-search'),
-                    onChanged: (value) => setState(() => query = value),
-                    decoration: InputDecoration(
-                      labelText: l10n.toolsKnownSearch,
-                      prefixIcon: const Icon(Icons.search, size: 20),
+                  const SizedBox(width: SalpTokens.space3),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: SalpTokens.space3,
+                      vertical: SalpTokens.space1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
+                      borderRadius: BorderRadius.circular(
+                        SalpTokens.radiusFull,
+                      ),
+                    ),
+                    child: Text(
+                      l10n.toolsKnownCount(entries.length),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colors.onPrimaryContainer,
+                      ),
                     ),
                   ),
-                  if (failedEndpoint != null) ...[
-                    const SizedBox(height: SalpTokens.space3),
-                    Container(
-                      key: const Key('known-hosts-error'),
-                      padding: const EdgeInsets.all(SalpTokens.space3),
-                      decoration: BoxDecoration(
-                        color: colors.errorContainer,
-                        borderRadius: BorderRadius.circular(
-                          SalpTokens.radiusControl,
-                        ),
-                      ),
-                      child: Text(
-                        l10n.toolsKnownRemoveFailed(failedEndpoint!),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onErrorContainer,
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
-            ),
-            Expanded(
-              child: entries.isEmpty
-                  ? _KnownHostsEmpty(
-                      filtered: query.trim().isNotEmpty,
-                      query: query.trim(),
-                    )
-                  : ListView(
-                      key: const Key('known-hosts-list'),
-                      padding: EdgeInsets.fromLTRB(
-                        compact ? SalpTokens.space4 : SalpTokens.space6,
-                        0,
-                        compact ? SalpTokens.space4 : SalpTokens.space6,
-                        SalpTokens.space6,
-                      ),
-                      children: [
-                        for (final entry in entries)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: SalpTokens.space2,
-                            ),
-                            child: _KnownHostTile(
-                              entry: entry,
-                              compact: compact,
-                              busy: removing != null,
-                              removing: removing == entry.endpoint,
-                              onCopy: () => _copy(entry),
-                              onRemove: () => _remove(entry),
-                            ),
-                          ),
-                      ],
+              const SizedBox(height: SalpTokens.space4),
+              TextField(
+                key: const Key('known-hosts-search'),
+                onChanged: (value) => setState(() => query = value),
+                decoration: InputDecoration(
+                  labelText: l10n.toolsKnownSearch,
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                ),
+              ),
+              if (failedEndpoint != null) ...[
+                const SizedBox(height: SalpTokens.space3),
+                Container(
+                  key: const Key('known-hosts-error'),
+                  padding: const EdgeInsets.all(SalpTokens.space3),
+                  decoration: BoxDecoration(
+                    color: colors.errorContainer,
+                    borderRadius: BorderRadius.circular(
+                      SalpTokens.radiusControl,
                     ),
-            ),
+                  ),
+                  child: Text(
+                    l10n.toolsKnownRemoveFailed(failedEndpoint!),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onErrorContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Expanded(
+          child: entries.isEmpty
+              ? _KnownHostsEmpty(
+                  filtered: query.trim().isNotEmpty,
+                  query: query.trim(),
+                )
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = ((constraints.maxWidth - 32 + 12) / 320)
+                        .floor()
+                        .clamp(1, 12);
+                    final width =
+                        (constraints.maxWidth - 32 - (columns - 1) * 12) /
+                        columns;
+                    return ListView(
+                      key: const Key('known-hosts-list'),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                      children: [
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            for (final entry in entries)
+                              SizedBox(
+                                width: width,
+                                child: _KnownHostTile(
+                                  entry: entry,
+                                  selected: selectedEndpoint == entry.endpoint,
+                                  onTap: () => setState(
+                                    () => selectedEndpoint = entry.endpoint,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+    final details = selected == null ? null : _details(selected);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 740) {
+          return Stack(
+            children: [
+              Offstage(offstage: details != null, child: body),
+              if (details != null) Positioned.fill(child: details),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: body),
+            if (details != null) ...[
+              const VerticalDivider(width: 1),
+              SizedBox(width: 340, child: details),
+            ],
           ],
         );
       },
     );
+  }
+
+  Widget _details(_KnownHostEntry entry) {
+    final l10n = context.l10n;
+    final text = Theme.of(context).textTheme;
+    return Material(
+      key: const Key('known-host-details'),
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(l10n.knownDetails, style: text.titleMedium),
+                ),
+                IconButton(
+                  key: const Key('known-host-details-close'),
+                  tooltip: l10n.auxCommonClose,
+                  onPressed: () => setState(() => selectedEndpoint = null),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                for (final field in [
+                  (l10n.knownDetailsEndpoint, entry.endpoint),
+                  if (entry.hostLabel != null)
+                    (l10n.keyLibraryReferences, entry.hostLabel!),
+                  (l10n.knownDetailsAlgorithm, entry.algorithm),
+                  (l10n.knownDetailsFingerprint, entry.fingerprint),
+                ]) ...[
+                  Text(field.$1, style: text.labelMedium),
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    field.$2,
+                    style: text.bodyMedium?.copyWith(
+                      fontFamily: SalpTokens.monoFontFamily,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+                Text(l10n.toolsKnownNote, style: text.bodySmall),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _copy(entry),
+                  icon: const Icon(Icons.copy_outlined, size: 18),
+                  label: Text(l10n.toolsKnownCopyTooltip),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: removing == null ? () => _remove(entry) : null,
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: Text(l10n.toolsKnownRemoveTooltip),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KnownHostsImportDialog extends StatefulWidget {
+  const _KnownHostsImportDialog({
+    required this.repository,
+    required this.preview,
+    required this.authorize,
+  });
+  final Repository repository;
+  final KnownHostsImport preview;
+  final void Function() authorize;
+
+  @override
+  State<_KnownHostsImportDialog> createState() =>
+      _KnownHostsImportDialogState();
+}
+
+class _KnownHostsImportDialogState extends State<_KnownHostsImportDialog> {
+  late final Map<String, String?> baseline;
+  late final Map<String, KnownHostPin> selected;
+  late final int authority = widget.repository.epoch;
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    baseline = {
+      for (final entry in widget.preview.entries)
+        entry.endpoint: widget.repository.knownHosts[entry.endpoint],
+    };
+    selected = {};
+    final counts = <String, int>{};
+    for (final entry in widget.preview.entries) {
+      counts.update(entry.endpoint, (count) => count + 1, ifAbsent: () => 1);
+    }
+    for (final entry in widget.preview.entries) {
+      final current = widget.repository.knownHosts[entry.endpoint];
+      if (((current == null && counts[entry.endpoint] == 1) ||
+              current == entry.pin) &&
+          !selected.containsKey(entry.endpoint)) {
+        selected[entry.endpoint] = entry;
+      }
+    }
+  }
+
+  Set<String> get _conflicts => {
+    for (final entry in selected.values)
+      if (baseline[entry.endpoint] != null &&
+          baseline[entry.endpoint] != entry.pin)
+        entry.endpoint,
+  };
+
+  void _check() {
+    if (!mounted) throw StateError('closed');
+    widget.repository.checkAuthority(authority);
+    widget.authorize();
+  }
+
+  Future<void> _apply() async {
+    if (busy || selected.isEmpty) return;
+    final entries = selected.values.toList();
+    final replacements = selected.keys.toSet().intersection(_conflicts);
+    if (replacements.isNotEmpty) {
+      final accepted = await confirmDialog(
+        context,
+        context.l10n.knownImportReplaceTitle,
+        context.l10n.knownImportReplaceBody,
+      );
+      if (!accepted || !mounted) return;
+    }
+    setState(() => busy = true);
+    try {
+      _check();
+      await widget.repository.importKnownHosts(
+        entries,
+        expected: baseline,
+        replace: replacements,
+        expectedEpoch: authority,
+        authorize: _check,
+      );
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.knownImportDone)));
+    } catch (_) {
+      if (mounted) {
+        setState(() => busy = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.knownImportChanged)),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final text = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
+    return AlertDialog(
+      key: const Key('known-import-dialog'),
+      title: Text(l10n.knownImportPreview),
+      content: SizedBox(
+        width: 620,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.knownImportSummary(
+                widget.preview.entries.length,
+                widget.preview.skipped,
+              ),
+              style: text.labelLarge,
+            ),
+            const SizedBox(height: SalpTokens.space2),
+            Text(l10n.knownImportNote, style: text.bodySmall),
+            const SizedBox(height: SalpTokens.space3),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final entry in widget.preview.entries)
+                    CheckboxListTile(
+                      key: ValueKey(
+                        'known-import-${entry.endpoint}-${entry.fingerprint}',
+                      ),
+                      value: selected[entry.endpoint]?.pin == entry.pin,
+                      onChanged: busy
+                          ? null
+                          : (value) => setState(() {
+                              if (value == true) {
+                                selected[entry.endpoint] = entry;
+                              } else if (selected[entry.endpoint]?.pin ==
+                                  entry.pin) {
+                                selected.remove(entry.endpoint);
+                              }
+                            }),
+                      title: Text(entry.endpoint),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${entry.algorithm} · ${_status(entry)}',
+                            style: text.bodySmall?.copyWith(
+                              color:
+                                  baseline[entry.endpoint] != null &&
+                                      baseline[entry.endpoint] != entry.pin
+                                  ? colors.error
+                                  : colors.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          SelectableText(
+                            '${l10n.knownImportIncoming}: ${entry.fingerprint}',
+                            style: text.bodySmall?.copyWith(
+                              fontFamily: SalpTokens.monoFontFamily,
+                            ),
+                          ),
+                          if (baseline[entry.endpoint] != null &&
+                              baseline[entry.endpoint] != entry.pin) ...[
+                            const SizedBox(height: 4),
+                            SelectableText(
+                              '${l10n.knownImportCurrent}: ${baseline[entry.endpoint]}',
+                              style: text.bodySmall?.copyWith(
+                                fontFamily: SalpTokens.monoFontFamily,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      controlAffinity: ListTileControlAffinity.leading,
+                    ),
+                  if (widget.preview.issues.isNotEmpty)
+                    ExpansionTile(
+                      title: Text(l10n.knownImportSkipped),
+                      children: [
+                        for (final issue in widget.preview.issues)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                l10n.knownImportLine(
+                                  issue.line,
+                                  switch (issue.reason) {
+                                    KnownHostsSkip.comment =>
+                                      l10n.knownImportComment,
+                                    KnownHostsSkip.pattern =>
+                                      l10n.knownImportPattern,
+                                    KnownHostsSkip.marker =>
+                                      l10n.knownImportMarker,
+                                    KnownHostsSkip.invalid =>
+                                      l10n.knownImportInvalid,
+                                    KnownHostsSkip.duplicate =>
+                                      l10n.knownImportDuplicate,
+                                  },
+                                ),
+                                style: text.bodySmall,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.pop(context),
+          child: Text(context.l10n.auxCommonCancel),
+        ),
+        FilledButton(
+          onPressed: busy || selected.isEmpty ? null : _apply,
+          child: Text(l10n.knownImportApply),
+        ),
+      ],
+    );
+  }
+
+  String _status(KnownHostPin entry) {
+    final current = baseline[entry.endpoint];
+    if (current == null) return context.l10n.knownImportNew;
+    if (current == entry.pin) return context.l10n.knownImportSame;
+    return context.l10n.knownImportConflict;
   }
 }
 
 class _KnownHostTile extends StatelessWidget {
   const _KnownHostTile({
     required this.entry,
-    required this.compact,
-    required this.busy,
-    required this.removing,
-    required this.onCopy,
-    required this.onRemove,
+    required this.onTap,
+    required this.selected,
   });
 
   final _KnownHostEntry entry;
-  final bool compact;
-  final bool busy;
-  final bool removing;
-  final VoidCallback onCopy;
-  final VoidCallback onRemove;
+  final VoidCallback onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final l10n = context.l10n;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
+    return Material(
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(SalpTokens.radiusGroup),
-        border: Border.all(color: colors.outlineVariant),
+        side: BorderSide(color: selected ? colors.primary : Colors.transparent),
       ),
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? SalpTokens.space3 : SalpTokens.space4,
-        vertical: SalpTokens.space2,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: SalpTokens.controlDesktop,
-            height: SalpTokens.controlDesktop,
-            decoration: BoxDecoration(
-              color: colors.primaryContainer.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
-            ),
-            child: Icon(
-              Icons.dns_outlined,
-              size: 20,
-              color: colors.onPrimaryContainer,
-            ),
+      clipBehavior: Clip.antiAlias,
+      color: colors.surfaceContainerLow,
+      child: InkWell(
+        key: Key('known-host-card-${entry.endpoint}'),
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(SalpTokens.radiusGroup),
+            border: Border.all(color: colors.outlineVariant),
           ),
-          const SizedBox(width: SalpTokens.space3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  entry.hostLabel ?? entry.endpoint,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colors.onSurface,
-                  ),
+          padding: const EdgeInsets.all(SalpTokens.space3),
+          child: Row(
+            children: [
+              Container(
+                width: SalpTokens.controlDesktop,
+                height: SalpTokens.controlDesktop,
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
                 ),
-                if (entry.hostLabel != null)
-                  Text(
-                    entry.endpoint,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodySmall?.copyWith(
-                      fontFamily: SalpTokens.monoFontFamily,
-                      color: colors.onSurfaceVariant,
+                child: Icon(
+                  Icons.dns_outlined,
+                  size: 20,
+                  color: colors.onPrimaryContainer,
+                ),
+              ),
+              const SizedBox(width: SalpTokens.space3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.hostLabel ?? entry.endpoint,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurface,
+                      ),
                     ),
-                  ),
-                const SizedBox(height: 2),
-                Text(
-                  entry.algorithm,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.labelSmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
+                    if (entry.hostLabel != null)
+                      Text(
+                        entry.endpoint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(
+                          fontFamily: SalpTokens.monoFontFamily,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    const SizedBox(height: SalpTokens.space1),
+                    Text(
+                      entry.algorithm,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  entry.fingerprint,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodySmall?.copyWith(
-                    fontFamily: SalpTokens.monoFontFamily,
-                    color: colors.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: SalpTokens.space2),
-          Tooltip(
-            message: l10n.toolsKnownCopyTooltip,
-            child: IconButton(
-              onPressed: busy ? null : onCopy,
-              icon: const Icon(Icons.copy_outlined, size: 18),
-              style: IconButton.styleFrom(
-                minimumSize: const Size.square(SalpTokens.controlTouch),
               ),
-            ),
+            ],
           ),
-          Tooltip(
-            message: removing
-                ? l10n.toolsKnownRemovingTooltip
-                : l10n.toolsKnownRemoveTooltip,
-            child: IconButton(
-              onPressed: busy ? null : onRemove,
-              icon: removing
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.delete_outline, size: 18),
-              style: IconButton.styleFrom(
-                minimumSize: const Size.square(SalpTokens.controlTouch),
-                foregroundColor: colors.error,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

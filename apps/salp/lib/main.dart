@@ -126,7 +126,20 @@ class _SalpRepositoryAppState extends State<SalpRepositoryApp>
             locale: LocaleController.preferredLocale(appearance.language),
             localizationsDelegates: salpLocalizationDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            theme: salpTheme(touch: Platform.isAndroid, appearance: appearance),
+            theme: salpTheme(
+              touch: Platform.isAndroid,
+              appearance: appearance,
+              brightness: Brightness.light,
+            ),
+            darkTheme: salpTheme(
+              touch: Platform.isAndroid,
+              appearance: appearance,
+            ),
+            themeMode: switch (appearance.themeMode) {
+              AppearanceThemeMode.light => ThemeMode.light,
+              AppearanceThemeMode.dark => ThemeMode.dark,
+              AppearanceThemeMode.system => ThemeMode.system,
+            },
             home: _quitting
                 ? const SizedBox.shrink()
                 : Workbench(

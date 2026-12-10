@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/host.dart';
 import '../core/host_search.dart';
+import '../core/host_target.dart';
 import '../l10n/localization.dart';
 import 'app_theme.dart';
 
@@ -20,6 +21,9 @@ class HostOverview extends StatefulWidget {
     required this.onImport,
     required this.menuBuilder,
     this.probeBuilder,
+    this.onTarget,
+    this.onLocal,
+    this.onSerial,
   });
 
   final List<Host> hosts;
@@ -30,6 +34,9 @@ class HostOverview extends StatefulWidget {
   final VoidCallback onImport;
   final Widget Function(Host) menuBuilder;
   final Widget Function(Host)? probeBuilder;
+  final ValueChanged<HostTarget>? onTarget;
+  final VoidCallback? onLocal;
+  final VoidCallback? onSerial;
 
   @override
   State<HostOverview> createState() => _HostOverviewState();
@@ -39,6 +46,13 @@ class _HostOverviewState extends State<HostOverview> {
   final _search = TextEditingController();
   String query = '';
   String? group;
+  bool _listView = false;
+  bool _sortByAddress = false;
+
+  void _submitTarget() {
+    final target = HostTarget.parse(_search.text);
+    if (target != null) widget.onTarget?.call(target);
+  }
 
   @override
   void dispose() {
@@ -51,13 +65,20 @@ class _HostOverviewState extends State<HostOverview> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final hosts = widget.hosts
-        .where(
-          (host) =>
-              matchesWords(hostSearchText(host), query) &&
-              (group == null || host.group == group),
-        )
-        .toList();
+    final hosts =
+        widget.hosts
+            .where(
+              (host) =>
+                  matchesWords(hostSearchText(host), query) &&
+                  (group == null || host.group == group),
+            )
+            .toList()
+          ..sort((a, b) {
+            final first = _sortByAddress ? a.address : a.label;
+            final second = _sortByAddress ? b.address : b.label;
+            final order = first.toLowerCase().compareTo(second.toLowerCase());
+            return order != 0 ? order : a.id.compareTo(b.id);
+          });
     final groups = widget.hosts.map((host) => host.group).toSet().toList()
       ..sort();
     return LayoutBuilder(
@@ -67,10 +88,16 @@ class _HostOverviewState extends State<HostOverview> {
             : SalpTokens.space5;
         final contentWidth = constraints.maxWidth - padding * 2;
         final gridGap = SalpTokens.space3;
-        final columns = constraints.maxWidth < 760
-            ? 1
-            : math.max(1, ((contentWidth + gridGap) / (280 + gridGap)).floor());
-        final cardWidth = (contentWidth - gridGap * (columns - 1)) / columns;
+        final columns = math.max(
+          1,
+          ((contentWidth + gridGap) / (280 + gridGap)).floor(),
+        );
+        final cardWidth = _listView
+            ? contentWidth
+            : math.min(
+                360.0,
+                (contentWidth - gridGap * (columns - 1)) / columns,
+              );
         final count = query.isEmpty && group == null
             ? l10n.workspaceSavedHostCount(widget.hosts.length)
             : l10n.workspaceFilteredHostCount(
@@ -83,18 +110,7 @@ class _HostOverviewState extends State<HostOverview> {
         }
         final sectionGroups = sections.keys.toList()..sort();
         final content = <Widget>[];
-        if (hosts.isEmpty) {
-          content.add(
-            Text(
-              widget.hosts.isEmpty
-                  ? l10n.workspaceNoHosts
-                  : l10n.workspaceNoHostMatch,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          );
-        } else {
+        if (hosts.isNotEmpty) {
           for (var index = 0; index < sectionGroups.length; index++) {
             final sectionGroup = sectionGroups[index];
             final sectionHosts = sections[sectionGroup]!;
@@ -155,103 +171,236 @@ class _HostOverviewState extends State<HostOverview> {
           key: const Key('host-overview'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                padding,
-                SalpTokens.space4,
-                padding,
-                SalpTokens.space3,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: SalpTokens.space4,
-                    runSpacing: SalpTokens.space2,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        l10n.workspaceAllHosts,
-                        style: theme.textTheme.headlineSmall,
-                      ),
-                      OutlinedButton.icon(
-                        key: const Key('host-overview-import'),
-                        onPressed: widget.onImport,
-                        icon: const Icon(Icons.file_open_outlined, size: 18),
-                        label: Text(l10n.workspaceImportConfig),
-                      ),
-                      FilledButton.icon(
-                        key: const Key('host-overview-create'),
-                        onPressed: widget.onCreate,
-                        icon: const Icon(Icons.add, size: 20),
-                        label: Text(l10n.workspaceNewHost),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: SalpTokens.space1),
-                  Text(
-                    count,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
+            ColoredBox(
+              color: colors.surface,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  padding,
+                  SalpTokens.space4,
+                  padding,
+                  SalpTokens.space3,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            key: const Key('host-overview-search'),
+                            controller: _search,
+                            autocorrect: false,
+                            textInputAction: TextInputAction.go,
+                            onChanged: (value) => setState(
+                              () => query = value.trim().toLowerCase(),
+                            ),
+                            onSubmitted: (_) => _submitTarget(),
+                            decoration: InputDecoration(
+                              hintText: l10n.workspaceHostSearchConnect,
+                              prefixIcon: const Icon(Icons.search, size: 20),
+                              suffixIcon: _search.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: l10n.workspaceClearHostSearch,
+                                      onPressed: () => setState(() {
+                                        _search.clear();
+                                        query = '';
+                                      }),
+                                      icon: const Icon(Icons.close, size: 18),
+                                    ),
+                            ),
+                          ),
+                        ),
+                        if (widget.onTarget != null) ...[
+                          const SizedBox(width: SalpTokens.space2),
+                          Tooltip(
+                            message: l10n.workspaceNewConnectionDraftNote,
+                            child: TextButton(
+                              key: const Key('host-target-submit'),
+                              onPressed: HostTarget.parse(_search.text) == null
+                                  ? null
+                                  : _submitTarget,
+                              child: Text(l10n.workspaceNewConnection),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: SalpTokens.space4),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
-                    child: TextField(
-                      key: const Key('host-overview-search'),
-                      controller: _search,
-                      onChanged: (value) =>
-                          setState(() => query = value.trim().toLowerCase()),
-                      decoration: InputDecoration(
-                        hintText: l10n.workspaceSearchHostsHint,
-                        prefixIcon: const Icon(Icons.search, size: 20),
-                        suffixIcon: _search.text.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: l10n.workspaceClearHostSearch,
-                                onPressed: () => setState(() {
-                                  _search.clear();
-                                  query = '';
-                                }),
-                                icon: const Icon(Icons.close, size: 18),
-                              ),
-                      ),
-                    ),
-                  ),
-                  if (groups.length > 1 || group != null) ...[
-                    const SizedBox(height: SalpTokens.space3),
+                    const SizedBox(height: SalpTokens.space2),
                     Wrap(
                       spacing: SalpTokens.space2,
                       runSpacing: SalpTokens.space2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        ChoiceChip(
-                          key: const Key('host-group-all'),
-                          label: Text(l10n.workspaceAllGroups),
-                          selected: group == null,
-                          onSelected: (_) => setState(() => group = null),
+                        FilledButton.tonalIcon(
+                          key: const Key('host-overview-create'),
+                          onPressed: widget.onCreate,
+                          icon: const Icon(Icons.add, size: 20),
+                          label: Text(l10n.workspaceNewHost),
                         ),
-                        for (final value in groups)
-                          ChoiceChip(
-                            key: ValueKey('host-group-$value'),
-                            label: Text(
-                              value.isEmpty ? l10n.workspaceUngrouped : value,
-                            ),
-                            selected: group == value,
-                            onSelected: (selected) =>
-                                setState(() => group = selected ? value : null),
+                        if (widget.onLocal != null)
+                          TextButton.icon(
+                            key: const Key('host-local-terminal'),
+                            onPressed: widget.onLocal,
+                            icon: const Icon(Icons.terminal, size: 18),
+                            label: Text(l10n.workspaceLocalTerminal),
                           ),
+                        if (widget.onSerial != null)
+                          TextButton.icon(
+                            key: const Key('host-serial'),
+                            onPressed: widget.onSerial,
+                            icon: const Icon(Icons.usb, size: 18),
+                            label: Text(l10n.workspaceSerial),
+                          ),
+                        TextButton.icon(
+                          key: const Key('host-overview-import'),
+                          onPressed: widget.onImport,
+                          icon: const Icon(Icons.file_open_outlined, size: 18),
+                          label: Text(l10n.workspaceImportConfig),
+                        ),
                       ],
                     ),
+                    if (groups.length > 1 || group != null) ...[
+                      const SizedBox(height: SalpTokens.space2),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            ChoiceChip(
+                              key: const Key('host-group-all'),
+                              label: Text(l10n.workspaceAllGroups),
+                              selected: group == null,
+                              onSelected: (_) => setState(() => group = null),
+                            ),
+                            for (final value in groups)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: SalpTokens.space2,
+                                ),
+                                child: ChoiceChip(
+                                  key: ValueKey('host-group-$value'),
+                                  label: Text(
+                                    value.isEmpty
+                                        ? l10n.workspaceUngrouped
+                                        : value,
+                                  ),
+                                  selected: group == value,
+                                  onSelected: (selected) => setState(
+                                    () => group = selected ? value : null,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: padding,
+                vertical: SalpTokens.space2,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      count,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  PopupMenuButton<bool>(
+                    key: const Key('host-sort'),
+                    tooltip: l10n.workspaceHostSort,
+                    icon: const Icon(Icons.sort_by_alpha, size: 20),
+                    onSelected: (value) =>
+                        setState(() => _sortByAddress = value),
+                    itemBuilder: (_) => [
+                      CheckedPopupMenuItem(
+                        key: const Key('host-sort-name'),
+                        value: false,
+                        checked: !_sortByAddress,
+                        child: Text(l10n.workspaceFieldName),
+                      ),
+                      CheckedPopupMenuItem(
+                        key: const Key('host-sort-address'),
+                        value: true,
+                        checked: _sortByAddress,
+                        child: Text(l10n.workspaceFieldAddress),
+                      ),
+                    ],
+                  ),
+                  IconButton(
+                    key: const Key('host-view-grid'),
+                    tooltip: l10n.workspaceHostGrid,
+                    isSelected: !_listView,
+                    onPressed: () => setState(() => _listView = false),
+                    icon: const Icon(Icons.grid_view_outlined, size: 20),
+                  ),
+                  IconButton(
+                    key: const Key('host-view-list'),
+                    tooltip: l10n.workspaceHostList,
+                    isSelected: _listView,
+                    onPressed: () => setState(() => _listView = true),
+                    icon: const Icon(Icons.view_list_outlined, size: 20),
+                  ),
                 ],
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(padding, 0, padding, padding),
-                children: content,
-              ),
+              child: hosts.isEmpty
+                  ? Center(
+                      child: SingleChildScrollView(
+                        padding: EdgeInsets.all(padding),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              widget.hosts.isEmpty
+                                  ? Icons.dns_outlined
+                                  : Icons.search_off,
+                              size: 36,
+                              color: colors.onSurfaceVariant,
+                            ),
+                            const SizedBox(height: SalpTokens.space4),
+                            Text(
+                              widget.hosts.isEmpty
+                                  ? l10n.workspaceNoHosts
+                                  : l10n.workspaceNoHostMatch,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: SalpTokens.space3),
+                            TextButton(
+                              onPressed: widget.hosts.isEmpty
+                                  ? widget.onCreate
+                                  : () => setState(() {
+                                      _search.clear();
+                                      query = '';
+                                      group = null;
+                                    }),
+                              child: Text(
+                                widget.hosts.isEmpty
+                                    ? l10n.workspaceNewHost
+                                    : l10n.workspaceClearHostSearch,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : ListView(
+                      padding: EdgeInsets.fromLTRB(
+                        padding,
+                        0,
+                        padding,
+                        padding,
+                      ),
+                      children: content,
+                    ),
             ),
           ],
         );
@@ -471,7 +620,7 @@ class HostDetail extends StatelessWidget {
     final value = credential;
     if (value == null ||
         (value.password.isEmpty &&
-            value.privateKey.isEmpty &&
+            value.privateKey.isEmpty && value.keyId.isEmpty &&
             !value.useAgent)) {
       return context.l10n.workspaceCredentialNone;
     }
@@ -484,7 +633,7 @@ class HostDetail extends StatelessWidget {
     if (host.protocol == Protocol.telnet) return l10n.workspaceAuthTelnet;
     final methods = <String>[
       if (value?.useAgent == true) l10n.workspaceAuthAgent,
-      if (value?.privateKey.isNotEmpty == true) l10n.workspaceAuthKey,
+      if (value?.privateKey.isNotEmpty == true || value?.keyId.isNotEmpty == true) l10n.workspaceAuthKey,
       if (value?.password.isNotEmpty == true) l10n.workspaceAuthPassword,
     ];
     return methods.isEmpty ? l10n.workspaceAuthNone : methods.join(' · ');

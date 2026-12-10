@@ -14,6 +14,7 @@ class Tunnel extends ChangeNotifier {
     this.listenPort = 0,
     this.target = '',
     this.targetPort = 0,
+    this.ruleId,
     required this._stop,
   });
 
@@ -21,6 +22,7 @@ class Tunnel extends ChangeNotifier {
   final int listenPort;
   final String target;
   final int targetPort;
+  final String? ruleId;
   final Future<void> Function() _stop;
   bool active = true;
 
@@ -36,10 +38,18 @@ class Tunnel extends ChangeNotifier {
     TunnelKind.dynamic => appStrings.transportTunnelDynamic('127.0.0.1:$listenPort'),
   };
 
-  Future<void> close() async {
-    await _stop();
-    active = false;
-    notifyListeners();
+  Future<void>? _closing;
+  Future<void> close() => _closing ??= _close();
+
+  Future<void> _close() async {
+    try {
+      await Future<void>.sync(_stop);
+      active = false;
+      notifyListeners();
+    } catch (_) {
+      _closing = null;
+      rethrow;
+    }
   }
 
   static Future<Tunnel> local(

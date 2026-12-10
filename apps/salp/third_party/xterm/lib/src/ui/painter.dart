@@ -186,7 +186,8 @@ class TerminalPainter {
       final cellFlags = cellData.flags;
 
       var color = cellFlags & CellFlags.inverse == 0
-          ? resolveForegroundColor(cellData.foreground)
+          ? resolveForegroundColor(cellData.foreground,
+              bright: cellFlags & CellFlags.bold != 0 && _theme.brightBold)
           : resolveBackgroundColor(cellData.background);
 
       if (cellData.flags & CellFlags.faint != 0) {
@@ -247,7 +248,7 @@ class TerminalPainter {
   /// Get the effective foreground color for a cell from information encoded in
   /// [cellColor].
   @pragma('vm:prefer-inline')
-  Color resolveForegroundColor(int cellColor) {
+  Color resolveForegroundColor(int cellColor, {bool bright = false}) {
     final colorType = cellColor & CellColor.typeMask;
     final colorValue = cellColor & CellColor.valueMask;
 
@@ -256,7 +257,9 @@ class TerminalPainter {
         return _theme.foreground;
       case CellColor.named:
       case CellColor.palette:
-        return _colorPalette[colorValue];
+        final brightValue =
+            bright && colorValue < 8 ? colorValue + 8 : colorValue;
+        return _colorPalette[brightValue];
       case CellColor.rgb:
       default:
         return Color(colorValue | 0xFF000000);
