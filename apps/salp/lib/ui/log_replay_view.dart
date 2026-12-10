@@ -1,6 +1,8 @@
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
+import 'package:xterm/xterm.dart';
 
+import '../core/appearance.dart';
 import '../core/log_replay.dart';
 import '../l10n/localization.dart';
 import 'app_theme.dart';
@@ -10,9 +12,11 @@ class LogReplayView extends StatefulWidget {
     super.key,
     required this.replay,
     required this.checkAuthority,
+    this.appearance = const AppearanceSettings(),
   });
   final LogReplay? replay;
   final void Function() checkAuthority;
+  final AppearanceSettings appearance;
 
   @override
   State<LogReplayView> createState() => _LogReplayViewState();
@@ -27,6 +31,8 @@ class _LogReplayViewState extends State<LogReplayView>
   double speed = 1;
   bool playing = false;
   bool expired = false;
+  final _horizontal = ScrollController();
+  final _vertical = ScrollController();
 
   @override
   void initState() {
@@ -93,6 +99,8 @@ class _LogReplayViewState extends State<LogReplayView>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
+    _horizontal.dispose();
+    _vertical.dispose();
     super.dispose();
   }
 
@@ -112,6 +120,9 @@ class _LogReplayViewState extends State<LogReplayView>
     }
     final seconds =
         replay.duration.inMicroseconds / Duration.microsecondsPerSecond;
+    replay.textAt(position);
+    final terminal = replay.terminal;
+    final style = salpTerminalStyle(widget.appearance);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -175,6 +186,11 @@ class _LogReplayViewState extends State<LogReplayView>
                 }),
               ),
             ),
+            Text(
+              '${terminal.viewWidth} × ${terminal.viewHeight}',
+              key: const Key('log-replay-size'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ],
         ),
         Slider(
@@ -195,15 +211,62 @@ class _LogReplayViewState extends State<LogReplayView>
                 }),
         ),
         Expanded(
-          child: SingleChildScrollView(
-            child: SelectableText(
-              replay.textAt(position),
-              key: const Key('log-replay-text'),
-              style: const TextStyle(
-                fontFamily: SalpTokens.monoFontFamily,
-                fontSize: 12,
-              ),
-            ),
+          child: LayoutBuilder(
+            key: const Key('log-replay-viewport'),
+            builder: (context, constraints) {
+              final measurement = TextPainter(
+                text: TextSpan(text: 'mmmmmmmmmm', style: style.toTextStyle()),
+                textDirection: TextDirection.ltr,
+                textScaler: MediaQuery.textScalerOf(context),
+              )..layout();
+              final recordedWidth =
+                  measurement.width / 10 * terminal.viewWidth + 24;
+              final recordedHeight =
+                  measurement.height * terminal.viewHeight + 24;
+              measurement.dispose();
+              final height = recordedHeight > constraints.maxHeight
+                  ? recordedHeight
+                  : constraints.maxHeight;
+              return Scrollbar(
+                controller: _vertical,
+                thumbVisibility: recordedHeight > constraints.maxHeight,
+                notificationPredicate: (notification) =>
+                    notification.metrics.axis == Axis.vertical,
+                child: Scrollbar(
+                  controller: _horizontal,
+                  thumbVisibility: recordedWidth > constraints.maxWidth,
+                  notificationPredicate: (notification) =>
+                      notification.metrics.axis == Axis.horizontal,
+                  child: SingleChildScrollView(
+                    controller: _vertical,
+                    child: SizedBox(
+                      height: height,
+                      child: SingleChildScrollView(
+                        controller: _horizontal,
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: recordedWidth > constraints.maxWidth
+                              ? recordedWidth
+                              : constraints.maxWidth,
+                          height: height,
+                          child: TerminalView(
+                            terminal,
+                            key: const Key('log-replay-text'),
+                            readOnly: true,
+                            autoResize: false,
+                            hardwareKeyboardOnly: true,
+                            simulateScroll: false,
+                            padding: const EdgeInsets.all(12),
+                            textStyle: style,
+                            theme: salpTerminalTheme(widget.appearance),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ],

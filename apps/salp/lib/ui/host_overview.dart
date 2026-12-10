@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/host.dart';
+import '../core/host_groups.dart';
 import '../core/host_search.dart';
 import '../core/host_target.dart';
 import '../l10n/localization.dart';
@@ -24,6 +25,9 @@ class HostOverview extends StatefulWidget {
     this.onTarget,
     this.onLocal,
     this.onSerial,
+    this.groupPaths = const [],
+    this.onCreateGroup,
+    this.onEditGroup,
   });
 
   final List<Host> hosts;
@@ -37,6 +41,9 @@ class HostOverview extends StatefulWidget {
   final ValueChanged<HostTarget>? onTarget;
   final VoidCallback? onLocal;
   final VoidCallback? onSerial;
+  final Iterable<String> groupPaths;
+  final Future<String?> Function(String? parent)? onCreateGroup;
+  final Future<String?> Function(String path)? onEditGroup;
 
   @override
   State<HostOverview> createState() => _HostOverviewState();
@@ -44,10 +51,19 @@ class HostOverview extends StatefulWidget {
 
 class _HostOverviewState extends State<HostOverview> {
   final _search = TextEditingController();
+  final _breadcrumbScroll = ScrollController();
+  Object? _breadcrumbLayout;
   String query = '';
   String? group;
+  final _tags = <String>{};
   bool _listView = false;
   bool _sortByAddress = false;
+
+  void _clearFilters() => setState(() {
+    _search.clear();
+    query = '';
+    _tags.clear();
+  });
 
   void _submitTarget() {
     final target = HostTarget.parse(_search.text);
@@ -57,6 +73,7 @@ class _HostOverviewState extends State<HostOverview> {
   @override
   void dispose() {
     _search.dispose();
+    _breadcrumbScroll.dispose();
     super.dispose();
   }
 
@@ -70,7 +87,11 @@ class _HostOverviewState extends State<HostOverview> {
             .where(
               (host) =>
                   matchesWords(hostSearchText(host), query) &&
-                  (group == null || host.group == group),
+                  (group == null || HostGroups.includes(group!, host.group)) &&
+                  _tags.every(
+                    (tag) =>
+                        host.tags.any((value) => value.toLowerCase() == tag),
+                  ),
             )
             .toList()
           ..sort((a, b) {
@@ -79,14 +100,38 @@ class _HostOverviewState extends State<HostOverview> {
             final order = first.toLowerCase().compareTo(second.toLowerCase());
             return order != 0 ? order : a.id.compareTo(b.id);
           });
-    final groups = widget.hosts.map((host) => host.group).toSet().toList()
-      ..sort();
+    final groups = HostGroups(widget.hosts, paths: widget.groupPaths);
+    final childGroups = groups.children(group);
+    final tagLabels = <String, String>{};
+    for (final host in widget.hosts) {
+      for (final tag in host.tags) {
+        tagLabels.putIfAbsent(tag.toLowerCase(), () => tag);
+      }
+    }
+    // Keep a selected, removed tag reachable until it is explicitly cleared.
+    for (final tag in _tags) {
+      tagLabels.putIfAbsent(tag, () => tag);
+    }
+    final tagKeys = tagLabels.keys.toList()..sort();
+    final hasFilters = query.isNotEmpty || _tags.isNotEmpty;
+    final filtered = hasFilters || group != null;
     return LayoutBuilder(
       builder: (context, constraints) {
         final padding = constraints.maxWidth < 600
             ? SalpTokens.space4
             : SalpTokens.space5;
         final contentWidth = constraints.maxWidth - padding * 2;
+        final breadcrumbLayout = (group, contentWidth, l10n);
+        if (_breadcrumbLayout != breadcrumbLayout) {
+          _breadcrumbLayout = breadcrumbLayout;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _breadcrumbScroll.hasClients) {
+              _breadcrumbScroll.jumpTo(
+                _breadcrumbScroll.position.maxScrollExtent,
+              );
+            }
+          });
+        }
         final gridGap = SalpTokens.space3;
         final columns = math.max(
           1,
@@ -98,7 +143,7 @@ class _HostOverviewState extends State<HostOverview> {
                 360.0,
                 (contentWidth - gridGap * (columns - 1)) / columns,
               );
-        final count = query.isEmpty && group == null
+        final count = !filtered
             ? l10n.workspaceSavedHostCount(widget.hosts.length)
             : l10n.workspaceFilteredHostCount(
                 hosts.length,
@@ -238,6 +283,18 @@ class _HostOverviewState extends State<HostOverview> {
                           icon: const Icon(Icons.add, size: 20),
                           label: Text(l10n.workspaceNewHost),
                         ),
+                        if (widget.onCreateGroup != null)
+                          TextButton.icon(
+                            key: const Key('host-group-create'),
+                            icon: const Icon(Icons.folder_outlined, size: 18),
+                            label: Text(l10n.hostGroupsNew),
+                            onPressed: () async {
+                              final path = await widget.onCreateGroup!(group);
+                              if (mounted && path != null) {
+                                setState(() => group = path);
+                              }
+                            },
+                          ),
                         if (widget.onLocal != null)
                           TextButton.icon(
                             key: const Key('host-local-terminal'),
@@ -260,9 +317,11 @@ class _HostOverviewState extends State<HostOverview> {
                         ),
                       ],
                     ),
-                    if (groups.length > 1 || group != null) ...[
+                    if (groups.paths.isNotEmpty || group != null) ...[
                       const SizedBox(height: SalpTokens.space2),
                       SingleChildScrollView(
+                        key: ValueKey(('host-group-path', group)),
+                        controller: _breadcrumbScroll,
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: [
@@ -272,25 +331,170 @@ class _HostOverviewState extends State<HostOverview> {
                               selected: group == null,
                               onSelected: (_) => setState(() => group = null),
                             ),
-                            for (final value in groups)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: SalpTokens.space2,
-                                ),
-                                child: ChoiceChip(
-                                  key: ValueKey('host-group-$value'),
-                                  label: Text(
-                                    value.isEmpty
-                                        ? l10n.workspaceUngrouped
-                                        : value,
+                            if (group != null)
+                              for (final value in HostGroups.ancestors(
+                                group!,
+                              )) ...[
+                                const Icon(Icons.chevron_right, size: 18),
+                                ChoiceChip(
+                                  key: ValueKey('host-breadcrumb-$value'),
+                                  tooltip: value.isEmpty
+                                      ? l10n.workspaceUngrouped
+                                      : value,
+                                  label: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth: math.min(
+                                        200,
+                                        contentWidth - 100,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      value.isEmpty
+                                          ? l10n.workspaceUngrouped
+                                          : HostGroups.label(value),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
                                   selected: group == value,
-                                  onSelected: (selected) => setState(
-                                    () => group = selected ? value : null,
+                                  onSelected: (_) =>
+                                      setState(() => group = value),
+                                ),
+                              ],
+                          ],
+                        ),
+                      ),
+                      if (group != null &&
+                          group!.isNotEmpty &&
+                          HostGroups.isValidPath(group!) &&
+                          widget.onEditGroup != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            key: const Key('host-group-edit'),
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: Text(l10n.hostGroupsEdit),
+                            onPressed: () async {
+                              final path = await widget.onEditGroup!(group!);
+                              if (mounted && path != null) {
+                                setState(() => group = path);
+                              }
+                            },
+                          ),
+                        ),
+                      if (childGroups.isNotEmpty) ...[
+                        const SizedBox(height: SalpTokens.space2),
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: SalpTokens.space1,
+                          ),
+                          child: Text(
+                            l10n.hostGroupsBrowse,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        SingleChildScrollView(
+                          key: ValueKey(('host-group-children', group)),
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (final value in childGroups)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    right: SalpTokens.space2,
+                                  ),
+                                  child: Tooltip(
+                                    message:
+                                        '${value.isEmpty ? l10n.workspaceUngrouped : value}\n${l10n.hostGroupsBrowse}',
+                                    child: OutlinedButton.icon(
+                                      key: ValueKey('host-group-$value'),
+                                      onPressed: () =>
+                                          setState(() => group = value),
+                                      icon: const Icon(
+                                        Icons.folder_outlined,
+                                        size: 18,
+                                      ),
+                                      label: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              maxWidth: 180,
+                                            ),
+                                            child: Text(
+                                              value.isEmpty
+                                                  ? l10n.workspaceUngrouped
+                                                  : HostGroups.label(value),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          const SizedBox(
+                                            width: SalpTokens.space2,
+                                          ),
+                                          Text(
+                                            '${groups.count(value)}',
+                                            style: theme.textTheme.labelSmall,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                    if (tagKeys.isNotEmpty) ...[
+                      const SizedBox(height: SalpTokens.space2),
+                      Tooltip(
+                        message: l10n.hostTagsFilterHint,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  right: SalpTokens.space2,
+                                ),
+                                child: Text(
+                                  l10n.workspaceHostTags,
+                                  style: theme.textTheme.labelMedium,
+                                ),
                               ),
-                          ],
+                              for (final tag in tagKeys)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    right: SalpTokens.space2,
+                                  ),
+                                  child: FilterChip(
+                                    key: ValueKey('host-tag-$tag'),
+                                    label: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 180,
+                                      ),
+                                      child: Text(
+                                        tagLabels[tag]!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    tooltip: tagLabels[tag],
+                                    selected: _tags.contains(tag),
+                                    onSelected: (selected) => setState(() {
+                                      if (selected) {
+                                        _tags.add(tag);
+                                      } else {
+                                        _tags.remove(tag);
+                                      }
+                                    }),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -313,6 +517,13 @@ class _HostOverviewState extends State<HostOverview> {
                       ),
                     ),
                   ),
+                  if (hasFilters)
+                    IconButton(
+                      key: const Key('host-clear-filters'),
+                      tooltip: l10n.hostClearFilters,
+                      onPressed: _clearFilters,
+                      icon: const Icon(Icons.filter_alt_off_outlined, size: 20),
+                    ),
                   PopupMenuButton<bool>(
                     key: const Key('host-sort'),
                     tooltip: l10n.workspaceHostSort,
@@ -360,7 +571,9 @@ class _HostOverviewState extends State<HostOverview> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              widget.hosts.isEmpty
+                              group != null && !hasFilters
+                                  ? Icons.folder_outlined
+                                  : widget.hosts.isEmpty
                                   ? Icons.dns_outlined
                                   : Icons.search_off,
                               size: 36,
@@ -368,24 +581,22 @@ class _HostOverviewState extends State<HostOverview> {
                             ),
                             const SizedBox(height: SalpTokens.space4),
                             Text(
-                              widget.hosts.isEmpty
+                              group != null && !hasFilters
+                                  ? l10n.hostGroupsEmpty
+                                  : widget.hosts.isEmpty
                                   ? l10n.workspaceNoHosts
                                   : l10n.workspaceNoHostMatch,
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: SalpTokens.space3),
                             TextButton(
-                              onPressed: widget.hosts.isEmpty
+                              onPressed: !hasFilters
                                   ? widget.onCreate
-                                  : () => setState(() {
-                                      _search.clear();
-                                      query = '';
-                                      group = null;
-                                    }),
+                                  : _clearFilters,
                               child: Text(
-                                widget.hosts.isEmpty
+                                !hasFilters
                                     ? l10n.workspaceNewHost
-                                    : l10n.workspaceClearHostSearch,
+                                    : l10n.hostClearFilters,
                               ),
                             ),
                           ],
@@ -566,6 +777,30 @@ class _HostCardState extends State<_HostCard> {
                                         ),
                                     ],
                                   ),
+                                  if (host.tags.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        top: SalpTokens.space1,
+                                      ),
+                                      child: Tooltip(
+                                        message: host.tags.join(', '),
+                                        child: Text(
+                                          [
+                                            ...host.tags
+                                                .take(3)
+                                                .map((tag) => '#$tag'),
+                                            if (host.tags.length > 3)
+                                              '+${host.tags.length - 3}',
+                                          ].join('  '),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                color: colors.onSurfaceVariant,
+                                              ),
+                                        ),
+                                      ),
+                                    ),
                                   if (widget.probe != null)
                                     Padding(
                                       padding: const EdgeInsets.only(
@@ -620,7 +855,8 @@ class HostDetail extends StatelessWidget {
     final value = credential;
     if (value == null ||
         (value.password.isEmpty &&
-            value.privateKey.isEmpty && value.keyId.isEmpty &&
+            value.privateKey.isEmpty &&
+            value.keyId.isEmpty &&
             !value.useAgent)) {
       return context.l10n.workspaceCredentialNone;
     }
@@ -633,7 +869,9 @@ class HostDetail extends StatelessWidget {
     if (host.protocol == Protocol.telnet) return l10n.workspaceAuthTelnet;
     final methods = <String>[
       if (value?.useAgent == true) l10n.workspaceAuthAgent,
-      if (value?.privateKey.isNotEmpty == true || value?.keyId.isNotEmpty == true) l10n.workspaceAuthKey,
+      if (value?.privateKey.isNotEmpty == true ||
+          value?.keyId.isNotEmpty == true)
+        l10n.workspaceAuthKey,
       if (value?.password.isNotEmpty == true) l10n.workspaceAuthPassword,
     ];
     return methods.isEmpty ? l10n.workspaceAuthNone : methods.join(' · ');
@@ -752,6 +990,11 @@ class HostDetail extends StatelessWidget {
                           ? l10n.workspaceUngrouped
                           : host.group,
                     ),
+                    if (host.tags.isNotEmpty)
+                      _DetailRow(
+                        label: l10n.workspaceHostTags,
+                        value: host.tags.join(', '),
+                      ),
                   ],
                 ),
                 _DetailSection(

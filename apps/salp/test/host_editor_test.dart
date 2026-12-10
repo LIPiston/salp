@@ -1,4 +1,5 @@
 import 'support/localized_app.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -105,6 +106,40 @@ Future<Repository> openEditor(
 }
 
 void main() {
+  testWidgets('host tag edits validate bounds and persist normalized labels', (
+    tester,
+  ) async {
+    final repo = await openEditor(tester);
+    await tester.enterText(input('地址'), 'tagged.test');
+    await tester.enterText(input('标签'), 'x' * 41);
+    await tester.tap(find.widgetWithText(FilledButton, '保存主机'));
+    await tester.pumpAndSettle();
+    expect(repo.hosts, isEmpty);
+    expect(
+      tester.widget<TextField>(input('标签')).decoration!.errorText,
+      isNotNull,
+    );
+    await tester.enterText(input('标签'), ' Production, 数据库，production ');
+    await tester.runAsync(() async {
+      await tester.tap(find.widgetWithText(FilledButton, '保存主机'));
+      for (
+        var i = 0;
+        i < 200 && find.byType(HostEditor).evaluate().isNotEmpty;
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(find.byType(HostEditor), findsNothing);
+    expect(repo.hosts.single.toJson()['tags'], ['Production', '数据库']);
+    final reopened = Repository(repo.directory, Uint8List(32));
+    await tester.runAsync(reopened.load);
+    expect(reopened.hosts.single.toJson()['tags'], ['Production', '数据库']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('protocol changes follow defaults but preserve a custom port', (
     tester,
   ) async {
@@ -238,6 +273,28 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('implicit parent groups can be chosen in the editor', (
+    tester,
+  ) async {
+    await openEditor(
+      tester,
+      others: [
+        Host(
+          id: 'child',
+          name: 'Child',
+          address: 'child.test',
+          group: '客户甲/生产/API',
+        ),
+      ],
+    );
+    await tester.tap(find.byTooltip('选择已有分组'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('客户甲/生产'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(input('分组')).controller!.text, '客户甲/生产');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'copy opens a draft and persists an independent host and credential',
     (tester) async {
@@ -246,6 +303,7 @@ void main() {
         name: 'API',
         address: 'api.example.test',
         group: '生产环境',
+        tags: ['Production', 'web'],
         port: 2222,
       );
       final repo = await openEditor(tester, host: original);
@@ -258,7 +316,9 @@ void main() {
       await tester.runAsync(repo.save);
       await tester.tap(find.widgetWithText(TextButton, '取消'));
       await tester.pumpAndSettle();
-      await tester.pumpWidget(localizedTestApp(home: Workbench(repository: repo)));
+      await tester.pumpWidget(
+        localizedTestApp(home: Workbench(repository: repo)),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('主机操作'));
       await tester.pumpAndSettle();
@@ -289,6 +349,7 @@ void main() {
       final copy = reopened.hosts.singleWhere((h) => h.id != 'original');
       expect(copy.address, 'api-2.example.test');
       expect(copy.group, '生产环境');
+      expect(copy.tags, ['Production', 'web']);
       expect(reopened.credentials[copy.id]!.password, 'copy-secret');
       expect(reopened.credentials[copy.id]!.privateKey, 'fixture-private-key');
       expect(

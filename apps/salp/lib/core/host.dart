@@ -13,15 +13,51 @@ class Host {
     this.port = 22,
     this.username = 'root',
     this.group = '',
+    List<String> tags = const [],
     this.protocol = Protocol.ssh,
     this.jumpIds = const [],
     this.probe = const HostProbeSettings(),
-  });
+  }) : tags = normalizeTags(tags);
   final String id, name, address, username, group;
   final int port;
   final Protocol protocol;
   final List<String> jumpIds;
   final HostProbeSettings probe;
+  final List<String> tags;
+
+  /// Tags are display labels; matching is case insensitive. Keep the first
+  /// spelling and detach the collection from caller-owned JSON and drafts.
+  static List<String> normalizeTags(Iterable<String> source) {
+    final result = <String>[];
+    final seen = <String>{};
+    for (final raw in source) {
+      if (raw.contains(RegExp(r'[\x00-\x1f\x7f,，]'))) {
+        throw LocalizedFormatException((l10n) => l10n.hostTagsInvalid);
+      }
+      final value = raw.trim();
+      if (value.isEmpty) continue;
+      if (value.runes.length > 40) {
+        throw LocalizedFormatException((l10n) => l10n.hostTagsInvalid);
+      }
+      if (seen.add(value.toLowerCase())) result.add(value);
+      if (result.length > 20) {
+        throw LocalizedFormatException((l10n) => l10n.hostTagsInvalid);
+      }
+    }
+    return List.unmodifiable(result);
+  }
+
+  static List<String> parseTags(String text) =>
+      normalizeTags(text.split(RegExp('[,，]')));
+
+  static List<String> _decodeTags(Object? value) {
+    if (value == null) return const [];
+    if (value is! List || value.any((tag) => tag is! String)) {
+      throw LocalizedFormatException((l10n) => l10n.hostTagsInvalid);
+    }
+    return value.cast<String>();
+  }
+
   String get endpoint => '[$address]:$port';
   String get label => name.isEmpty ? address : name;
   static String newId() => base64Url.encode(VaultCipher.randomBytes(12));
@@ -32,6 +68,7 @@ class Host {
     'port': port,
     'username': username,
     'group': group,
+    'tags': tags,
     'protocol': protocol.name,
     'jumps': jumpIds,
     'probe': probe.toJson(),
@@ -43,6 +80,7 @@ class Host {
     port: j['port'] as int,
     username: j['username'] as String,
     group: j['group'] as String? ?? '',
+    tags: _decodeTags(j['tags']),
     protocol: Protocol.values.byName(j['protocol'] as String? ?? 'ssh'),
     jumpIds: List<String>.from(j['jumps'] as List? ?? []),
     probe: HostProbeSettings.fromJson(j['probe']),
@@ -56,7 +94,9 @@ class Host {
     }
     if ((protocol == Protocol.ssh || protocol == Protocol.mosh) &&
         username.trim().isEmpty) {
-      throw LocalizedFormatException((l10n) => l10n.storageHostUsernameRequired);
+      throw LocalizedFormatException(
+        (l10n) => l10n.storageHostUsernameRequired,
+      );
     }
     if (jumpIds.length > 8 ||
         jumpIds.contains(id) ||

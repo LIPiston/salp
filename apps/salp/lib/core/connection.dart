@@ -16,6 +16,7 @@ import 'package:xterm/xterm.dart';
 import '../l10n/localization.dart';
 import 'host.dart';
 import 'host_keys.dart';
+import 'known_hosts_import.dart';
 import 'input_gate.dart';
 import 'repository.dart';
 import 'tunnels.dart';
@@ -157,6 +158,7 @@ class SshConnection {
                 (draft) {
                   HostKeyPolicy(draft.knownHosts)
                       .pin(host.endpoint, algorithm, fingerprint);
+                  draft.knownHostKeys.remove(host.endpoint);
                 },
                 authority: authority,
                 authorize: check,
@@ -170,6 +172,24 @@ class SshConnection {
         try {
           await client.authenticated;
           check();
+          final publicKey = client.verifiedHostKey;
+          if (publicKey != null) {
+            KnownHostPin? entry;
+            try {
+              entry = KnownHostPin.fromKey(host.endpoint, publicKey);
+            } on FormatException {
+              // Optional export caching must not reject an authenticated host
+              // whose endpoint/key cannot be represented by our literal importer.
+            }
+            if (entry != null) {
+              await repo.rememberKnownHostKey(
+                entry,
+                expectedEpoch: authority,
+                authorize: check,
+              );
+            }
+            check();
+          }
         } catch (_) {
           if (saved) throw TrustSaved();
           rethrow;
@@ -208,6 +228,7 @@ class TerminalSession extends ChangeNotifier {
       if (!input.locked && !closed) unawaited(send(text, human: false));
     };
     terminal.onResize = (columns, rows, pw, ph) {
+      _recordLogSize(columns, rows);
       if (connected && !input.locked && !closed) {
         _resize?.call(columns, rows);
       }
@@ -279,7 +300,6 @@ class TerminalSession extends ChangeNotifier {
 
   @visibleForTesting
   void setPhaseForTesting(TerminalConnectionPhase phase) => _setPhase(phase);
-
 
   @visibleForTesting
   void setWriterForTesting(
@@ -358,6 +378,7 @@ class TerminalSession extends ChangeNotifier {
       return;
     }
     log = opened;
+    _recordLogSize(terminal.viewWidth, terminal.viewHeight);
     notifyListeners();
   }
 
@@ -395,6 +416,22 @@ class TerminalSession extends ChangeNotifier {
   void _appendToLog(String text) {
     try {
       if (log != null && !log!.append(text)) {
+        _setError(
+          LocalizedException((l10n) => l10n.transportErrorLogSizeLimit),
+        );
+        unawaited(stopLog());
+      }
+    } catch (_) {
+      _setError(
+        LocalizedException((l10n) => l10n.transportErrorLogWriteFailed),
+      );
+      unawaited(stopLog());
+    }
+  }
+
+  void _recordLogSize(int columns, int rows) {
+    try {
+      if (log != null && !log!.resize(columns, rows)) {
         _setError(
           LocalizedException((l10n) => l10n.transportErrorLogSizeLimit),
         );

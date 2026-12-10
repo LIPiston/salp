@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:salp/core/session_log.dart';
 import 'package:salp/core/connection.dart';
+import 'package:salp/core/log_replay.dart';
 import 'package:salp/core/log_policy.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/mcp_execution.dart';
@@ -27,6 +28,76 @@ class _ThrowingRandom implements Random {
 }
 
 void main() {
+  test(
+    'recorded sizes are encrypted, survive rolling and stay out of export',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('salp-log-size-');
+      addTearDown(() => dir.delete(recursive: true));
+      final key = Uint8List(32);
+      final log = await SessionLog.start(
+        dir,
+        key,
+        maxBytes: 1024,
+        rolling: true,
+      );
+      addTearDown(log.close);
+      expect(log.resize(80, 24), true);
+      expect(log.resize(80, 24), true);
+      expect(log.resize(0, 99999), true);
+      for (var i = 0; i < 12; i++) {
+        expect(log.append('line-$i ${'x' * 120}\n'), true);
+      }
+      await log.close();
+      final files = dir.listSync().whereType<File>().toList();
+      expect(files.length, greaterThan(1));
+      var resizeCount = 0;
+      for (final file in files) {
+        final output = await SessionLog.read(file, key);
+        final events = await SessionLog.read(file, key, includeEvents: true);
+        resizeCount += events.where((r) => r['event'] == 'resize').length;
+        expect(output.every((r) => r['event'] != 'resize'), true);
+        expect(file.lengthSync(), lessThanOrEqualTo(1024));
+        final replay = LogReplay.parse(events)!;
+        replay.textAt(replay.duration);
+        expect(replay.terminal.viewWidth, 80);
+        expect(replay.terminal.viewHeight, 24);
+        expect(
+          latin1.decode(file.readAsBytesSync()),
+          isNot(contains('columns')),
+        );
+      }
+      expect(resizeCount, 1);
+    },
+  );
+
+  test('session records initial and silent viewport changes without flushing secrets', () async {
+    final dir = await Directory.systemTemp.createTemp('salp-session-size-');
+    addTearDown(() => dir.delete(recursive: true));
+    final repo = Repository(dir, Uint8List(32));
+    repo.logPolicy = LogPolicy(redact: true, redactRules: ['SECRET']);
+    final session = TerminalSession('sized session');
+    addTearDown(session.close);
+    session.terminal.resize(90, 30);
+    await session.startLog(repo);
+    final file = session.log!.file;
+    session.log!.append('SEC');
+    session.terminal.resize(100, 32);
+    session.log!.append('RET\n');
+    await session.stopLog();
+    final events = await SessionLog.read(file, repo.key, includeEvents: true);
+    final sizes = events.where((r) => r['event'] == 'resize').toList();
+    expect(sizes.map((r) => [r['columns'], r['rows']]).toList(), [
+      [90, 30],
+      [100, 32],
+    ]);
+    final raw = (await SessionLog.read(
+      file,
+      repo.key,
+    )).map((r) => r['text']).join();
+    expect(raw, isNot(contains('SECRET')));
+    expect(raw, isNot(contains('SEC')));
+  });
+
   test('metadata allocation failure leaves no active file and later recording succeeds', () async {
     final dir = await Directory.systemTemp.createTemp('salp-log-header-limit-');
     addTearDown(() => dir.delete(recursive: true));

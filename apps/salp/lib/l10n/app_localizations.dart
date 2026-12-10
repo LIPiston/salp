@@ -6327,7 +6327,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolsLogsReplayNote.
   ///
   /// In en, this message translates to:
-  /// **'Text by record time · 120 columns · Last 10,000 screen lines · Original viewport not recorded'**
+  /// **'ANSI colors and recorded size · Legacy logs: 120 × 40 · Last 10,000 screen lines'**
   String get toolsLogsReplayNote;
 
   /// No description provided for @toolsLogsReplayUnavailable.
@@ -6815,6 +6815,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import known_hosts'**
   String get knownImport;
+
+  /// No description provided for @knownExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export known_hosts'**
+  String get knownExport;
+
+  /// No description provided for @knownExportFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'Export results'**
+  String get knownExportFiltered;
+
+  /// No description provided for @knownExportAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All known hosts on this device'**
+  String get knownExportAll;
+
+  /// No description provided for @knownExportQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Search results for “{query}”'**
+  String knownExportQuery(String query);
+
+  /// No description provided for @knownExportSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Public keys to export: {count}. Records skipped: {skipped}.'**
+  String knownExportSummary(int count, int skipped);
+
+  /// No description provided for @knownExportNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The OpenSSH file contains readable hostnames, ports and public keys. Store it somewhere you trust.'**
+  String get knownExportNote;
+
+  /// No description provided for @knownExportMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped records have no public key matching their trusted fingerprint. Reconnect and verify the host, or import its verified known_hosts entry, then try again.'**
+  String get knownExportMissing;
+
+  /// No description provided for @knownExportSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save file'**
+  String get knownExportSave;
+
+  /// No description provided for @knownExportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported {count} known hosts'**
+  String knownExportDone(int count);
+
+  /// No description provided for @knownExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export known_hosts. Verify authorization again and retry.'**
+  String get knownExportFailed;
 
   /// No description provided for @knownImportPreview.
   ///
@@ -8998,6 +9058,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Group'**
   String get workspaceFieldGroup;
+
+  /// No description provided for @hostGroupsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get hostGroupsNew;
+
+  /// No description provided for @hostGroupsEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename or move group'**
+  String get hostGroupsEdit;
+
+  /// No description provided for @hostGroupsName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get hostGroupsName;
+
+  /// No description provided for @hostGroupsParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent group'**
+  String get hostGroupsParent;
+
+  /// No description provided for @hostGroupsRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Top level'**
+  String get hostGroupsRoot;
+
+  /// No description provided for @hostGroupsEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Subgroups and their hosts move together. Open sessions stay connected.'**
+  String get hostGroupsEffect;
+
+  /// No description provided for @hostGroupsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name without /, control characters, leading or trailing spaces, . or ..; choose a parent for nesting.'**
+  String get hostGroupsInvalid;
+
+  /// No description provided for @hostGroupsExists.
+  ///
+  /// In en, this message translates to:
+  /// **'A group already exists at that path. Choose another name or parent.'**
+  String get hostGroupsExists;
+
+  /// No description provided for @hostGroupsCycle.
+  ///
+  /// In en, this message translates to:
+  /// **'A group cannot move into itself or one of its subgroups.'**
+  String get hostGroupsCycle;
+
+  /// No description provided for @hostGroupsChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The group changed. Reopen its management form and try again.'**
+  String get hostGroupsChanged;
+
+  /// No description provided for @hostGroupsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the group. Your input and previous groups are kept; try again.'**
+  String get hostGroupsSaveFailed;
+
+  /// No description provided for @hostGroupsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This group has no hosts yet'**
+  String get hostGroupsEmpty;
+
+  /// No description provided for @hostGroupsHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Use / for nested groups, e.g. Production/Web.'**
+  String get hostGroupsHelper;
+
+  /// No description provided for @hostGroupsBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Subgroups · counts include descendant hosts'**
+  String get hostGroupsBrowse;
+
+  /// No description provided for @workspaceHostTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get workspaceHostTags;
+
+  /// No description provided for @hostTagsHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate tags with commas. Select multiple tags to match all. Up to 20 tags, 40 characters each.'**
+  String get hostTagsHelper;
+
+  /// No description provided for @hostTagsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Use up to 20 tags, 40 characters each, without commas or control characters inside a tag.'**
+  String get hostTagsInvalid;
+
+  /// No description provided for @hostTagsChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an existing tag'**
+  String get hostTagsChoose;
+
+  /// No description provided for @hostTagsNoExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'No existing tags'**
+  String get hostTagsNoExisting;
+
+  /// No description provided for @hostTagsFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Match all selected tags'**
+  String get hostTagsFilterHint;
+
+  /// No description provided for @hostClearFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get hostClearFilters;
 
   /// No description provided for @workspaceSectionConnection.
   ///

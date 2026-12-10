@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,8 @@ import 'package:salp/l10n/localization.dart';
 import 'package:salp/core/host.dart';
 import 'package:salp/core/master_password.dart';
 import 'package:salp/core/repository.dart';
+import 'package:salp/core/known_hosts_import.dart';
+import 'package:salp/core/platform_files.dart';
 import 'package:salp/ui/known_hosts_page.dart';
 
 import 'support/selected_key_file.dart';
@@ -35,6 +38,200 @@ Widget page(Repository repository) => MaterialApp(
 );
 
 void main() {
+  const blob =
+      'AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+  Repository exportRepo() {
+    final repo = Repository(Directory.systemTemp, Uint8List(32));
+    for (final entry in KnownHostsImport.parse(
+      'alpha.test ssh-ed25519 $blob\nbeta.test ssh-ed25519 $blob',
+    ).entries) {
+      repo.knownHosts[entry.endpoint] = entry.pin;
+      repo.knownHostKeys[entry.endpoint] = entry.publicKey;
+    }
+    repo.knownHosts['[legacy.test]:22'] = 'ssh-ed25519 SHA256:legacy';
+    addTearDown(() => PlatformFiles.saveFileOverrideForTesting = null);
+    return repo;
+  }
+
+  testWidgets(
+    'export previews filtered results and writes reimportable public keys only',
+    (tester) async {
+      final repo = exportRepo();
+      String? exported;
+      PlatformFiles.saveFileOverrideForTesting =
+          ({required fileName, required bytes, required mimeType}) async {
+            expect(fileName, 'known_hosts');
+            expect(mimeType, 'text/plain');
+            exported = utf8.decode(bytes);
+            return Uri.file('/known_hosts');
+          };
+      await tester.pumpWidget(page(repo));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('known-hosts-search')),
+        'alpha',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('known-hosts-export')));
+      await tester.pumpAndSettle();
+      expect(find.text('将导出 1 条公钥，跳过 0 条记录。'), findsOneWidget);
+      expect(exported, isNull);
+      await tester.tap(find.byKey(const Key('known-export-save')));
+      await tester.pumpAndSettle();
+      final parsed = KnownHostsImport.parse(exported!);
+      expect(parsed.issues, isEmpty);
+      expect(parsed.entries.single.endpoint, '[alpha.test]:22');
+      expect(parsed.entries.single.publicKey, 'ssh-ed25519 $blob');
+      expect(repo.knownHosts.length, 3);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'single-host export and legacy-only preview never export unrelated or missing keys',
+    (tester) async {
+      final repo = exportRepo();
+      var saves = 0;
+      PlatformFiles.saveFileOverrideForTesting =
+          ({required fileName, required bytes, required mimeType}) async {
+            saves++;
+            expect(
+              KnownHostsImport.parse(utf8.decode(bytes))
+                  .entries
+                  .single
+                  .endpoint,
+              '[beta.test]:22',
+            );
+            return Uri.file('/known_hosts');
+          };
+      await tester.pumpWidget(page(repo));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('known-host-card-[beta.test]:22')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('known-host-export')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('known-export-save')));
+      await tester.pumpAndSettle();
+      expect(saves, 1);
+      await tester.tap(find.byKey(const Key('known-host-details-close')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('known-hosts-search')),
+        'legacy',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('known-hosts-export')));
+      await tester.pumpAndSettle();
+      expect(find.text('将导出 0 条公钥，跳过 1 条记录。'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('known-export-save')))
+            .onPressed,
+        isNull,
+      );
+      expect(saves, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'export checks sensitive authorization and stale trust before handing bytes to save',
+    (tester) async {
+      final repo = exportRepo();
+      repo.masterPassword = await tester.runAsync(
+        () => MasterPassword.create('export-password'),
+      );
+      var saves = 0;
+      PlatformFiles.saveFileOverrideForTesting =
+          ({required fileName, required bytes, required mimeType}) async {
+            saves++;
+            return null;
+          };
+      await tester.pumpWidget(page(repo));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('known-hosts-export')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('known-export-dialog')), findsNothing);
+      await tester.tap(find.widgetWithText(TextButton, '取消'));
+      await tester.pumpAndSettle();
+      expect(saves, 0);
+      await tester.tap(find.byKey(const Key('known-hosts-export')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'export-password');
+      await tester.tap(find.widgetWithText(FilledButton, '确定'));
+      await pumpCommitted(
+        tester,
+        () =>
+            find.byKey(const Key('known-export-dialog')).evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+      repo.knownHosts.remove('[alpha.test]:22');
+      await tester.tap(find.byKey(const Key('known-export-save')));
+      await tester.pumpAndSettle();
+      expect(saves, 0);
+      expect(find.text('无法导出 known_hosts。请重新验证授权并重试。'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'lock epoch and protection changes invalidate an open export preview',
+    (tester) async {
+      for (final lock in [true, false]) {
+        final repo = exportRepo();
+        var saves = 0;
+        PlatformFiles.saveFileOverrideForTesting =
+            ({required fileName, required bytes, required mimeType}) async {
+              saves++;
+              return null;
+            };
+        await tester.pumpWidget(page(repo));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('known-hosts-export')));
+        await tester.pumpAndSettle();
+        if (lock) {
+          repo.epoch++;
+          repo.locked = true;
+        } else {
+          repo.masterPassword = {'changed': 'protection'};
+        }
+        await tester.tap(find.byKey(const Key('known-export-save')));
+        await tester.pumpAndSettle();
+        expect(saves, 0);
+        expect(find.text('无法导出 known_hosts。请重新验证授权并重试。'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
+    },
+  );
+
+  testWidgets('save cancellation is silent and save failure preserves trust', (
+    tester,
+  ) async {
+    final repo = exportRepo();
+    var fail = false;
+    PlatformFiles.saveFileOverrideForTesting =
+        ({required fileName, required bytes, required mimeType}) async {
+          if (fail) throw StateError('write failed');
+          return null;
+        };
+    await tester.pumpWidget(page(repo));
+    await tester.pumpAndSettle();
+    for (final failure in [false, true]) {
+      fail = failure;
+      await tester.tap(find.byKey(const Key('known-hosts-export')));
+      await tester.pumpAndSettle();
+      expect(find.text('将导出 2 条公钥，跳过 1 条记录。'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('known-export-save')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('无法导出 known_hosts。请重新验证授权并重试。'),
+        failure ? findsOneWidget : findsNothing,
+      );
+    }
+    expect(repo.knownHosts.length, 3);
+    expect(repo.knownHostKeys.length, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'preview chooses a single key per endpoint and confirms replacement',
     (tester) async {

@@ -417,6 +417,10 @@ class SSHClient {
   /// completes with an error if the client could not authenticate.
   Future<void> get authenticated => _authenticated.future;
 
+  /// The verified server public key, copied from the completed key exchange.
+  /// Null before approval or if host-key signature verification was disabled.
+  Uint8List? get verifiedHostKey => _transport.verifiedHostKey;
+
   /// Identification string sent by the other side. For example,
   /// "SSH-2.0-OpenSSH_7.4p1". May be null if the handshake has not yet
   /// completed.

@@ -158,7 +158,12 @@ class _LogsViewState extends State<_LogsView> {
     });
     try {
       widget.repository.checkAuthority(authority);
-      final rows = await SessionLog.read(entry.file, widget.repository.key);
+      final events = await SessionLog.read(
+        entry.file,
+        widget.repository.key,
+        includeEvents: true,
+      );
+      final rows = events.where((row) => row['event'] != 'resize').toList();
       widget.repository.checkAuthority(authority);
       if (mounted) {
         setState(() {
@@ -169,7 +174,7 @@ class _LogsViewState extends State<_LogsView> {
               : readableLogText(rows.map((r) => r['text'] as String));
           rawView = false;
           replayView = false;
-          replay = widget.audit ? null : LogReplay.parse(rows);
+          replay = widget.audit ? null : LogReplay.parse(events);
         });
       }
     } catch (_) {
@@ -593,6 +598,7 @@ class _LogsViewState extends State<_LogsView> {
                 ? LogReplayView(
                     key: ValueKey(opened!.file.path),
                     replay: replay,
+                    appearance: widget.repository.appearance.value,
                     checkAuthority: () =>
                         widget.repository.checkAuthority(authority),
                   )

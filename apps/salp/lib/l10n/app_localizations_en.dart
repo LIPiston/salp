@@ -3700,7 +3700,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolsLogsReplayNote =>
-      'Text by record time · 120 columns · Last 10,000 screen lines · Original viewport not recorded';
+      'ANSI colors and recorded size · Legacy logs: 120 × 40 · Last 10,000 screen lines';
 
   @override
   String get toolsLogsReplayUnavailable =>
@@ -3992,6 +3992,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get knownImport => 'Import known_hosts';
+
+  @override
+  String get knownExport => 'Export known_hosts';
+
+  @override
+  String get knownExportFiltered => 'Export results';
+
+  @override
+  String get knownExportAll => 'All known hosts on this device';
+
+  @override
+  String knownExportQuery(String query) {
+    return 'Search results for “$query”';
+  }
+
+  @override
+  String knownExportSummary(int count, int skipped) {
+    return 'Public keys to export: $count. Records skipped: $skipped.';
+  }
+
+  @override
+  String get knownExportNote =>
+      'The OpenSSH file contains readable hostnames, ports and public keys. Store it somewhere you trust.';
+
+  @override
+  String get knownExportMissing =>
+      'Skipped records have no public key matching their trusted fingerprint. Reconnect and verify the host, or import its verified known_hosts entry, then try again.';
+
+  @override
+  String get knownExportSave => 'Save file';
+
+  @override
+  String knownExportDone(int count) {
+    return 'Exported $count known hosts';
+  }
+
+  @override
+  String get knownExportFailed =>
+      'Could not export known_hosts. Verify authorization again and retry.';
 
   @override
   String get knownImportPreview => 'Import preview';
@@ -5268,6 +5307,78 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workspaceFieldGroup => 'Group';
+
+  @override
+  String get hostGroupsNew => 'New group';
+
+  @override
+  String get hostGroupsEdit => 'Rename or move group';
+
+  @override
+  String get hostGroupsName => 'Group name';
+
+  @override
+  String get hostGroupsParent => 'Parent group';
+
+  @override
+  String get hostGroupsRoot => 'Top level';
+
+  @override
+  String get hostGroupsEffect =>
+      'Subgroups and their hosts move together. Open sessions stay connected.';
+
+  @override
+  String get hostGroupsInvalid =>
+      'Enter a name without /, control characters, leading or trailing spaces, . or ..; choose a parent for nesting.';
+
+  @override
+  String get hostGroupsExists =>
+      'A group already exists at that path. Choose another name or parent.';
+
+  @override
+  String get hostGroupsCycle =>
+      'A group cannot move into itself or one of its subgroups.';
+
+  @override
+  String get hostGroupsChanged =>
+      'The group changed. Reopen its management form and try again.';
+
+  @override
+  String get hostGroupsSaveFailed =>
+      'Could not save the group. Your input and previous groups are kept; try again.';
+
+  @override
+  String get hostGroupsEmpty => 'This group has no hosts yet';
+
+  @override
+  String get hostGroupsHelper =>
+      'Use / for nested groups, e.g. Production/Web.';
+
+  @override
+  String get hostGroupsBrowse => 'Subgroups · counts include descendant hosts';
+
+  @override
+  String get workspaceHostTags => 'Tags';
+
+  @override
+  String get hostTagsHelper =>
+      'Separate tags with commas. Select multiple tags to match all. Up to 20 tags, 40 characters each.';
+
+  @override
+  String get hostTagsInvalid =>
+      'Use up to 20 tags, 40 characters each, without commas or control characters inside a tag.';
+
+  @override
+  String get hostTagsChoose => 'Choose an existing tag';
+
+  @override
+  String get hostTagsNoExisting => 'No existing tags';
+
+  @override
+  String get hostTagsFilterHint => 'Match all selected tags';
+
+  @override
+  String get hostClearFilters => 'Clear filters';
 
   @override
   String get workspaceSectionConnection => 'Connection';

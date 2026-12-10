@@ -254,6 +254,13 @@ class SSHTransport {
   /// [_verifiedHostkeyFingerprint] on rekey.
   SSHHostkeyType? _verifiedHostkeyType;
 
+  Uint8List? _verifiedHostkey;
+
+  /// A defensive copy of the server's verified SSH public-key wire blob.
+  /// Null before approval or when signature verification was disabled.
+  Uint8List? get verifiedHostKey =>
+      _verifiedHostkey == null ? null : Uint8List.fromList(_verifiedHostkey!);
+
   /// Shared secret derived from the key exchange process. Kept to derive the
   /// cipher IV, cipher key and MAC key.
   BigInt? _sharedSecret;
@@ -1929,6 +1936,9 @@ class SSHTransport {
     _hostkeyVerified = true;
     _verifiedHostkeyFingerprint = fingerprint;
     _verifiedHostkeyType = _hostkeyType;
+    if (!disableHostkeyVerification) {
+      _verifiedHostkey = Uint8List.fromList(hostkey);
+    }
     _sendNewKeys();
     _applyLocalKeys();
     onReady?.call();

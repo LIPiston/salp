@@ -17,11 +17,13 @@ void main() {
     () {
       late SftpSession files;
       late Directory root;
+      late Directory vault;
       setUp(() async {
         final config = jsonDecode(
           await File('$fixture/public.json').readAsString(),
         ) as Map;
         root = await Directory(fixture!).createTemp('browser-');
+        vault = await Directory(fixture).createTemp('browser-vault-');
         await Directory('${root.path}/子目录').create();
         await File('${root.path}/readme.txt').writeAsString('test');
         final host = Host(
@@ -31,10 +33,7 @@ void main() {
           port: config['port'] as int,
           username: config['username'] as String,
         );
-        final repo = Repository(
-          Directory('$fixture/repository'),
-          Uint8List(32),
-        );
+        final repo = Repository(vault, Uint8List(32));
         repo.credentials[host.id] = Credential(
           privateKey: await File('$fixture/client_key').readAsString(),
         );
@@ -46,6 +45,7 @@ void main() {
       tearDown(() async {
         await files.close();
         await root.delete(recursive: true);
+        await vault.delete(recursive: true);
       });
 
       test(

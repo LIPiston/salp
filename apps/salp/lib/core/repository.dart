@@ -12,10 +12,12 @@ import 'duplicate_launch.dart';
 import 'forwarding_rule.dart';
 import 'file_association.dart';
 import 'known_hosts_import.dart';
+import 'host_keys.dart';
 import 'ssh_key.dart';
 import 'system_fonts.dart';
 import 'recent_connections.dart';
 import 'host.dart';
+import 'host_groups.dart';
 import 'log_policy.dart';
 import 'master_password.dart';
 import 'mcp_mode.dart';
@@ -31,10 +33,12 @@ class Repository {
   final Directory directory;
   final Uint8List key;
   final hosts = <Host>[];
+  final hostGroups = <String>{};
   final recentConnections = <RecentConnection>[];
   final revision = ValueNotifier(0);
   final credentials = <String, Credential>{};
   final knownHosts = <String, String>{};
+  final knownHostKeys = <String, String>{};
   final snippets = <String, String>{};
   final serialProfiles = <String, Map<String, dynamic>>{};
   // Listener ports are device-local. Save configuration, never running state;
@@ -158,9 +162,11 @@ class Repository {
     'version': 1,
     'logPolicy': logPolicy.toJson(),
     'hosts': hosts.map((h) => h.toJson()).toList(),
+    'hostGroups': hostGroups.toList()..sort(),
     'recentConnections': recentConnections.map((r) => r.toJson()).toList(),
     'credentials': credentials.map((k, v) => MapEntry(k, v.toJson())),
     'knownHosts': knownHosts,
+    'knownHostKeys': knownHostKeys,
     'snippets': snippets,
     'serialProfiles': serialProfiles,
     'forwardingRules': forwardingRules.map((rule) => rule.toJson()).toList(),
@@ -194,6 +200,13 @@ class Repository {
   };
 
   void _restore(Map<String, dynamic> data) {
+    final groups = List<String>.from(data['hostGroups'] as List? ?? []);
+    for (final path in groups) {
+      HostGroups.validatePath(path);
+    }
+    hostGroups
+      ..clear()
+      ..addAll(groups);
     hosts
       ..clear()
       ..addAll(
@@ -222,6 +235,9 @@ class Repository {
     knownHosts
       ..clear()
       ..addAll(Map<String, String>.from(data['knownHosts'] as Map));
+    knownHostKeys
+      ..clear()
+      ..addAll(Map<String, String>.from(data['knownHostKeys'] as Map? ?? {}));
     snippets
       ..clear()
       ..addAll(Map<String, String>.from(data['snippets'] as Map? ?? {}));
@@ -504,7 +520,10 @@ class Repository {
     required int expectedEpoch,
     required void Function() authorize,
   }) => update(
-    (draft) => draft.knownHosts.remove(endpoint),
+    (draft) {
+      draft.knownHosts.remove(endpoint);
+      draft.knownHostKeys.remove(endpoint);
+    },
     authority: expectedEpoch,
     authorize: authorize,
   );
@@ -533,11 +552,49 @@ class Repository {
             throw LocalizedStateError((l10n) => l10n.knownImportChanged);
           }
           draft.knownHosts[entry.endpoint] = entry.pin;
+          draft.knownHostKeys[entry.endpoint] = entry.publicKey;
         }
       },
       authority: expectedEpoch,
       authorize: authorize,
     );
+  }
+
+  KnownHostsExport exportKnownHosts(
+    Iterable<String> endpoints, {
+    required void Function() authorize,
+  }) {
+    checkAuthority(epoch);
+    authorize();
+    return KnownHostsExport.create(endpoints, knownHosts, knownHostKeys);
+  }
+
+  /// Cache a verified public key only while it still matches device-local trust.
+  /// This never grants trust or changes the pinned fingerprint.
+  Future<bool> rememberKnownHostKey(
+    KnownHostPin entry, {
+    required int expectedEpoch,
+    required void Function() authorize,
+  }) async {
+    checkAuthority(expectedEpoch);
+    authorize();
+    bool matches(Repository repo) =>
+        HostKeyPolicy(repo.knownHosts)
+            .matches(entry.endpoint, entry.algorithm, entry.fingerprint);
+    if (!matches(this)) return false;
+    if (knownHostKeys[entry.endpoint] == entry.publicKey) return true;
+    var remembered = false;
+    await update(
+      (draft) {
+        if (matches(draft)) {
+          draft.knownHostKeys[entry.endpoint] = entry.publicKey;
+          remembered = true;
+        }
+      },
+      authority: expectedEpoch,
+      authorize: authorize,
+    );
+    return remembered;
   }
 
   Future<void> setSensitiveAuthentication(
@@ -775,7 +832,57 @@ class Repository {
     authority: authority,
   );
 
+  Future<void> createHostGroup(String path, int authority) => update((draft) {
+    HostGroups.validatePath(path);
+    final groups = HostGroups(draft.hosts, paths: draft.hostGroups);
+    if (groups.paths.contains(path)) {
+      throw LocalizedStateError((l10n) => l10n.hostGroupsExists);
+    }
+    draft.hostGroups.addAll(HostGroups.ancestors(path));
+  }, authority: authority);
+
+  /// Publishes the renamed/moved subtree and its hosts in one vault transaction.
+  Future<void> relocateHostGroup(
+    String source,
+    String destination,
+    int authority,
+  ) => update((draft) {
+    HostGroups.validatePath(destination);
+    final paths = HostGroups(draft.hosts, paths: draft.hostGroups).paths;
+    if (source.isEmpty || !paths.contains(source)) {
+      throw LocalizedStateError((l10n) => l10n.hostGroupsChanged);
+    }
+    if (source == destination) return;
+    if (HostGroups.includes(source, destination)) {
+      throw LocalizedStateError((l10n) => l10n.hostGroupsCycle);
+    }
+    if (paths.contains(destination)) {
+      throw LocalizedStateError((l10n) => l10n.hostGroupsExists);
+    }
+    String moved(String path) => '$destination${path.substring(source.length)}';
+    final descendants = paths
+        .where((path) => HostGroups.includes(source, path))
+        .toList();
+    draft.hostGroups.addAll(
+      HostGroups.ancestors(source).where(HostGroups.isValidPath),
+    );
+    draft.hostGroups.removeWhere((path) => HostGroups.includes(source, path));
+    for (final path in descendants) {
+      draft.hostGroups.addAll(HostGroups.ancestors(moved(path)));
+    }
+    for (var i = 0; i < draft.hosts.length; i++) {
+      final host = draft.hosts[i];
+      if (HostGroups.includes(source, host.group)) {
+        draft.hosts[i] = Host.fromJson({
+          ...host.toJson(),
+          'group': moved(host.group),
+        });
+      }
+    }
+  }, authority: authority);
+
   Map<String, dynamic> syncEntries() => {
+    for (final path in hostGroups) 'group:$path': {'path': path},
     for (final key in sshKeys) 'key:${key.id}': {'sshKey': key.toJson()},
     for (final host in hosts)
       'host:${host.id}': {
@@ -816,6 +923,14 @@ class Repository {
         if (entry.key != 'key:${key.id}' || !keys.add(key.id)) {
           throw LocalizedFormatException((l10n) => l10n.keyLibraryInvalid);
         }
+      } else if (entry.key.startsWith('group:')) {
+        final value = entry.value;
+        if (value is! Map ||
+            value['path'] is! String ||
+            entry.key != 'group:${value['path']}') {
+          throw LocalizedFormatException((l10n) => l10n.hostGroupsInvalid);
+        }
+        HostGroups.validatePath(value['path'] as String);
       } else if (!entry.key.startsWith('snippet:') || entry.value is! String) {
         throw LocalizedFormatException((l10n) => l10n.repoUnknownSyncEntry);
       }
@@ -829,6 +944,7 @@ class Repository {
   }
 
   void _replaceSyncEntries(Map<String, dynamic> entries) {
+    hostGroups.clear();
     hosts.clear();
     credentials.clear();
     snippets.clear();
@@ -850,6 +966,8 @@ class Repository {
             Map<String, dynamic>.from(value['sshKey'] as Map),
           ),
         );
+      } else if (entry.key.startsWith('group:')) {
+        hostGroups.add((entry.value as Map)['path'] as String);
       } else {
         snippets[entry.key.substring('snippet:'.length)] =
             entry.value as String;

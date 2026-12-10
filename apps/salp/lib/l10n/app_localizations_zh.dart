@@ -3384,7 +3384,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toolsLogsReplay => '时间回放';
 
   @override
-  String get toolsLogsReplayNote => '按记录时间回放文本 · 120列 · 最近10,000屏幕行 · 未录制原窗口尺寸';
+  String get toolsLogsReplayNote =>
+      '回放 ANSI 颜色与记录尺寸 · 旧日志使用 120 × 40 · 最近10,000屏幕行';
 
   @override
   String get toolsLogsReplayUnavailable => '日志为空或缺少有效时间戳，请使用可读文本或原始记录。';
@@ -3644,6 +3645,43 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get knownImport => '导入 known_hosts';
+
+  @override
+  String get knownExport => '导出 known_hosts';
+
+  @override
+  String get knownExportFiltered => '导出筛选结果';
+
+  @override
+  String get knownExportAll => '本机全部已知主机';
+
+  @override
+  String knownExportQuery(String query) {
+    return '“$query”的筛选结果';
+  }
+
+  @override
+  String knownExportSummary(int count, int skipped) {
+    return '将导出 $count 条公钥，跳过 $skipped 条记录。';
+  }
+
+  @override
+  String get knownExportNote => 'OpenSSH 文件包含明文主机名、端口和公钥，请保存到可信的位置。';
+
+  @override
+  String get knownExportMissing =>
+      '跳过的记录缺少与受信指纹匹配的公钥。请重新连接并验证主机，或导入已核验的 known_hosts 记录后重试。';
+
+  @override
+  String get knownExportSave => '保存文件';
+
+  @override
+  String knownExportDone(int count) {
+    return '已导出 $count 条已知主机';
+  }
+
+  @override
+  String get knownExportFailed => '无法导出 known_hosts。请重新验证授权并重试。';
 
   @override
   String get knownImportPreview => '导入预览';
@@ -4832,6 +4870,69 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get workspaceFieldGroup => '分组';
+
+  @override
+  String get hostGroupsNew => '新建分组';
+
+  @override
+  String get hostGroupsEdit => '重命名或移动分组';
+
+  @override
+  String get hostGroupsName => '分组名称';
+
+  @override
+  String get hostGroupsParent => '上级分组';
+
+  @override
+  String get hostGroupsRoot => '顶层分组';
+
+  @override
+  String get hostGroupsEffect => '下级分组与主机将一起移动，已打开的会话保持连接。';
+
+  @override
+  String get hostGroupsInvalid => '名称不能包含 /、控制字符、首尾空格，也不能为 . 或 ..；嵌套层级请选择上级分组。';
+
+  @override
+  String get hostGroupsExists => '目标路径已有分组，请选择其他名称或上级分组。';
+
+  @override
+  String get hostGroupsCycle => '不能将分组移入自身或其下级分组。';
+
+  @override
+  String get hostGroupsChanged => '分组已发生变化，请重新打开管理表单后重试。';
+
+  @override
+  String get hostGroupsSaveFailed => '分组保存失败，已保留输入和原有分组，请重试。';
+
+  @override
+  String get hostGroupsEmpty => '此分组还没有主机';
+
+  @override
+  String get hostGroupsHelper => '用 / 创建层级，例如 生产/Web。';
+
+  @override
+  String get hostGroupsBrowse => '子分组 · 数量包含所有下级主机';
+
+  @override
+  String get workspaceHostTags => '标签';
+
+  @override
+  String get hostTagsHelper => '用逗号分隔，最多20个标签，每个40字。筛选时同时匹配所选标签。';
+
+  @override
+  String get hostTagsInvalid => '最多20个标签，每个40字；标签内不能包含逗号或控制字符。';
+
+  @override
+  String get hostTagsChoose => '选择已有标签';
+
+  @override
+  String get hostTagsNoExisting => '暂无已有标签';
+
+  @override
+  String get hostTagsFilterHint => '同时匹配所选标签';
+
+  @override
+  String get hostClearFilters => '清除筛选';
 
   @override
   String get workspaceSectionConnection => '连接';

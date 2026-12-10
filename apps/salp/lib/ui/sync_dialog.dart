@@ -378,6 +378,9 @@ class SyncPanelState extends State<SyncPanel> {
       final key = value['sshKey'] as Map;
       return '${l10n.keyLibrarySaved}: ${key['name']} · ${key['algorithm']}';
     }
+    if (value is Map && value['path'] is String) {
+      return '${l10n.workspaceFieldGroup}: ${value['path']}';
+    }
     return l10n.auxSyncSnippetHidden;
   }
 

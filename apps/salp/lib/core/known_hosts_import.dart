@@ -4,12 +4,75 @@ import 'dart:typed_data';
 
 import 'package:pointycastle/digests/sha256.dart';
 
+import 'host_keys.dart';
+
 /// A literal endpoint and its validated OpenSSH public-key fingerprint.
-/// Public key blobs are discarded after hashing; trust remains device-local.
+/// Public keys and trust remain device-local, inside the encrypted vault.
 class KnownHostPin {
-  const KnownHostPin._(this.endpoint, this.algorithm, this.fingerprint);
-  final String endpoint, algorithm, fingerprint;
+  const KnownHostPin._(
+    this.endpoint,
+    this.algorithm,
+    this.fingerprint,
+    this.blob,
+  );
+  final String endpoint, algorithm, fingerprint, blob;
   String get pin => '$algorithm $fingerprint';
+  String get publicKey => '$algorithm $blob';
+
+  factory KnownHostPin.fromKey(String endpoint, Uint8List bytes) {
+    if (bytes.length < 4 || bytes.length > KnownHostsImport.maxBytes) {
+      throw const FormatException('invalid host public key');
+    }
+    final length = ByteData.sublistView(bytes, 0, 4).getUint32(0);
+    if (length > bytes.length - 4) throw const FormatException();
+    final algorithm = utf8.decode(bytes.sublist(4, 4 + length));
+    KnownHostsImport._validateBlob(algorithm, bytes);
+    return KnownHostPin._(
+      KnownHostsImport._endpoint(endpoint),
+      algorithm,
+      'SHA256:${base64.encode(SHA256Digest().process(bytes)).replaceAll('=', '')}',
+      base64.encode(bytes),
+    );
+  }
+}
+
+class KnownHostsExport {
+  const KnownHostsExport._(this.text, this.count, this.skipped);
+  final String text;
+  final int count, skipped;
+
+  factory KnownHostsExport.create(
+    Iterable<String> endpoints,
+    Map<String, String> trusted,
+    Map<String, String> publicKeys,
+  ) {
+    final selected = endpoints.toSet().toList()..sort();
+    final policy = HostKeyPolicy(trusted);
+    final lines = <String>[];
+    var skipped = 0;
+    var size = 0;
+    for (final endpoint in selected) {
+      try {
+        final parts = publicKeys[endpoint]?.split(' ');
+        if (parts == null || parts.length != 2) throw const FormatException();
+        final key = KnownHostPin.fromKey(endpoint, base64.decode(parts[1]));
+        if (key.endpoint != endpoint ||
+            key.algorithm != parts[0] ||
+            !policy.matches(endpoint, key.algorithm, key.fingerprint)) {
+          throw const FormatException();
+        }
+        final line = '$endpoint ${key.publicKey}\n';
+        size += utf8.encode(line).length;
+        lines.add(line);
+      } on FormatException {
+        skipped++;
+      }
+    }
+    if (size > KnownHostsImport.maxBytes || lines.length > 10000) {
+      throw const FormatException('known_hosts export exceeds import limits');
+    }
+    return KnownHostsExport._(lines.join(), lines.length, skipped);
+  }
 }
 
 enum KnownHostsSkip { comment, pattern, marker, invalid, duplicate }
@@ -84,7 +147,12 @@ class KnownHostsImport {
         final fingerprint =
             'SHA256:${base64.encode(SHA256Digest().process(bytes)).replaceAll('=', '')}';
         for (final endpoint in endpoints) {
-          final entry = KnownHostPin._(endpoint, parts[1], fingerprint);
+          final entry = KnownHostPin._(
+            endpoint,
+            parts[1],
+            fingerprint,
+            base64.encode(bytes),
+          );
           if (seen.add('$endpoint ${entry.pin}')) {
             entries.add(entry);
           } else {
@@ -122,7 +190,6 @@ class KnownHostsImport {
         port > 65535 ||
         !RegExp(r'^[A-Za-z0-9_.:%-]+$').hasMatch(host) ||
         host.startsWith('.') ||
-        host.endsWith('.') ||
         host.startsWith('-')) {
       throw const FormatException();
     }

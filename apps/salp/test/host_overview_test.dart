@@ -44,6 +44,170 @@ Future<Repository> showWorkbench(
 }
 
 void main() {
+  for (final width in [390.0, 1280.0]) {
+    testWidgets(
+      'nested groups browse descendants with tags and search at $width',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        var opens = 0;
+        var selected = 0;
+        await tester.pumpWidget(
+          localizedTestApp(
+            home: Scaffold(
+              body: HostOverview(
+                hosts: [
+                  Host(
+                    id: 'api',
+                    name: 'API',
+                    address: 'api.test',
+                    group: '生产/Web/API',
+                    tags: ['web'],
+                  ),
+                  Host(
+                    id: 'db',
+                    name: 'DB',
+                    address: 'db.test',
+                    group: '生产/数据库',
+                    tags: ['database'],
+                  ),
+                  Host(
+                    id: 'direct',
+                    name: 'Direct',
+                    address: 'direct.test',
+                    group: '生产',
+                  ),
+                  Host(
+                    id: 'other',
+                    name: 'Other',
+                    address: 'other.test',
+                    group: '生产备份/Web',
+                    tags: ['web'],
+                  ),
+                  Host(id: 'old', name: 'Old', address: 'old.test'),
+                ],
+                selectedId: null,
+                onSelect: (_) => selected++,
+                onOpen: (_) => opens++,
+                onCreate: () {},
+                onImport: () {},
+                menuBuilder: (_) => const SizedBox(width: 36),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        Future<void> tap(String key) async {
+          await tester.ensureVisible(find.byKey(Key(key)));
+          await tester.tap(find.byKey(Key(key)));
+          await tester.pumpAndSettle();
+        }
+
+        await tap('host-group-生产');
+        expect(find.byKey(const Key('host-card-api')), findsOneWidget);
+        expect(find.byKey(const Key('host-card-db')), findsOneWidget);
+        expect(find.byKey(const Key('host-card-direct')), findsOneWidget);
+        expect(find.byKey(const Key('host-card-other')), findsNothing);
+        expect(find.byKey(const Key('host-card-old')), findsNothing);
+        await tap('host-group-生产/Web');
+        expect(find.byKey(const Key('host-group-生产/Web/API')), findsOneWidget);
+        expect(find.byKey(const Key('host-card-api')), findsOneWidget);
+        expect(find.byKey(const Key('host-card-db')), findsNothing);
+        await tap('host-breadcrumb-生产');
+        await tap('host-tag-web');
+        expect(find.byKey(const Key('host-card-api')), findsOneWidget);
+        expect(find.byKey(const Key('host-card-db')), findsNothing);
+        await tester.enterText(
+          find.byKey(const Key('host-overview-search')),
+          'absent',
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('host-card-api')), findsNothing);
+        // Subgroup navigation remains available even when other filters have no match.
+        await tap('host-group-生产/Web');
+        await tap('host-clear-filters');
+        expect(find.byKey(const Key('host-card-api')), findsOneWidget);
+        expect(find.byKey(const Key('host-card-other')), findsNothing);
+        await tap('host-group-all');
+        await tap('host-group-');
+        expect(find.byKey(const Key('host-card-old')), findsOneWidget);
+        expect(find.byKey(const Key('host-card-api')), findsNothing);
+        await tap('host-group-all');
+        expect(find.byKey(const Key('host-card-api')), findsOneWidget);
+        expect(opens, 0);
+        expect(selected, 0);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
+  testWidgets(
+    'tags combine across groups with search and clear without connecting',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      Host tagged(String id, String group, List<String> tags) => Host.fromJson({
+        'id': id,
+        'name': id,
+        'address': '$id.test',
+        'port': 22,
+        'username': 'deploy',
+        'group': group,
+        'tags': tags,
+      });
+      var opens = 0;
+      await tester.pumpWidget(
+        localizedTestApp(
+          home: Scaffold(
+            body: HostOverview(
+              hosts: [
+                tagged('api', 'East', ['Production', 'web']),
+                tagged('db', 'West', ['production', 'database']),
+                tagged('dev', 'East', ['web']),
+              ],
+              selectedId: null,
+              onSelect: (_) {},
+              onOpen: (_) => opens++,
+              onCreate: () {},
+              onImport: () {},
+              menuBuilder: (_) => const SizedBox(width: 36),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('host-tag-production')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('host-card-api')), findsOneWidget);
+      expect(find.byKey(const Key('host-card-db')), findsOneWidget);
+      expect(find.byKey(const Key('host-card-dev')), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('host-tag-web')));
+      await tester.tap(find.byKey(const Key('host-tag-web')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('host-card-api')), findsOneWidget);
+      expect(find.byKey(const Key('host-card-db')), findsNothing);
+      await tester.enterText(
+        find.byKey(const Key('host-overview-search')),
+        'missing',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('host-card-api')), findsNothing);
+      await tester.tap(find.byKey(const Key('host-clear-filters')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('host-card-api')), findsOneWidget);
+      expect(find.byKey(const Key('host-card-db')), findsOneWidget);
+      expect(find.byKey(const Key('host-card-dev')), findsOneWidget);
+      expect(opens, 0);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('host page filters saved hosts by name, endpoint and group', (
     tester,
   ) async {
@@ -102,25 +266,24 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets(
-    'toolbar keeps settings and unavailable lock reachable',
-    (tester) async {
-      final repo = await showWorkbench(tester);
-      expect(find.byIcon(Icons.shield_outlined), findsNothing);
-      expect(find.byKey(const Key('library-nav')), findsOneWidget);
-      expect(find.byKey(const Key('library-nav-settings')), findsNothing);
-      expect(find.byKey(const Key('settings-open-button')), findsOneWidget);
-      expect(find.byTooltip('未设置主密码，无法锁定'), findsOneWidget);
-      final epoch = repo.epoch;
-      final dynamic state = tester.state(find.byType(Workbench));
-      state.lock();
-      await tester.pump();
-      expect(repo.locked, false);
-      expect(repo.epoch, epoch);
-      expect(find.byKey(const Key('library-tab')), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
+  testWidgets('toolbar keeps settings and unavailable lock reachable', (
+    tester,
+  ) async {
+    final repo = await showWorkbench(tester);
+    expect(find.byIcon(Icons.shield_outlined), findsNothing);
+    expect(find.byKey(const Key('library-nav')), findsOneWidget);
+    expect(find.byKey(const Key('library-nav-settings')), findsNothing);
+    expect(find.byKey(const Key('settings-open-button')), findsOneWidget);
+    expect(find.byTooltip('未设置主密码，无法锁定'), findsOneWidget);
+    final epoch = repo.epoch;
+    final dynamic state = tester.state(find.byType(Workbench));
+    state.lock();
+    await tester.pump();
+    expect(repo.locked, false);
+    expect(repo.epoch, epoch);
+    expect(find.byKey(const Key('library-tab')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   for (final reduced in [false, true]) {
     testWidgets(

@@ -91,6 +91,9 @@ class _SyncRestoreDialogState extends State<SyncRestoreDialog> {
       if (value is Map && value['sshKey'] is Map) {
         return '${l10n.keyLibrarySaved}: ${value['sshKey']['name']}';
       }
+      if (value is Map && value['path'] is String) {
+        return '${l10n.workspaceFieldGroup}: ${value['path']}';
+      }
       return l10n.auxRestoreSnippet(key.substring('snippet:'.length));
     }
 

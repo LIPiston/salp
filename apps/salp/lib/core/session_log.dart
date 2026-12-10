@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import '../l10n/localization.dart';
 import 'vault_cipher.dart';
 import 'log_policy.dart';
+import 'log_text.dart' show validLogSize;
 
 /// Connection-time values, kept inside the log encryption rather than a
 /// plaintext index. Older files simply have no session metadata.
@@ -75,6 +76,7 @@ class SessionLog {
   final _RegexRedactor? _redactor;
   bool limited = false, _closed = false;
   int _bytes = 0;
+  int? _columns, _rows;
   static final _active = <File>[];
   static final _budgets = <String, _LogBudget>{};
 
@@ -298,6 +300,18 @@ class SessionLog {
     return _writeRecord(_redactor?.add(text) ?? text, flush: flush);
   }
 
+  /// No redactor flush: a secret may still be split across network chunks.
+  bool resize(int columns, int rows) {
+    if (_closed || limited) return false;
+    if (!validLogSize(columns, rows) ||
+        (_columns == columns && _rows == rows)) {
+      return true;
+    }
+    _columns = columns;
+    _rows = rows;
+    return _writeRecord('', event: 'resize', flush: true);
+  }
+
   /// Emits any line-buffered text without closing the log. Used when a
   /// transport disconnects so redacted output is not left only in memory.
   void flush() {
@@ -305,14 +319,18 @@ class SessionLog {
     _writeRecord(_redactor?.add('', finalChunk: true) ?? '', flush: true);
   }
 
-  bool _writeRecord(String text, {bool flush = false}) {
-    if (text.isEmpty) return true;
+  bool _writeRecord(String text, {bool flush = false, String? event}) {
+    if (text.isEmpty && event == null) return true;
     final bytes = VaultCipher().seal(
       Uint8List.fromList(
         utf8.encode(
           jsonEncode({
             'at': DateTime.now().toUtc().toIso8601String(),
             'text': text,
+            'event': ?event,
+            // Each output is independently sized, including in rolled files.
+            if (_columns != null) 'columns': _columns,
+            if (_rows != null) 'rows': _rows,
           }),
         ),
       ),
@@ -403,8 +421,9 @@ class SessionLog {
 
   static Future<List<Map<String, dynamic>>> read(
     File file,
-    Uint8List key,
-  ) async {
+    Uint8List key, {
+    bool includeEvents = false,
+  }) async {
     if (await file.length() > maxFileBytes) {
       throw LocalizedFormatException((l10n) => l10n.storageSessionLogTooLarge);
     }
@@ -435,7 +454,10 @@ class SessionLog {
       final row = Map<String, dynamic>.from(
         jsonDecode(utf8.decode(clear)) as Map,
       );
-      if (row['type'] != 'session' || row['version'] != 1) rows.add(row);
+      if ((row['type'] != 'session' || row['version'] != 1) &&
+          (includeEvents || row['event'] != 'resize')) {
+        rows.add(row);
+      }
       offset += length;
     }
     return rows;

@@ -12,6 +12,7 @@ import 'app_theme.dart';
 import 'dialogs.dart';
 import 'forwarding_page.dart';
 import 'host_overview.dart';
+import 'host_group_dialog.dart';
 import 'key_inventory.dart';
 import 'known_hosts_page.dart';
 import 'logs_dialog.dart';
@@ -394,6 +395,18 @@ class HostLibraryState extends State<HostLibrary> {
 
   void _backFromDetail() => setState(() => _selectedHostId = null);
 
+  Future<String?> _manageGroup({String? path, String? parent}) async {
+    final edit = _edit;
+    if (edit != null) {
+      final outcome = await edit.key.currentState?.closeEmbedded() ??
+          HostEditorOutcome.discarded;
+      if (!mounted || outcome == HostEditorOutcome.cancelled) return null;
+      if (_edit == edit) setState(() => _edit = null);
+    }
+    if (!mounted || repo.locked) return null;
+    return showHostGroupDialog(context, repo, path: path, parent: parent);
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -534,6 +547,9 @@ class HostLibraryState extends State<HostLibrary> {
     final overview = HostOverview(
       key: _overviewKey,
       hosts: repo.hosts,
+      groupPaths: repo.hostGroups,
+      onCreateGroup: (parent) => _manageGroup(parent: parent),
+      onEditGroup: (path) => _manageGroup(path: path),
       selectedId: _selectedHostId,
       onSelect: _select,
       onOpen: widget.onConnect,

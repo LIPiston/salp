@@ -75,4 +75,23 @@ bad.example.test unsupported-algorithm $_ed25519Blob
       throwsFormatException,
     );
   });
+
+  test(
+    'absolute DNS endpoints preserve the resolver dot across export and import',
+    () {
+      final entry = KnownHostsImport.parse(
+        'localhost. ssh-ed25519 $_ed25519Blob',
+      ).entries.single;
+      final exported = KnownHostsExport.create(
+        [entry.endpoint],
+        {entry.endpoint: entry.pin},
+        {entry.endpoint: entry.publicKey},
+      );
+      expect(exported.skipped, 0);
+      expect(
+        KnownHostsImport.parse(exported.text).entries.single.endpoint,
+        '[localhost.]:22',
+      );
+    },
+  );
 }

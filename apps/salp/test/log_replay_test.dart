@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salp/core/log_replay.dart';
 import 'package:salp/core/log_text.dart';
+import 'package:xterm/xterm.dart';
 
 void main() {
   Map<String, dynamic> row(int milliseconds, String text) => {
@@ -9,6 +10,41 @@ void main() {
         .toIso8601String(),
     'text': text,
   };
+
+  test('seeking restores recorded dimensions, cursor edits and colors', () {
+    final replay = LogReplay.parse([
+      {...row(0, ''), 'event': 'resize', 'columns': 8, 'rows': 3},
+      row(0, '\x1b[31m12345678X'),
+      {...row(1000, ''), 'event': 'resize', 'columns': 12, 'rows': 4},
+      row(2000, '\x1b[2J\x1b[H\x1b[32mcomplete'),
+      {...row(3000, ''), 'event': 'resize', 'columns': 0, 'rows': 99999},
+    ])!;
+    replay.textAt(Duration.zero);
+    expect(replay.terminal.viewWidth, 8);
+    expect(replay.terminal.viewHeight, 3);
+    expect(replay.terminal.buffer.lines[1].getCodePoint(0), 'X'.codeUnitAt(0));
+    expect(
+      replay.terminal.buffer.lines[0].getForeground(0),
+      CellColor.named | 1,
+    );
+    expect(replay.textAt(const Duration(seconds: 3)), 'complete');
+    expect(replay.terminal.viewWidth, 12);
+    expect(replay.terminal.viewHeight, 4);
+    expect(
+      replay.terminal.buffer.lines[0].getForeground(0),
+      CellColor.named | 2,
+    );
+    replay.textAt(Duration.zero);
+    expect(replay.terminal.viewWidth, 8);
+    expect(
+      replay.terminal.buffer.lines[0].getForeground(0),
+      CellColor.named | 1,
+    );
+    final legacy = LogReplay.parse([row(0, 'legacy')])!;
+    expect(legacy.textAt(Duration.zero), 'legacy');
+    expect(legacy.terminal.viewWidth, 120);
+    expect(legacy.terminal.viewHeight, 40);
+  });
 
   test('timeline starts at first output and retains file order across clock rollback', () {
     final records = [

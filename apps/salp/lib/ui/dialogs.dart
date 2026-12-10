@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/bounded_read.dart';
 import '../core/host.dart';
+import '../core/host_groups.dart';
 import '../core/platform_files.dart';
 import '../core/repository.dart';
 import '../l10n/localization.dart';
@@ -290,6 +291,7 @@ class HostEditorState extends State<HostEditor> {
       port = TextEditingController(text: '22'),
       username = TextEditingController(text: 'root'),
       group = TextEditingController(),
+      tags = TextEditingController(),
       password = TextEditingController(),
       privateKey = TextEditingController(),
       passphrase = TextEditingController();
@@ -319,6 +321,7 @@ class HostEditorState extends State<HostEditor> {
     port.text,
     username.text,
     group.text,
+    tags.text,
     password.text,
     privateKey.text,
     passphrase.text,
@@ -370,6 +373,7 @@ class HostEditorState extends State<HostEditor> {
       port.text = '${host.port}';
       username.text = host.username;
       group.text = host.group;
+      tags.text = host.tags.join(', ');
       jumps = [...host.jumpIds];
       final c = widget.repository.credentials[host.id];
       useAgent = c?.useAgent ?? false;
@@ -393,6 +397,7 @@ class HostEditorState extends State<HostEditor> {
       port,
       username,
       group,
+      tags,
       password,
       privateKey,
       passphrase,
@@ -416,10 +421,8 @@ class HostEditorState extends State<HostEditor> {
     super.dispose();
   }
 
-  Future<void> save({bool connect = false}) => _save(
-    connect: connect,
-    close: !widget.embedded,
-  );
+  Future<void> save({bool connect = false}) =>
+      _save(connect: connect, close: !widget.embedded);
 
   Future<void> _save({required bool connect, required bool close}) async {
     final host = await _persist(connect: connect);
@@ -447,6 +450,12 @@ class HostEditorState extends State<HostEditor> {
     if ((protocol == Protocol.ssh || protocol == Protocol.mosh) &&
         username.text.trim().isEmpty) {
       fieldErrors[username] = l10n.hostEditorUsernameRequired;
+    }
+    List<String> hostTags = const [];
+    try {
+      hostTags = Host.parseTags(tags.text);
+    } on FormatException {
+      fieldErrors[tags] = l10n.hostTagsInvalid;
     }
     if (fieldErrors.isNotEmpty) {
       setState(() => error = null);
@@ -481,6 +490,7 @@ class HostEditorState extends State<HostEditor> {
         port: hostPort!,
         username: username.text.trim(),
         group: group.text.trim(),
+        tags: hostTags,
         jumpIds: List.of(jumps),
         protocol: protocol,
         probe: HostProbeSettings(
@@ -497,7 +507,9 @@ class HostEditorState extends State<HostEditor> {
           privateKey: keyId.isEmpty ? privateKey.text : '',
           passphrase: keyId.isEmpty ? passphrase.text : '',
           useAgent: useAgent,
-          keyId: protocol == Protocol.ssh || protocol == Protocol.mosh ? keyId : '',
+          keyId: protocol == Protocol.ssh || protocol == Protocol.mosh
+              ? keyId
+              : '',
         ),
       );
       return host;
@@ -631,7 +643,11 @@ class HostEditorState extends State<HostEditor> {
         key: fieldKeys.putIfAbsent(c, GlobalKey.new),
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
-          key: c == name ? const Key('host-editor-name') : null,
+          key: c == name
+              ? const Key('host-editor-name')
+              : c == tags
+              ? const Key('host-editor-tags')
+              : null,
           controller: c,
           obscureText: secret,
           enabled: !saving,
@@ -644,6 +660,12 @@ class HostEditorState extends State<HostEditor> {
           },
           decoration: InputDecoration(
             labelText: label,
+            helperText: c == tags
+                ? l10n.hostTagsHelper
+                : c == group
+                ? l10n.hostGroupsHelper
+                : null,
+            helperMaxLines: 3,
             errorText: fieldErrors[c],
             errorMaxLines: 3,
             visualDensity: VisualDensity.standard,
@@ -666,13 +688,10 @@ class HostEditorState extends State<HostEditor> {
                     icon: const Icon(Icons.expand_more),
                     onSelected: (value) => setState(() => group.text = value),
                     itemBuilder: (_) {
-                      final groups =
-                          widget.repository.hosts
-                              .map((host) => host.group)
-                              .where((value) => value.isNotEmpty)
-                              .toSet()
-                              .toList()
-                            ..sort();
+                      final groups = HostGroups(
+                        widget.repository.hosts,
+                        paths: widget.repository.hostGroups,
+                      ).paths.where((value) => value.isNotEmpty);
                       return [
                         PopupMenuItem(
                           value: '',
@@ -680,6 +699,47 @@ class HostEditorState extends State<HostEditor> {
                         ),
                         for (final value in groups)
                           PopupMenuItem(value: value, child: Text(value)),
+                      ];
+                    },
+                  )
+                : c == tags
+                ? PopupMenuButton<String>(
+                    tooltip: l10n.hostTagsChoose,
+                    enabled: !saving,
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.expand_more),
+                    onSelected: (value) {
+                      try {
+                        tags.text = Host.normalizeTags([
+                          ...Host.parseTags(tags.text),
+                          value,
+                        ]).join(', ');
+                        setState(() => fieldErrors.remove(tags));
+                      } on FormatException {
+                        setState(
+                          () => fieldErrors[tags] = l10n.hostTagsInvalid,
+                        );
+                      }
+                    },
+                    itemBuilder: (_) {
+                      final labels = <String, String>{};
+                      for (final host in widget.repository.hosts) {
+                        for (final tag in host.tags) {
+                          labels.putIfAbsent(tag.toLowerCase(), () => tag);
+                        }
+                      }
+                      final keys = labels.keys.toList()..sort();
+                      return [
+                        for (final key in keys)
+                          PopupMenuItem(
+                            value: labels[key],
+                            child: Text(labels[key]!),
+                          ),
+                        if (keys.isEmpty)
+                          PopupMenuItem(
+                            enabled: false,
+                            child: Text(l10n.hostTagsNoExisting),
+                          ),
                       ];
                     },
                   )
@@ -731,286 +791,311 @@ class HostEditorState extends State<HostEditor> {
   Widget _formContent(BuildContext context, double width) {
     final l10n = context.l10n;
     return Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (widget.duplicate)
-        Text(
-          l10n.hostEditorCopyNote(widget.host!.label),
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-      section(l10n.workspaceSectionConnection),
-      field(name, l10n.workspaceFieldName),
-      DropdownButtonFormField<Protocol>(
-        initialValue: protocol,
-        decoration: InputDecoration(labelText: l10n.workspaceFieldProtocol),
-        items: Protocol.values
-            .map(
-              (p) =>
-                  DropdownMenuItem(value: p, child: Text(p.name.toUpperCase())),
-            )
-            .toList(),
-        onChanged: saving
-            ? null
-            : (p) {
-                if (p != null) {
-                  setState(() {
-                    if (int.tryParse(port.text.trim()) == defaultPort(protocol)) {
-                      port.text = '${defaultPort(p)}';
-                      fieldErrors.remove(port);
-                    }
-                    protocol = p;
-                    fieldErrors.remove(username);
-                  });
-                }
-              },
-      ),
-      const SizedBox(height: 12),
-      pair(
-        field(address, l10n.workspaceFieldAddress),
-        field(port, l10n.workspaceFieldPort),
-        width: width,
-        firstFlex: 3,
-      ),
-      pair(
-        field(username, l10n.workspaceFieldUsername),
-        field(group, l10n.workspaceFieldGroup),
-        width: width,
-      ),
-      if (protocol == Protocol.ssh || protocol == Protocol.mosh) ...[
-        SwitchListTile(
-          key: const Key('host-probe-enabled'),
-          title: Text(l10n.workspaceProbeSetting),
-          subtitle: Text(l10n.hostEditorProbeSubtitle),
-          value: probeEnabled,
-          onChanged: saving ? null : (v) => setState(() => probeEnabled = v),
-        ),
-        if (probeEnabled) ...[
-          DropdownButtonFormField<int>(
-            initialValue: probeInterval,
-            decoration: InputDecoration(
-              labelText: l10n.hostEditorProbeInterval,
-            ),
-            items: HostProbeSettings.intervals
-                .map(
-                  (v) => DropdownMenuItem(
-                    value: v,
-                    child: Text(
-                      v < 60
-                          ? l10n.hostEditorSeconds(v)
-                          : l10n.hostEditorMinutes(v ~/ 60),
-                    ),
-                  ),
-                )
-                .toList(),
-            onChanged: saving
-                ? null
-                : (v) => setState(() => probeInterval = v!),
-          ),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.duplicate)
           Text(
-            probeInterval < 60
-                ? l10n.hostEditorProbePersistent
-                : l10n.hostEditorProbeRelease,
-          ),
-        ],
-      ],
-      section(l10n.workspaceSectionAuth),
-      if (protocol == Protocol.ssh || protocol == Protocol.mosh) ...[
-        if (!Platform.isAndroid)
-          SwitchListTile(
-            title: Text(l10n.hostEditorUseAgent),
-            subtitle: Text(l10n.hostEditorUseAgentSubtitle),
-            value: useAgent,
-            onChanged: saving
-                ? null
-                : (value) => setState(() {useAgent = value; if (value) keyId = ''; }),
-          ),
-        field(password, l10n.hostEditorPassword, secret: true),
-        KeyedSubtree(
-          key: const Key('host-saved-key'),
-          child: DropdownButtonFormField<String>(
-          key: ValueKey(('saved-key-selection', keyId)),
-          initialValue: keyId,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: l10n.keyLibraryChoose),
-          items: [
-            DropdownMenuItem(value: '', child: Text(l10n.keyLibraryNone)),
-            for (final key in widget.repository.sshKeys)
-              DropdownMenuItem(value: key.id, child: Text(key.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-            if (keyId.isNotEmpty && widget.repository.sshKey(keyId) == null)
-              DropdownMenuItem(value: keyId, enabled: false, child: Text(l10n.keyLibraryMissing)),
-          ],
-          onChanged: saving ? null : (value) => setState(() {
-            keyId = value ?? '';
-            if (keyId.isNotEmpty) {useAgent = false; privateKey.clear(); passphrase.clear();}
-          }),
-        ),
-        ),
-        const SizedBox(height: 12),
-        if (keyId.isEmpty) ...[
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                privateKey.text.isEmpty
-                    ? l10n.hostEditorNoKey
-                    : l10n.hostEditorKeyLoaded,
-              ),
-            ),
-            TextButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      void check() {
-                        if (!mounted) throw StateError('closed');
-                        if (saving) throw StateError('saving');
-                        widget.repository.checkAuthority(authority);
-                      }
-
-                      try {
-                        check();
-                        final files = await PlatformFiles.pickFiles();
-                        check();
-                        if (files.isEmpty) return;
-                        final bytes = await readBounded(
-                          files.first.readAsByteStream(),
-                          maxBytes: 1024 * 1024,
-                          authorize: check,
-                        );
-                        setState(() => privateKey.text = utf8.decode(bytes));
-                      } catch (_) {
-                        if (mounted) {
-                          setState(
-                            () => error = l10n.hostEditorKeyReadFailed,
-                          );
-                        }
-                      }
-                    },
-              child: Text(l10n.hostEditorChooseKey),
-            ),
-            if (privateKey.text.isNotEmpty)
-              IconButton(
-                tooltip: l10n.hostEditorRemoveKey,
-                onPressed: saving
-                    ? null
-                    : () => setState(() => privateKey.clear()),
-                icon: const Icon(Icons.clear),
-              ),
-          ],
-        ),
-        field(passphrase, l10n.hostEditorPassphrase, secret: true),
-        ],
-      ] else if (protocol == Protocol.vnc || protocol == Protocol.rdp) ...[
-        field(password, l10n.hostEditorPassword, secret: true),
-        Text(
-          l10n.hostEditorProtocolPasswordOnly(
-            protocol.name.toUpperCase(),
-          ),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      ] else ...[
-        Text(
-          l10n.hostEditorTelnetNote,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      ],
-      if (jumps.isNotEmpty ||
-          widget.repository.hosts.any((h) => h.id != hostId && canJump(h))) ...[
-        section(l10n.hostEditorSectionJumps),
-        Text(
-          l10n.hostEditorJumpHint,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        for (var i = 0; i < jumps.length; i++)
-          ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: Text('${i + 1}'),
-            title: Text(
-              jumpHost(jumps[i])?.label ?? l10n.hostEditorJumpMissingRow,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: jumpHost(jumps[i]) != null && !canJump(jumpHost(jumps[i]))
-                ? Text(l10n.hostEditorChooseJump)
-                : null,
-            trailing: IconButton(
-              tooltip: l10n.hostEditorRemoveJump(i + 1),
-              onPressed: saving
-                  ? null
-                  : () => setState(() => jumps.removeAt(i)),
-              icon: const Icon(Icons.close),
+            l10n.hostEditorCopyNote(widget.host!.label),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
-        DropdownButton<String>(
-          isExpanded: true,
-          hint: Text(l10n.hostEditorAddJump),
-          value: null,
-          items: widget.repository.hosts
-              .where((h) => h.id != hostId && canJump(h) && !jumps.contains(h.id))
+        section(l10n.workspaceSectionConnection),
+        field(name, l10n.workspaceFieldName),
+        DropdownButtonFormField<Protocol>(
+          initialValue: protocol,
+          decoration: InputDecoration(labelText: l10n.workspaceFieldProtocol),
+          items: Protocol.values
               .map(
-                (h) => DropdownMenuItem(value: h.id, child: Text(h.label)),
+                (p) => DropdownMenuItem(
+                  value: p,
+                  child: Text(p.name.toUpperCase()),
+                ),
               )
               .toList(),
-          onChanged: saving || jumps.length >= 8
+          onChanged: saving
               ? null
-              : (id) {
-                  if (id != null && jumps.length < 8) {
-                    setState(() => jumps.add(id));
+              : (p) {
+                  if (p != null) {
+                    setState(() {
+                      if (int.tryParse(port.text.trim()) ==
+                          defaultPort(protocol)) {
+                        port.text = '${defaultPort(p)}';
+                        fieldErrors.remove(port);
+                      }
+                      protocol = p;
+                      fieldErrors.remove(username);
+                    });
                   }
                 },
         ),
-      ],
-      if (error != null)
-        Text(
-          error!,
-          key: errorKey,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        const SizedBox(height: 12),
+        pair(
+          field(address, l10n.workspaceFieldAddress),
+          field(port, l10n.workspaceFieldPort),
+          width: width,
+          firstFlex: 3,
         ),
-    ],
-  );
+        pair(
+          field(username, l10n.workspaceFieldUsername),
+          field(group, l10n.workspaceFieldGroup),
+          width: width,
+        ),
+        field(tags, l10n.workspaceHostTags),
+        if (protocol == Protocol.ssh || protocol == Protocol.mosh) ...[
+          SwitchListTile(
+            key: const Key('host-probe-enabled'),
+            title: Text(l10n.workspaceProbeSetting),
+            subtitle: Text(l10n.hostEditorProbeSubtitle),
+            value: probeEnabled,
+            onChanged: saving ? null : (v) => setState(() => probeEnabled = v),
+          ),
+          if (probeEnabled) ...[
+            DropdownButtonFormField<int>(
+              initialValue: probeInterval,
+              decoration: InputDecoration(
+                labelText: l10n.hostEditorProbeInterval,
+              ),
+              items: HostProbeSettings.intervals
+                  .map(
+                    (v) => DropdownMenuItem(
+                      value: v,
+                      child: Text(
+                        v < 60
+                            ? l10n.hostEditorSeconds(v)
+                            : l10n.hostEditorMinutes(v ~/ 60),
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: saving
+                  ? null
+                  : (v) => setState(() => probeInterval = v!),
+            ),
+            Text(
+              probeInterval < 60
+                  ? l10n.hostEditorProbePersistent
+                  : l10n.hostEditorProbeRelease,
+            ),
+          ],
+        ],
+        section(l10n.workspaceSectionAuth),
+        if (protocol == Protocol.ssh || protocol == Protocol.mosh) ...[
+          if (!Platform.isAndroid)
+            SwitchListTile(
+              title: Text(l10n.hostEditorUseAgent),
+              subtitle: Text(l10n.hostEditorUseAgentSubtitle),
+              value: useAgent,
+              onChanged: saving
+                  ? null
+                  : (value) => setState(() {
+                      useAgent = value;
+                      if (value) keyId = '';
+                    }),
+            ),
+          field(password, l10n.hostEditorPassword, secret: true),
+          KeyedSubtree(
+            key: const Key('host-saved-key'),
+            child: DropdownButtonFormField<String>(
+              key: ValueKey(('saved-key-selection', keyId)),
+              initialValue: keyId,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: l10n.keyLibraryChoose),
+              items: [
+                DropdownMenuItem(value: '', child: Text(l10n.keyLibraryNone)),
+                for (final key in widget.repository.sshKeys)
+                  DropdownMenuItem(
+                    value: key.id,
+                    child: Text(
+                      key.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                if (keyId.isNotEmpty && widget.repository.sshKey(keyId) == null)
+                  DropdownMenuItem(
+                    value: keyId,
+                    enabled: false,
+                    child: Text(l10n.keyLibraryMissing),
+                  ),
+              ],
+              onChanged: saving
+                  ? null
+                  : (value) => setState(() {
+                      keyId = value ?? '';
+                      if (keyId.isNotEmpty) {
+                        useAgent = false;
+                        privateKey.clear();
+                        passphrase.clear();
+                      }
+                    }),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (keyId.isEmpty) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    privateKey.text.isEmpty
+                        ? l10n.hostEditorNoKey
+                        : l10n.hostEditorKeyLoaded,
+                  ),
+                ),
+                TextButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          void check() {
+                            if (!mounted) throw StateError('closed');
+                            if (saving) throw StateError('saving');
+                            widget.repository.checkAuthority(authority);
+                          }
+
+                          try {
+                            check();
+                            final files = await PlatformFiles.pickFiles();
+                            check();
+                            if (files.isEmpty) return;
+                            final bytes = await readBounded(
+                              files.first.readAsByteStream(),
+                              maxBytes: 1024 * 1024,
+                              authorize: check,
+                            );
+                            setState(
+                              () => privateKey.text = utf8.decode(bytes),
+                            );
+                          } catch (_) {
+                            if (mounted) {
+                              setState(
+                                () => error = l10n.hostEditorKeyReadFailed,
+                              );
+                            }
+                          }
+                        },
+                  child: Text(l10n.hostEditorChooseKey),
+                ),
+                if (privateKey.text.isNotEmpty)
+                  IconButton(
+                    tooltip: l10n.hostEditorRemoveKey,
+                    onPressed: saving
+                        ? null
+                        : () => setState(() => privateKey.clear()),
+                    icon: const Icon(Icons.clear),
+                  ),
+              ],
+            ),
+            field(passphrase, l10n.hostEditorPassphrase, secret: true),
+          ],
+        ] else if (protocol == Protocol.vnc || protocol == Protocol.rdp) ...[
+          field(password, l10n.hostEditorPassword, secret: true),
+          Text(
+            l10n.hostEditorProtocolPasswordOnly(protocol.name.toUpperCase()),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ] else ...[
+          Text(
+            l10n.hostEditorTelnetNote,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+        if (jumps.isNotEmpty ||
+            widget.repository.hosts.any(
+              (h) => h.id != hostId && canJump(h),
+            )) ...[
+          section(l10n.hostEditorSectionJumps),
+          Text(
+            l10n.hostEditorJumpHint,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          for (var i = 0; i < jumps.length; i++)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Text('${i + 1}'),
+              title: Text(
+                jumpHost(jumps[i])?.label ?? l10n.hostEditorJumpMissingRow,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle:
+                  jumpHost(jumps[i]) != null && !canJump(jumpHost(jumps[i]))
+                  ? Text(l10n.hostEditorChooseJump)
+                  : null,
+              trailing: IconButton(
+                tooltip: l10n.hostEditorRemoveJump(i + 1),
+                onPressed: saving
+                    ? null
+                    : () => setState(() => jumps.removeAt(i)),
+                icon: const Icon(Icons.close),
+              ),
+            ),
+          DropdownButton<String>(
+            isExpanded: true,
+            hint: Text(l10n.hostEditorAddJump),
+            value: null,
+            items: widget.repository.hosts
+                .where(
+                  (h) => h.id != hostId && canJump(h) && !jumps.contains(h.id),
+                )
+                .map((h) => DropdownMenuItem(value: h.id, child: Text(h.label)))
+                .toList(),
+            onChanged: saving || jumps.length >= 8
+                ? null
+                : (id) {
+                    if (id != null && jumps.length < 8) {
+                      setState(() => jumps.add(id));
+                    }
+                  },
+          ),
+        ],
+        if (error != null)
+          Text(
+            error!,
+            key: errorKey,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+      ],
+    );
   }
 
   Widget _dialog(BuildContext context) {
     final l10n = context.l10n;
     return PopScope(
-    canPop: false,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) requestClose();
-    },
-    child: FormSurface(
-      embedded: false,
-      backLabel: l10n.workspaceBackToHosts,
-      onBack: requestClose,
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: MediaQuery.sizeOf(context).width < 600
-            ? SalpTokens.space4
-            : SalpTokens.space10,
-        vertical: SalpTokens.space6,
-      ),
-      title: Text(_title),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: _formContent(context, 520),
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) requestClose();
+      },
+      child: FormSurface(
+        embedded: false,
+        backLabel: l10n.workspaceBackToHosts,
+        onBack: requestClose,
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: MediaQuery.sizeOf(context).width < 600
+              ? SalpTokens.space4
+              : SalpTokens.space10,
+          vertical: SalpTokens.space6,
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: saving ? null : requestClose,
-          child: Text(l10n.hostEditorCancel),
+        title: Text(_title),
+        content: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(child: _formContent(context, 520)),
         ),
-        FilledButton(
-          onPressed: saving ? null : () => save(),
-          child: Text(
-            saving ? l10n.hostEditorSaving : l10n.hostEditorSaveHost,
+        actions: [
+          TextButton(
+            onPressed: saving ? null : requestClose,
+            child: Text(l10n.hostEditorCancel),
           ),
-        ),
-      ],
-    ),
-  );
+          FilledButton(
+            onPressed: saving ? null : () => save(),
+            child: Text(
+              saving ? l10n.hostEditorSaving : l10n.hostEditorSaveHost,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _embedded(BuildContext context) {

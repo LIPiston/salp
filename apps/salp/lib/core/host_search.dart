@@ -10,4 +10,4 @@ bool matchesWords(String text, String query) {
 }
 
 String hostSearchText(Host host) =>
-    '${host.label} ${host.address} ${host.port} ${host.username} ${host.group} ${host.protocol.name}';
+    '${host.label} ${host.address} ${host.port} ${host.username} ${host.group} ${host.protocol.name} ${host.tags.join(' ')}';

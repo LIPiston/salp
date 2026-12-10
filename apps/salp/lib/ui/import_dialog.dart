@@ -343,6 +343,7 @@ int applyImportPreview(
       username: host.username,
       port: host.port,
       group: host.group,
+      tags: host.tags,
       protocol: host.protocol,
       jumpIds: host.jumpIds,
     );

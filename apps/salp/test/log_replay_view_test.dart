@@ -3,8 +3,53 @@ import 'package:material_ui/material_ui.dart';
 import 'package:salp/core/log_replay.dart';
 import 'package:salp/l10n/localization.dart';
 import 'package:salp/ui/log_replay_view.dart';
+import 'package:xterm/xterm.dart';
 
 void main() {
+  testWidgets('a tall recorded viewport keeps early output visible', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final replay = LogReplay.parse([
+      {
+        'at': '2026-12-10T00:00:00Z',
+        'text': '\x1b[32mfirst\x1b[0m\r\n',
+        'columns': 179,
+        'rows': 38,
+      },
+    ])!;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: salpLocalizationDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: LogReplayView(replay: replay, checkAuthority: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final render = tester
+        .state<TerminalViewState>(find.byType(TerminalView))
+        .renderTerminal;
+    final firstCell = render.localToGlobal(
+      render.getOffset(const CellOffset(0, 0)),
+    );
+    final viewport = tester.getRect(
+      find.byKey(const Key('log-replay-viewport')),
+    );
+    expect(firstCell.dy, greaterThanOrEqualTo(viewport.top));
+    expect(
+      viewport.contains(firstCell),
+      true,
+      reason: 'early output must be on screen',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   final rows = [
     {'at': '2026-12-10T00:00:00Z', 'text': 'first\r\n'},
     {'at': '2026-12-10T00:00:02Z', 'text': 'middle\r\n'},
@@ -38,10 +83,25 @@ void main() {
             ),
           ),
         );
-        String output() => tester
-            .widget<SelectableText>(find.byKey(const Key('log-replay-text')))
-            .data!;
+        String output() => replay.textAt(
+          Duration(
+            microseconds:
+                (tester
+                            .widget<Slider>(
+                              find.byKey(const Key('log-replay-seek')),
+                            )
+                            .value *
+                        1000000)
+                    .round(),
+          ),
+        );
         await tester.pumpWidget(app());
+        final terminal = tester.widget<TerminalView>(
+          find.byKey(const Key('log-replay-text')),
+        );
+        expect(terminal.readOnly, true);
+        expect(terminal.autoResize, false);
+        expect(terminal.terminal.viewWidth, 120);
         expect(output(), 'first');
         await tester.tap(find.byKey(const Key('log-replay-play')));
         await tester.pump();
@@ -171,7 +231,10 @@ void main() {
         ),
       ),
     );
-    expect(find.text('first'), findsOneWidget);
+    final terminal = tester.widget<TerminalView>(
+      find.byKey(const Key('log-replay-text')),
+    );
+    expect(terminal.terminal.buffer.getText(), startsWith('first'));
     expect(
       tester.widget<Slider>(find.byKey(const Key('log-replay-seek'))).onChanged,
       isNull,

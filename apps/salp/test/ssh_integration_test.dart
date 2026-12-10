@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salp/core/host.dart';
+import 'package:salp/core/known_hosts_import.dart';
 import 'package:salp/core/repository.dart';
 import 'package:salp/core/connection.dart';
 import 'package:salp/core/tunnels.dart';
@@ -40,6 +41,70 @@ void main() {
         );
         repo.knownHosts[host.endpoint] = 'ssh-ed25519 ${config['fingerprint']}';
       });
+      test('verified SSH key is captured without changing trust and is a defensive copy', () async {
+        final expected = Map<String, String>.of(repo.knownHosts);
+        final ssh = await SshConnection.connect(
+          repo,
+          host,
+          (_, _, _, _) async => false,
+          (_) async => null,
+        );
+        try {
+          final key = ssh.client.verifiedHostKey!;
+          final parsed = KnownHostPin.fromKey(host.endpoint, key);
+          expect(parsed.pin, expected[host.endpoint]);
+          key[0] = 255;
+          expect(ssh.client.verifiedHostKey!.first, isNot(255));
+          await ssh.client.rekey();
+          expect(
+            KnownHostPin.fromKey(
+              host.endpoint,
+              ssh.client.verifiedHostKey!,
+            ).pin,
+            parsed.pin,
+          );
+          final reopened = Repository(repo.directory, repo.key);
+          await reopened.load();
+          final export = reopened.exportKnownHosts([
+            host.endpoint,
+          ], authorize: () {});
+          expect(
+            KnownHostsImport.parse(export.text).entries.single.pin,
+            parsed.pin,
+          );
+          expect(reopened.knownHosts, expected);
+        } finally {
+          await ssh.close();
+        }
+      });
+      test(
+        'public key caching never blocks trusted SSH to an absolute DNS name',
+        () async {
+          final absolute = Host(
+            id: host.id,
+            name: host.name,
+            address: 'localhost.',
+            port: host.port,
+            username: host.username,
+          );
+          repo.knownHosts[absolute.endpoint] = repo.knownHosts[host.endpoint]!;
+          final ssh = await SshConnection.connect(
+            repo,
+            absolute,
+            (_, _, _, _) async => fail('existing trust must remain valid'),
+            (_) async => null,
+          );
+          try {
+            expect(
+              utf8.decode(await ssh.client.run('printf ABSOLUTE_DNS_OK')),
+              'ABSOLUTE_DNS_OK',
+            );
+          } finally {
+            await ssh.close();
+          }
+        },
+      );
+
       test('authenticated MCP owns a real SSH terminal and cannot read while locked', () async {
         repo.mcpMode = McpMode.yolo;
         final agent = McpAgent.create('fixture-agent', [host.id]);
@@ -583,7 +648,11 @@ void main() {
             );
             final job = session.jobs.last;
             await waitTransfer(session, job);
-            expect(job.state, TransferState.complete, reason: job.error?.toString());
+            expect(
+              job.state,
+              TransferState.complete,
+              reason: job.error?.toString(),
+            );
             expect(
               await File('${destination.path}/original.bin').readAsString(),
               'keep-original',

@@ -14,6 +14,7 @@ import 'package:salp/core/repository.dart';
 import 'package:salp/core/session_log.dart';
 import 'package:salp/main.dart';
 import 'package:salp/ui/workbench.dart';
+import 'package:xterm/xterm.dart';
 
 import 'daily_ssh_visual_test.dart' show shot, until, UiRecording;
 
@@ -93,16 +94,33 @@ void main() {
         tester,
         () => session.terminal.buffer.getText().contains('REPLAY_LAST'),
       );
+      final originalColumns = session.terminal.viewWidth;
+      final originalRows = session.terminal.viewHeight;
+      session.terminal.resize(80, 24);
+      await session.send("printf 'REPLAY_%s\\n' RESIZED\n");
+      await until(
+        tester,
+        () => session.terminal.buffer.getText().contains('REPLAY_RESIZED'),
+      );
       recordingClock.stop();
       await session.stopLog();
       final encrypted = await file.readAsBytes();
       expect(latin1.decode(encrypted), isNot(contains('REPLAY_FIRST')));
       final rows = await SessionLog.read(File(file.path), repo.key);
+      final events = await SessionLog.read(
+        File(file.path),
+        repo.key,
+        includeEvents: true,
+      );
+      expect(
+        events.where((r) => r['event'] == 'resize').length,
+        greaterThanOrEqualTo(2),
+      );
       final raw = rows.map((row) => row['text'] as String).join();
       expect(raw, contains('\x1b[32mREPLAY_FIRST'));
       expect(raw, contains('REPLAY_MIDDLE 完成🙂'));
       expect(raw, contains('REPLAY_HIDDEN'));
-      final timeline = LogReplay.parse(rows)!;
+      final timeline = LogReplay.parse(events)!;
       expect(timeline.duration.inMilliseconds, greaterThanOrEqualTo(3500));
       expect(
         timeline.textAt(const Duration(milliseconds: 100)),
@@ -117,6 +135,11 @@ void main() {
         timeline.textAt(timeline.duration),
         isNot(contains('REPLAY_HIDDEN')),
       );
+      expect(timeline.terminal.viewWidth, 80);
+      expect(timeline.terminal.viewHeight, 24);
+      timeline.textAt(Duration.zero);
+      expect(timeline.terminal.viewWidth, originalColumns);
+      expect(timeline.terminal.viewHeight, originalRows);
 
       await tester.tap(find.byKey(const Key('library-tab')));
       await tester.pumpAndSettle();
@@ -134,7 +157,33 @@ void main() {
       await tester.tap(find.byKey(const Key('log-replay-view')));
       await tester.pumpAndSettle();
       final text = find.byKey(const Key('log-replay-text'));
-      String output() => tester.widget<SelectableText>(text).data!;
+      String output() =>
+          tester.widget<TerminalView>(text).terminal.buffer.getText();
+      void expectGreenVisible() {
+        final render = tester.state<TerminalViewState>(text).renderTerminal;
+        final buffer = tester.widget<TerminalView>(text).terminal.buffer;
+        final viewport = tester.getRect(
+          find.byKey(const Key('log-replay-viewport')),
+        );
+        var visible = false;
+        for (var y = 0; y < buffer.lines.length; y++) {
+          for (var x = 0; x < buffer.lines[y].length; x++) {
+            if (buffer.lines[y].getCodePoint(x) == 82 &&
+                buffer.lines[y].getForeground(x) == (CellColor.named | 2)) {
+              final cell = render.localToGlobal(
+                render.getOffset(CellOffset(x, y)),
+              );
+              visible = visible || viewport.contains(cell);
+            }
+          }
+        }
+        expect(
+          visible,
+          true,
+          reason: 'green SSH output must be visible on screen',
+        );
+      }
+
       final slider = find.byKey(const Key('log-replay-seek'));
       final play = find.byKey(const Key('log-replay-play'));
       final restart = find.byKey(const Key('log-replay-restart'));
@@ -153,6 +202,10 @@ void main() {
       expect(tester.widget<Slider>(slider).value, paused);
       expect(output(), contains('REPLAY_FIRST'));
       expect(output(), isNot(contains('REPLAY_MIDDLE')));
+      final terminalView = tester.widget<TerminalView>(text);
+      expect(terminalView.readOnly, true);
+      expect(terminalView.autoResize, false);
+      expectGreenVisible();
       await tester.tap(play);
       await until(tester, () => output().contains('REPLAY_MIDDLE'));
       await tester.tap(play);
@@ -164,13 +217,15 @@ void main() {
       await tester.tap(find.text('2×').last);
       await tester.pumpAndSettle();
       await tester.tap(play);
-      await until(tester, () => output().contains('REPLAY_LAST'));
+      await until(tester, () => output().contains('REPLAY_RESIZED'));
       await tester.pump();
       expect(
         tester.widget<Slider>(slider).value,
         tester.widget<Slider>(slider).max,
       );
       expect(output(), isNot(contains('REPLAY_HIDDEN')));
+      expect(tester.widget<TerminalView>(text).terminal.viewWidth, 80);
+      expect(find.text('80 × 24'), findsOneWidget);
       await tester.tapAt(tester.getTopLeft(slider) + const Offset(24, 20));
       await tester.pump();
       expect(output(), isNot(contains('REPLAY_MIDDLE')));
@@ -232,6 +287,7 @@ void main() {
           expect(output(), contains('REPLAY_FIRST'));
           expect(output(), contains('REPLAY_MIDDLE 完成🙂'));
           expect(output(), isNot(contains('REPLAY_LAST')));
+          expectGreenVisible();
           await shot(tester, root, 'replay-$locale-${width.toInt()}');
           expect(tester.takeException(), isNull);
         }
@@ -239,7 +295,7 @@ void main() {
       expect(await file.readAsBytes(), encrypted);
       expect(await SessionLog.read(File(file.path), repo.key), rows);
       debugPrint(
-        'LOG_REPLAY_OK real-ssh encrypted-reload timed-output pause seek speed end restart hidden-pause raw-export-unchanged zh-en-390-1280 duration-ms=${timeline.duration.inMilliseconds} records=${rows.length} elapsed-ms=${recordingClock.elapsedMilliseconds}',
+        'LOG_REPLAY_OK real-ssh encrypted-reload ANSI-green-visible readonly recorded-resize backward-size-restore timed-output pause seek speed end restart hidden-pause raw-export-unchanged zh-en-390-1280 duration-ms=${timeline.duration.inMilliseconds} records=${rows.length} elapsed-ms=${recordingClock.elapsedMilliseconds}',
       );
       await tester.pumpWidget(const SizedBox());
     },

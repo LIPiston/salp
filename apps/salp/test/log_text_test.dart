@@ -1,7 +1,42 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salp/core/log_text.dart';
+import 'package:xterm/xterm.dart';
 
 void main() {
+  test(
+    'colored snapshots preserve split SGR while hiding control payloads',
+    () {
+      final renderer = LogTextRenderer(preserveAnsi: true);
+      const input =
+          '\x1b[31mR\x1b[38;5;42mP\x1b[38;2;1;2;3mT'
+          '\x1b[48;2;4;5;6mB\x1b[0mN\x1b]52;c;hidden\x07';
+      for (final unit in input.split('')) {
+        renderer.add(unit);
+      }
+      expect(renderer.text, 'RPTBN');
+      final line = renderer.terminal.buffer.lines[0];
+      expect(line.getForeground(0), CellColor.named | 1);
+      expect(line.getForeground(1), CellColor.palette | 42);
+      expect(line.getForeground(2), CellColor.rgb | 0x010203);
+      expect(line.getBackground(3), CellColor.rgb | 0x040506);
+      expect(line.getForeground(4), 0);
+      expect(line.getBackground(4), 0);
+    },
+  );
+
+  test('malformed colors cannot crash or corrupt a colored snapshot', () {
+    final renderer = LogTextRenderer(preserveAnsi: true);
+    renderer.add(
+      'A\x1b[38mB\x1b[38;2;1mC\x1b[48;5mD'
+      '\x1b[38;5;999mE\x1b[38:2::1:2:3mF\x1b[32mG',
+    );
+    expect(renderer.text, 'ABCDEFG');
+    expect(
+      renderer.terminal.buffer.lines[0].getForeground(6),
+      CellColor.named | 2,
+    );
+  });
+
   const cases = <(String, String, String)>[
     ('color and modes', '\x1b[?2004h\x1b[32mready\x1b[0m\x1b[?2004l', 'ready'),
     (

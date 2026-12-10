@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,6 +49,7 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
   String? removing;
   String? failedEndpoint;
   bool importing = false;
+  bool exporting = false;
   String? selectedEndpoint;
 
   @override
@@ -112,7 +115,7 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
   }
 
   Future<void> _remove(_KnownHostEntry entry) async {
-    if (removing != null) return;
+    if (removing != null || exporting) return;
     final l10n = context.l10n;
     final accepted = await confirmDialog(
       context,
@@ -152,7 +155,7 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
   }
 
   Future<void> _import() async {
-    if (importing) return;
+    if (importing || exporting) return;
     final check = await authorizeSensitiveDialog(
       context,
       widget.repository,
@@ -198,6 +201,105 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
     }
   }
 
+  Future<void> _export(List<String> endpoints, {String? endpoint}) async {
+    if (exporting || importing || removing != null) return;
+    final repository = widget.repository;
+    setState(() => exporting = true);
+    try {
+      final check = await authorizeSensitiveDialog(
+        context,
+        repository,
+        SensitiveAction.credentialEdit,
+      );
+      if (check == null || !mounted) return;
+      void guard() {
+        if (!mounted || !identical(repository, widget.repository)) {
+          throw StateError('closed');
+        }
+        check();
+      }
+
+      final preview = repository.exportKnownHosts(endpoints, authorize: guard);
+      final baseline = {
+        for (final key in endpoints) key: repository.knownHosts[key],
+      };
+      final l10n = context.l10n;
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          key: const Key('known-export-dialog'),
+          title: Text(l10n.knownExport),
+          scrollable: true,
+          content: SizedBox(
+            width: 460,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  endpoint ??
+                      (query.trim().isEmpty
+                          ? l10n.knownExportAll
+                          : l10n.knownExportQuery(query.trim())),
+                ),
+                const SizedBox(height: 16),
+                Text(l10n.knownExportSummary(preview.count, preview.skipped)),
+                const SizedBox(height: 16),
+                Text(l10n.knownExportNote),
+                if (preview.skipped > 0) ...[
+                  const SizedBox(height: 16),
+                  Text(l10n.knownExportMissing),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.auxCommonCancel),
+            ),
+            FilledButton(
+              key: const Key('known-export-save'),
+              onPressed: preview.count == 0
+                  ? null
+                  : () => Navigator.pop(context, true),
+              child: Text(l10n.knownExportSave),
+            ),
+          ],
+        ),
+      );
+      if (accepted != true) return;
+      guard();
+      final current = repository.exportKnownHosts(endpoints, authorize: guard);
+      if (current.text != preview.text ||
+          current.skipped != preview.skipped ||
+          baseline.entries.any(
+            (entry) => repository.knownHosts[entry.key] != entry.value,
+          )) {
+        throw StateError('trust changed');
+      }
+      final saved = await PlatformFiles.saveFile(
+        fileName: 'known_hosts',
+        bytes: Uint8List.fromList(utf8.encode(current.text)),
+        mimeType: 'text/plain',
+      );
+      guard();
+      if (saved != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.knownExportDone(current.count))),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.knownExportFailed)));
+      }
+    } finally {
+      if (mounted) setState(() => exporting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -215,19 +317,40 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
           color: colors.surfaceContainerLow,
           child: Padding(
             padding: const EdgeInsets.all(SalpTokens.space3),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.tonalIcon(
-                key: const Key('known-hosts-import'),
-                onPressed: importing ? null : _import,
-                icon: importing
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.file_open_outlined, size: 18),
-                label: Text(l10n.knownImport),
-              ),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  key: const Key('known-hosts-import'),
+                  onPressed: importing || exporting ? null : _import,
+                  icon: importing
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.file_open_outlined, size: 18),
+                  label: Text(l10n.knownImport),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('known-hosts-export'),
+                  onPressed:
+                      exporting ||
+                          importing ||
+                          removing != null ||
+                          entries.isEmpty
+                      ? null
+                      : () => _export(
+                          entries.map((entry) => entry.endpoint).toList(),
+                        ),
+                  icon: const Icon(Icons.file_download_outlined, size: 18),
+                  label: Text(
+                    query.trim().isEmpty
+                        ? l10n.knownExport
+                        : l10n.knownExportFiltered,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -437,8 +560,20 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
                   label: Text(l10n.toolsKnownCopyTooltip),
                 ),
                 const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const Key('known-host-export'),
+                  onPressed: exporting || importing || removing != null
+                      ? null
+                      : () =>
+                            _export([entry.endpoint], endpoint: entry.endpoint),
+                  icon: const Icon(Icons.file_download_outlined, size: 18),
+                  label: Text(l10n.knownExport),
+                ),
+                const SizedBox(height: 8),
                 TextButton.icon(
-                  onPressed: removing == null ? () => _remove(entry) : null,
+                  onPressed: removing == null && !exporting
+                      ? () => _remove(entry)
+                      : null,
                   icon: const Icon(Icons.delete_outline, size: 18),
                   label: Text(l10n.toolsKnownRemoveTooltip),
                 ),

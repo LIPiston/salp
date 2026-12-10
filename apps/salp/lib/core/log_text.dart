@@ -1,8 +1,7 @@
 import 'package:xterm/xterm.dart';
 
 /// A bounded terminal snapshot for reading, never for persistence or export.
-/// Logs have no recorded viewport size; use 120 columns / 40 rows and retain
-/// 10,000 physical lines.
+/// Legacy logs use 120 columns / 40 rows; retain 10,000 physical lines.
 String readableLogText(Iterable<String> chunks) {
   final renderer = LogTextRenderer();
   for (final chunk in chunks) {
@@ -13,13 +12,21 @@ String readableLogText(Iterable<String> chunks) {
 
 /// Incremental form of the same bounded, plain-text terminal snapshot.
 class LogTextRenderer {
-  LogTextRenderer() {
+  LogTextRenderer({bool preserveAnsi = false})
+    : _filter = _TerminalTextFilter(preserveAnsi: preserveAnsi) {
     terminal.setLineFeedMode(true);
   }
 
   final terminal = Terminal(maxLines: 10000)..resize(120, 40);
-  final _filter = _TerminalTextFilter();
+  final _TerminalTextFilter _filter;
   String _pending = '';
+
+  void resize(Object? columns, Object? rows) {
+    if (validLogSize(columns, rows) &&
+        (columns != terminal.viewWidth || rows != terminal.viewHeight)) {
+      terminal.resize(columns as int, rows as int);
+    }
+  }
 
   void add(String chunk) {
     var text = _pending + _filter.add(chunk);
@@ -56,12 +63,23 @@ class LogTextRenderer {
   }
 }
 
+/// Reject corrupt or excessive viewports before allocating terminal cells.
+bool validLogSize(Object? columns, Object? rows) =>
+    columns is int &&
+    rows is int &&
+    columns >= 2 &&
+    columns <= 1000 &&
+    rows >= 1 &&
+    rows <= 500;
+
 enum _State { text, escape, intermediate, csi, string, stringEscape }
 
 /// Drop non-visible control strings before handing cursor/erase operations to
 /// the existing terminal emulator. In particular DCS/APC/PM/SOS payloads must
 /// not become text when an emulator doesn't implement their protocols.
 class _TerminalTextFilter {
+  _TerminalTextFilter({this.preserveAnsi = false});
+  final bool preserveAnsi;
   var state = _State.text;
   var sequence = '';
   var osc = false;
@@ -148,9 +166,10 @@ class _TerminalTextFilter {
           }
         case _State.csi:
           if (code >= 0x40 && code <= 0x7e) {
-            // Styling cannot affect plain text. Skipping SGR also avoids the
-            // emulator's unchecked reads for incomplete RGB parameters.
-            if (code != 0x6d && _boundedCsi(sequence)) {
+            if (code == 0x6d) {
+              final sgr = preserveAnsi ? _safeSgr(sequence) : null;
+              if (sgr != null) output.write('${sgr}m');
+            } else if (_boundedCsi(sequence)) {
               output.write('$sequence${String.fromCharCode(code)}');
             }
             state = _State.text;
@@ -167,6 +186,33 @@ class _TerminalTextFilter {
     // Incomplete escapes/control strings remain private until completed.
     return output.toString();
   }
+}
+
+/// Validate extended colors before the emulator's unchecked parameter reads.
+String? _safeSgr(String sequence) {
+  sequence = sequence.replaceAll(':2::', ':2:').replaceAll(':', ';');
+  if (!_boundedCsi(sequence) || sequence.contains(RegExp(r'[?<=>]'))) {
+    return null;
+  }
+  final values = sequence
+      .substring(2)
+      .split(';')
+      .map((value) => value.isEmpty ? 0 : int.parse(value))
+      .toList();
+  for (var i = 0; i < values.length; i++) {
+    if (values[i] != 38 && values[i] != 48) continue;
+    if (++i >= values.length) return null;
+    final count = switch (values[i]) {
+      2 => 3,
+      5 => 1,
+      _ => 0,
+    };
+    if (count == 0 || i + count >= values.length) return null;
+    for (var j = 0; j < count; j++) {
+      if (values[++i] > 255) return null;
+    }
+  }
+  return sequence;
 }
 
 bool _boundedCsi(String sequence) {
