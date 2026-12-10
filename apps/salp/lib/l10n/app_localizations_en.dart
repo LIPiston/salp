@@ -4386,6 +4386,36 @@ class AppLocalizationsEn extends AppLocalizations {
       'The RDP connection context is no longer valid.';
 
   @override
+  String get transportRdpAuthentication => 'RDP sign-in';
+
+  @override
+  String transportRdpCredentialsPrompt(String host) {
+    return 'Enter the missing Windows credentials for $host. They are used for this connection only.';
+  }
+
+  @override
+  String get transportRdpAuthCancelled => 'RDP sign-in cancelled.';
+
+  @override
+  String get transportRdpCredentialsMissing =>
+      'RDP sign-in requires a username and a password response.';
+
+  @override
+  String transportErrorRdpAuthentication(String code) {
+    return 'RDP login failed during NLA authentication (FreeRDP $code). Check the Windows username, domain and password; certificate confirmation does not sign you in.';
+  }
+
+  @override
+  String transportErrorRdpCertificateRejected(String code) {
+    return 'RDP certificate was not accepted (FreeRDP $code). The connection stopped before Windows sign-in.';
+  }
+
+  @override
+  String transportErrorRdpNetwork(String code) {
+    return 'RDP server connection failed (FreeRDP $code). Check the address, current mapped port and server availability.';
+  }
+
+  @override
   String get transportErrorRdpInit => 'FreeRDP initialization failed.';
 
   @override

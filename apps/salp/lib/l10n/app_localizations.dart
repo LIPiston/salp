@@ -7470,6 +7470,48 @@ abstract class AppLocalizations {
   /// **'The RDP connection context is no longer valid.'**
   String get transportRdpContextExpired;
 
+  /// No description provided for @transportRdpAuthentication.
+  ///
+  /// In en, this message translates to:
+  /// **'RDP sign-in'**
+  String get transportRdpAuthentication;
+
+  /// No description provided for @transportRdpCredentialsPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the missing Windows credentials for {host}. They are used for this connection only.'**
+  String transportRdpCredentialsPrompt(String host);
+
+  /// No description provided for @transportRdpAuthCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'RDP sign-in cancelled.'**
+  String get transportRdpAuthCancelled;
+
+  /// No description provided for @transportRdpCredentialsMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'RDP sign-in requires a username and a password response.'**
+  String get transportRdpCredentialsMissing;
+
+  /// No description provided for @transportErrorRdpAuthentication.
+  ///
+  /// In en, this message translates to:
+  /// **'RDP login failed during NLA authentication (FreeRDP {code}). Check the Windows username, domain and password; certificate confirmation does not sign you in.'**
+  String transportErrorRdpAuthentication(String code);
+
+  /// No description provided for @transportErrorRdpCertificateRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'RDP certificate was not accepted (FreeRDP {code}). The connection stopped before Windows sign-in.'**
+  String transportErrorRdpCertificateRejected(String code);
+
+  /// No description provided for @transportErrorRdpNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'RDP server connection failed (FreeRDP {code}). Check the address, current mapped port and server availability.'**
+  String transportErrorRdpNetwork(String code);
+
   /// The native RDP handle could not be created.
   ///
   /// In en, this message translates to:

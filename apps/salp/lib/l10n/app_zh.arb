@@ -2350,6 +2350,25 @@
   "@transportRdpContextExpired": {
     "description": "RDP open was cancelled or locked."
   },
+  "transportRdpAuthentication": "RDP 登录",
+  "transportRdpCredentialsPrompt": "请输入 {host} 缺少的 Windows 登录凭据，仅用于本次连接。",
+  "@transportRdpCredentialsPrompt": {
+    "placeholders": {"host": {"type": "String"}}
+  },
+  "transportRdpAuthCancelled": "已取消 RDP 登录",
+  "transportRdpCredentialsMissing": "RDP 登录需要用户名和密码输入结果",
+  "transportErrorRdpAuthentication": "RDP 登录失败：NLA 认证未通过（FreeRDP {code}）。请检查 Windows 用户名、域和密码；确认证书不代表账号登录成功。",
+  "@transportErrorRdpAuthentication": {
+    "placeholders": {"code": {"type": "String"}}
+  },
+  "transportErrorRdpCertificateRejected": "未接受 RDP 证书（FreeRDP {code}），连接已在 Windows 登录前停止。",
+  "@transportErrorRdpCertificateRejected": {
+    "placeholders": {"code": {"type": "String"}}
+  },
+  "transportErrorRdpNetwork": "无法连接 RDP 服务器（FreeRDP {code}），请检查地址、当前映射端口和服务器是否运行。",
+  "@transportErrorRdpNetwork": {
+    "placeholders": {"code": {"type": "String"}}
+  },
   "transportErrorRdpInit": "FreeRDP 初始化失败",
   "@transportErrorRdpInit": {
     "description": "The native RDP handle could not be created."

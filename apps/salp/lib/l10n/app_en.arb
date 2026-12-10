@@ -2350,6 +2350,25 @@
   "@transportRdpContextExpired": {
     "description": "RDP open was cancelled or locked."
   },
+  "transportRdpAuthentication": "RDP sign-in",
+  "transportRdpCredentialsPrompt": "Enter the missing Windows credentials for {host}. They are used for this connection only.",
+  "@transportRdpCredentialsPrompt": {
+    "placeholders": {"host": {"type": "String"}}
+  },
+  "transportRdpAuthCancelled": "RDP sign-in cancelled.",
+  "transportRdpCredentialsMissing": "RDP sign-in requires a username and a password response.",
+  "transportErrorRdpAuthentication": "RDP login failed during NLA authentication (FreeRDP {code}). Check the Windows username, domain and password; certificate confirmation does not sign you in.",
+  "@transportErrorRdpAuthentication": {
+    "placeholders": {"code": {"type": "String"}}
+  },
+  "transportErrorRdpCertificateRejected": "RDP certificate was not accepted (FreeRDP {code}). The connection stopped before Windows sign-in.",
+  "@transportErrorRdpCertificateRejected": {
+    "placeholders": {"code": {"type": "String"}}
+  },
+  "transportErrorRdpNetwork": "RDP server connection failed (FreeRDP {code}). Check the address, current mapped port and server availability.",
+  "@transportErrorRdpNetwork": {
+    "placeholders": {"code": {"type": "String"}}
+  },
   "transportErrorRdpInit": "FreeRDP initialization failed.",
   "@transportErrorRdpInit": {
     "description": "The native RDP handle could not be created."

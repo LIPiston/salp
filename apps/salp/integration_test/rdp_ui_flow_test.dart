@@ -311,9 +311,9 @@ void main() {
         reason: 'master password was not created through the UI',
       );
       expect(repo.masterPassword, isNotNull);
-      await tester.tap(find.widgetWithText(TextButton, '关闭'));
+      await tester.tap(find.byKey(const Key('settings-tab-close')));
       await until(
-        () => find.byType(AlertDialog).evaluate().isEmpty,
+        () => find.byKey(const Key('settings-panel')).evaluate().isEmpty,
         reason: 'settings did not close',
       );
 
@@ -554,12 +554,8 @@ void main() {
       // (6) Locking must hide the view, keep the connection, and suppress new
       // OS input.  The locked F9 attempt must not replay after unlocking.
       final tabsBeforeLock = tabs().length;
-      // The lock action lives in the library rail, which is offstage while the
-      // session view is visible, so open the library first.
-      await tester.tap(find.byKey(const Key('library-tab')));
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.ensureVisible(find.byKey(const Key('library-nav-lock')));
-      await tester.tap(find.byKey(const Key('library-nav-lock')));
+      await tester.ensureVisible(find.byKey(const Key('lock-open-button')));
+      await tester.tap(find.byKey(const Key('lock-open-button')));
       await until(
         () => find.text('salp 已锁定').evaluate().isNotEmpty,
         reason: 'application lock screen did not appear',

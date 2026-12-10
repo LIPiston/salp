@@ -13,6 +13,9 @@ void main() {
     () async {
       final folder = await Directory.systemTemp.createTemp('salp-rdp-reject-');
       final repo = Repository(folder, Uint8List(32));
+      repo.credentials['reject'] = const Credential(
+        password: 'fixture-password',
+      );
       var prompts = 0;
       final session = RdpSession(
         Host(
@@ -57,6 +60,7 @@ void main() {
     () async {
       final folder = await Directory.systemTemp.createTemp('salp-dart-rdp-');
       final repo = Repository(folder, Uint8List(32));
+      repo.credentials['rdp'] = const Credential(password: 'fixture-password');
       final sshFixture = Platform.environment['SALP_SSH_FIXTURE'];
       if (sshFixture != null) {
         final config = jsonDecode(

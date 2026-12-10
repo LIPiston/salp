@@ -3,6 +3,7 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dartssh2/dartssh2.dart';
 import 'package:ffi/ffi.dart';
 
 import '../l10n/localization.dart';
@@ -117,6 +118,7 @@ class RdpSession extends VncSession {
   SshConnection? _jump;
   Tunnel? _tunnel;
   bool _prompting = false;
+  bool _certificateRejected = false;
   final _modifiers = <int>{};
   final _scanPressed = <int, int>{};
   @override
@@ -129,15 +131,48 @@ class RdpSession extends VncSession {
     void check() {
       repo.checkAuthority(authority);
       if (closed || locked || generation != _generation) {
-        throw LocalizedStateError(
-          (l10n) => l10n.transportRdpContextExpired,
-        );
+        throw LocalizedStateError((l10n) => l10n.transportRdpContextExpired);
       }
     }
 
     try {
       check();
       host.validate();
+      final credentials = repo.credentials[host.id];
+      var user = host.username, password = credentials?.password ?? '';
+      final needsUser = user.trim().isEmpty;
+      if (needsUser || password.isEmpty) {
+        final responses = await prompt(
+          SSHUserInfoRequest(
+            appStrings.transportRdpAuthentication,
+            appStrings.transportRdpCredentialsPrompt(host.label),
+            [
+              if (needsUser)
+                SSHUserInfoPrompt(appStrings.workspaceFieldUsername, true),
+              if (password.isEmpty)
+                SSHUserInfoPrompt(appStrings.workspaceAuthPassword, false),
+            ],
+          ),
+        );
+        check();
+        if (responses == null) {
+          throw LocalizedException((l10n) => l10n.transportRdpAuthCancelled);
+        }
+        if (responses.length !=
+            (needsUser ? 1 : 0) + (password.isEmpty ? 1 : 0)) {
+          throw LocalizedException(
+            (l10n) => l10n.transportRdpCredentialsMissing,
+          );
+        }
+        var index = 0;
+        if (needsUser) user = responses[index++].trim();
+        if (password.isEmpty) password = responses[index];
+        if (user.isEmpty) {
+          throw LocalizedException(
+            (l10n) => l10n.transportRdpCredentialsMissing,
+          );
+        }
+      }
       _api = _RdpApi();
       var address = host.address, port = host.port;
       if (host.jumpIds.isNotEmpty) {
@@ -163,8 +198,7 @@ class RdpSession extends VncSession {
         address = '127.0.0.1';
         port = _tunnel!.listenPort;
       }
-      final credentials = repo.credentials[host.id];
-      var user = host.username, domain = '';
+      var domain = '';
       if (user.contains(r'\')) {
         final index = user.indexOf(r'\');
         domain = user.substring(0, index);
@@ -176,7 +210,7 @@ class RdpSession extends VncSession {
       final strings = [
         address,
         user,
-        credentials?.password ?? '',
+        password,
         domain,
         host.address,
         config.path,
@@ -234,6 +268,7 @@ class RdpSession extends VncSession {
       final authority = repo.epoch, generation = _generation;
       verifyCertificate(details)
           .then((accepted) {
+            _certificateRejected = !accepted;
             if (_handle != nullptr) {
               _api!.trust(
                 _handle,
@@ -249,6 +284,7 @@ class RdpSession extends VncSession {
             }
           })
           .catchError((Object _) {
+            _certificateRejected = true;
             if (_handle != nullptr) _api!.trust(_handle, 0);
           })
           .whenComplete(() => _prompting = false);
@@ -279,10 +315,34 @@ class RdpSession extends VncSession {
       connected = false;
       transitionTo(state == -1 ? VncPhase.failed : VncPhase.disconnected);
       if (state == -1) {
-        final code = _api!.error(_handle).toRadixString(16);
+        final error = _api!.error(_handle);
+        final code =
+            '0x${error.toRadixString(16).padLeft(8, '0').toUpperCase()}';
+        const authenticationErrors = {
+          0x00020009: 'ERRCONNECT_AUTHENTICATION_FAILED',
+          0x00020014: 'ERRCONNECT_LOGON_FAILURE',
+          0x00020015: 'ERRCONNECT_WRONG_PASSWORD',
+          0x0002001b: 'ERRCONNECT_NO_OR_MISSING_CREDENTIALS',
+        };
+        const networkErrors = {
+          0x00020004: 'ERRCONNECT_DNS_ERROR',
+          0x00020005: 'ERRCONNECT_DNS_NAME_NOT_FOUND',
+          0x00020006: 'ERRCONNECT_CONNECT_FAILED',
+          0x0002000d: 'ERRCONNECT_CONNECT_TRANSPORT_FAILED',
+        };
         recordError(
           LocalizedException(
-            (l10n) => l10n.transportErrorRdpConnect(code),
+            (l10n) => _certificateRejected
+                ? l10n.transportErrorRdpCertificateRejected(code)
+                : authenticationErrors.containsKey(error)
+                ? l10n.transportErrorRdpAuthentication(
+                    '${authenticationErrors[error]} / $code',
+                  )
+                : networkErrors.containsKey(error)
+                ? l10n.transportErrorRdpNetwork(
+                    '${networkErrors[error]} / $code',
+                  )
+                : l10n.transportErrorRdpConnect(code),
           ),
         );
       }

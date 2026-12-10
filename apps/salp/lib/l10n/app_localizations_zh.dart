@@ -4009,6 +4009,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transportRdpContextExpired => 'RDP 连接上下文失效';
 
   @override
+  String get transportRdpAuthentication => 'RDP 登录';
+
+  @override
+  String transportRdpCredentialsPrompt(String host) {
+    return '请输入 $host 缺少的 Windows 登录凭据，仅用于本次连接。';
+  }
+
+  @override
+  String get transportRdpAuthCancelled => '已取消 RDP 登录';
+
+  @override
+  String get transportRdpCredentialsMissing => 'RDP 登录需要用户名和密码输入结果';
+
+  @override
+  String transportErrorRdpAuthentication(String code) {
+    return 'RDP 登录失败：NLA 认证未通过（FreeRDP $code）。请检查 Windows 用户名、域和密码；确认证书不代表账号登录成功。';
+  }
+
+  @override
+  String transportErrorRdpCertificateRejected(String code) {
+    return '未接受 RDP 证书（FreeRDP $code），连接已在 Windows 登录前停止。';
+  }
+
+  @override
+  String transportErrorRdpNetwork(String code) {
+    return '无法连接 RDP 服务器（FreeRDP $code），请检查地址、当前映射端口和服务器是否运行。';
+  }
+
+  @override
   String get transportErrorRdpInit => 'FreeRDP 初始化失败';
 
   @override
