@@ -86,7 +86,7 @@ void main() {
     try {
       await server.start(port: 0);
       final opened = await call('terminal_open', {'hostId': host.id});
-      final id = opened['sessionId'];
+      var id = opened['sessionId'];
       approvals.clear();
       final command = "printf 'command-out'; printf 'command-err' >&2; exit 7";
       final started = await call('exec_start', {
@@ -121,7 +121,10 @@ void main() {
       expect(record.exitCode, 7);
       expect(record.framed(), contains('fixture #1 · fixture'));
       final terminalText = visible.single.terminal.buffer.getText();
-      expect(terminalText.split('\n'), containsAll(['command-out', 'command-err']));
+      expect(
+        terminalText.split('\n'),
+        containsAll(['command-out', 'command-err']),
+      );
       expect(terminalText, isNot(contains('╭─ fixture')));
 
       expect(approvals, hasLength(1));
@@ -335,6 +338,10 @@ void main() {
         'sessionId': id,
         'uploadId': interrupted['uploadId'],
       });
+      // Unlock changes the authority of the whole agent session, not just the
+      // upload. Resume unrelated SFTP work on an explicitly opened session.
+      await call('terminal_close', {'sessionId': id});
+      id = (await call('terminal_open', {'hostId': host.id}))['sessionId'];
       final altered = await call('sftp_upload_begin', {
         'sessionId': id,
         'path': '$uploadPath.altered',

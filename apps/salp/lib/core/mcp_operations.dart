@@ -11,6 +11,7 @@ import 'package:pointycastle/export.dart';
 import '../l10n/localization.dart';
 import 'connection.dart';
 import 'host.dart';
+import 'mcp_error.dart';
 
 /// Independent SSH/SFTP channels owned by a visible agent terminal. File bytes
 /// cross MCP directly; no tool can name a local filesystem path.
@@ -18,6 +19,188 @@ class McpOperations {
   final commands = <String, _Command>{};
   int _starting = 0;
   final _uploads = <String, _Upload>{};
+  int get commandCount => commands.length + _starting;
+  List<String> get commandIds => commands.keys.toList();
+
+  static void validateRun(Map<String, dynamic> args) {
+    final command = args['command'];
+    if (command is! String ||
+        command.isEmpty ||
+        utf8.encode(command).length > 32768 ||
+        command.contains('\x00')) {
+      throw McpRemoteError(
+        'INVALID_ARGUMENT',
+        'command 必须为 1–32768 字节且不能含 NUL',
+      );
+    }
+    for (final (key, maximum) in [
+      ('timeoutMs', 300000),
+      ('waitMs', 300000),
+      ('maxOutputBytes', 262144),
+    ]) {
+      final value = args[key];
+      if (value != null && (value is! int || value < 1 || value > maximum)) {
+        throw McpRemoteError('INVALID_ARGUMENT', '$key 超出允许范围 1–$maximum');
+      }
+    }
+  }
+
+  /// One approval at the server boundary, then the same start/read/close path.
+  /// Handoff deliberately transfers ownership of the retained channel to caller.
+  Future<Map<String, dynamic>> run(
+    Map<String, dynamic> args,
+    TerminalSession terminal,
+    int authority,
+    void Function() authorize, {
+    McpClientIdentity? identity,
+  }) async {
+    validateRun(args);
+    final timeout = args['timeoutMs'] as int? ?? 30000;
+    final wait = (args['waitMs'] as int? ?? 1000).clamp(1, timeout);
+    final limit = args['maxOutputBytes'] as int? ?? 65536;
+    final timer = Stopwatch()..start();
+    String? id;
+    var handoff = false, outOffset = 0, errOffset = 0;
+    final out = BytesBuilder(), err = BytesBuilder();
+    Map<String, dynamic> output(
+      String status, {
+      bool known = false,
+      int? exitCode,
+      String? exitSignal,
+      bool truncated = false,
+    }) => {
+      'version': 2,
+      'ok': status == 'COMPLETED' || status == 'RUNNING',
+      'status': status,
+      'commandId': id,
+      'exitCode': exitCode,
+      'exitSignal': exitSignal,
+      ...encodeOutput(out.toBytes(), 'stdout'),
+      ...encodeOutput(err.toBytes(), 'stderr'),
+      'stdoutBytes': out.length,
+      'stderrBytes': err.length,
+      'nextStdoutOffset': outOffset,
+      'nextStderrOffset': errOffset,
+      'durationMs': timer.elapsedMilliseconds,
+      'truncated': truncated,
+      'outputLimitBytes': limit,
+      'remoteStatusKnown': known,
+      'untrusted': true,
+    };
+    try {
+      final started = await call(
+        'exec_start',
+        {'command': args['command'], '_timeoutMs': timeout},
+        terminal,
+        authority,
+        authorize,
+        identity: identity,
+      );
+      id = started['commandId'] as String;
+      while (true) {
+        authorize();
+        final page = await call(
+          'exec_read',
+          {
+            'commandId': id,
+            'stdoutOffset': outOffset,
+            'stderrOffset': errOffset,
+          },
+          terminal,
+          authority,
+          authorize,
+        );
+        var clipped = page['truncated'] == true;
+        for (final (key, target) in [('stdout', out), ('stderr', err)]) {
+          final bytes = base64.decode(page[key] as String);
+          final room = limit - out.length - err.length;
+          if (bytes.length > room) clipped = true;
+          target.add(bytes.take(room).toList());
+        }
+        outOffset = page['nextStdoutOffset'] as int;
+        errOffset = page['nextStderrOffset'] as int;
+        final running = page['running'] == true;
+        final known = page['remoteStatusKnown'] == true;
+        if (clipped) {
+          return {
+            ...output(
+              'OUTPUT_TRUNCATED',
+              known: known,
+              exitCode: page['exitCode'] as int?,
+              exitSignal: page['exitSignal'] as String?,
+              truncated: true,
+            ),
+            'nextAction':
+                '已释放通道；输出未完整保留，远程进程可能仍在运行。不要重放命令；需要分页时使用 exec_start/read/close',
+            'error': McpRemoteError('OUTPUT_TRUNCATED', '输出达到上限').toJson(),
+          };
+        }
+        if (!running && page['hasMore'] == false) {
+          return {
+            ...output(
+              known ? 'COMPLETED' : 'UNKNOWN',
+              known: known,
+              exitCode: page['exitCode'] as int?,
+              exitSignal: page['exitSignal'] as String?,
+            ),
+            if (!known)
+              'error': McpRemoteError(
+                'REMOTE_PROCESS_STATUS_UNKNOWN',
+                'SSH 通道结束但没有可信退出状态，不得自动重放',
+              ).toJson(),
+          };
+        }
+        if (timer.elapsedMilliseconds >= timeout) {
+          return {
+            ...output('UNKNOWN'),
+            'timedOut': true,
+            'timeoutMs': timeout,
+            'error': McpRemoteError(
+              'REMOTE_PROCESS_STATUS_UNKNOWN',
+              '等待命令超时；释放本地通道不证明远程进程已停止',
+            ).toJson(),
+          };
+        }
+        if (timer.elapsedMilliseconds >= wait && page['hasMore'] == false) {
+          handoff = true;
+          return {
+            ...output('RUNNING'),
+            'running': true,
+            'hasMore': false,
+            'nextAction': '使用 exec_read 继续读取，结束后 exec_close 释放通道',
+          };
+        }
+        if (page['hasMore'] == false) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+      }
+    } catch (e) {
+      final error = e is McpRemoteError
+          ? e
+          : McpRemoteError(
+              'REMOTE_PROCESS_STATUS_UNKNOWN',
+              '执行失败或连接中断，远程状态未知，不得自动重放',
+            );
+      return {
+        ...output(
+          id == null && error.code != 'REMOTE_PROCESS_STATUS_UNKNOWN'
+              ? 'FAILED_TO_START'
+              : 'UNKNOWN',
+        ),
+        'error': error.toJson(),
+      };
+    } finally {
+      if (id != null && !handoff) commands.remove(id)?.close();
+    }
+  }
+
+  static Map<String, dynamic> encodeOutput(List<int> bytes, String key) {
+    try {
+      return {key: utf8.decode(bytes), '${key}Encoding': 'utf-8'};
+    } on FormatException {
+      return {key: base64.encode(bytes), '${key}Encoding': 'base64'};
+    }
+  }
 
   Future<Map<String, dynamic>> call(
     String tool,
@@ -32,7 +215,10 @@ class McpOperations {
       final id = args['commandId'];
       final command = commands[id];
       if (command == null) {
-        throw LocalizedStateError((l10n) => l10n.mcpErrorCommandOwnership);
+        throw McpRemoteError(
+          'COMMAND_NOT_FOUND',
+          appStrings.mcpErrorCommandOwnership,
+        );
       }
       if (tool == 'exec_close') {
         commands.remove(id);
@@ -47,6 +233,7 @@ class McpOperations {
       return command.snapshot(
         args['stdoutOffset'] as int? ?? args['offset'] as int? ?? 0,
         args['stderrOffset'] as int? ?? args['offset'] as int? ?? 0,
+        text: args['version'] == 2,
       );
     }
     final ssh = terminal.ssh;
@@ -55,7 +242,17 @@ class McpOperations {
     }
     if (tool == 'exec_start') {
       if (commands.length + _starting >= 16) {
-        throw LocalizedStateError((l10n) => l10n.mcpErrorCommandLimit);
+        throw McpRemoteError(
+          'COMMAND_CHANNEL_LIMIT',
+          appStrings.mcpErrorCommandLimit,
+          details: {
+            'limit': 16,
+            'count': commandCount,
+            'commandIds': commandIds,
+            'nextAction': 'exec_close',
+            'cleanupAvailable': true,
+          },
+        );
       }
       final text = args['command'] as String;
       if (text.isEmpty ||
@@ -78,7 +275,10 @@ class McpOperations {
       );
       mirror.start(atLineStart: terminal.executionAtLineStart);
       var valid = true;
-      final deadline = DateTime.now().add(const Duration(seconds: 20));
+      final startTimeout = Duration(
+        milliseconds: (args['_timeoutMs'] as int? ?? 20000).clamp(1, 20000),
+      );
+      final deadline = DateTime.now().add(startTimeout);
       void check() {
         authorize();
         if (!valid || DateTime.now().isAfter(deadline)) {
@@ -87,7 +287,11 @@ class McpOperations {
       }
 
       try {
-        final session = await ssh.client.execute(text, authorize: check);
+        final session = await ssh.client.execute(
+          text,
+          authorize: check,
+          timeout: startTimeout,
+        );
         try {
           check();
         } catch (_) {
@@ -241,7 +445,9 @@ class McpOperations {
                 bytes.isEmpty ||
                 bytes.length > 65536 ||
                 upload.offset + bytes.length > upload.size) {
-              throw LocalizedFormatException((l10n) => l10n.mcpErrorUploadOffset);
+              throw LocalizedFormatException(
+                (l10n) => l10n.mcpErrorUploadOffset,
+              );
             }
             file = await client.open(
               upload.temporary,
@@ -250,7 +456,9 @@ class McpOperations {
             final attrs = await file.stat();
             if (attrs.type != SftpFileType.regularFile ||
                 attrs.size != upload.offset) {
-              throw LocalizedStateError((l10n) => l10n.mcpErrorUploadTempChanged);
+              throw LocalizedStateError(
+                (l10n) => l10n.mcpErrorUploadTempChanged,
+              );
             }
             await file.writeBytes(
               bytes,
@@ -301,7 +509,9 @@ class McpOperations {
                       .map((b) => b.toRadixString(16).padLeft(2, '0'))
                       .join() !=
                   digest) {
-            throw LocalizedStateError((l10n) => l10n.mcpErrorUploadRemoteDigest);
+            throw LocalizedStateError(
+              (l10n) => l10n.mcpErrorUploadRemoteDigest,
+            );
           }
           await file.close();
           file = null;
@@ -553,7 +763,9 @@ class McpOperations {
       throw LocalizedFormatException((l10n) => l10n.mcpErrorBatchSize);
     }
     return raw.map((item) {
-      if (item is! Map) throw LocalizedFormatException((l10n) => l10n.mcpErrorBatchEntry);
+      if (item is! Map) {
+        throw LocalizedFormatException((l10n) => l10n.mcpErrorBatchEntry);
+      }
       final row = Map<String, dynamic>.from(item);
       final kind = row['operation'];
       if (kind != 'rename' && kind != 'remove') {
@@ -701,26 +913,60 @@ class _Command {
     if (room > 0) target.add(Uint8List.fromList(bytes.take(room).toList()));
   }
 
-  Map<String, dynamic> snapshot(int stdoutOffset, int stderrOffset) {
+  Map<String, dynamic> snapshot(
+    int stdoutOffset,
+    int stderrOffset, {
+    bool text = false,
+  }) {
     if ([stdoutOffset, stderrOffset].any((v) => v < 0 || v > 262144)) {
       throw LocalizedFormatException((l10n) => l10n.mcpErrorOutputOffset);
     }
     List<int> slice(BytesBuilder bytes, int offset) {
       final data = bytes.toBytes();
-      final begin = offset.clamp(0, data.length),
-          end = (offset + 32768).clamp(0, data.length);
+      final begin = offset.clamp(0, data.length);
+      var end = (offset + 32768).clamp(0, data.length);
+      // Avoid splitting a UTF-8 sequence at a page boundary. Invalid binary
+      // stays byte-exact through the explicit Base64 fallback.
+      if (text && end < data.length) {
+        var candidate = end;
+        while (candidate > begin &&
+            end - candidate < 3 &&
+            (data[candidate] & 0xc0) == 0x80) {
+          candidate--;
+        }
+        if (candidate > begin) end = candidate;
+      }
       return data.sublist(begin, end);
     }
 
     final stdout = slice(out, stdoutOffset), stderr = slice(err, stderrOffset);
+    final nextOut = stdoutOffset.clamp(0, out.length) + stdout.length;
+    final nextErr = stderrOffset.clamp(0, err.length) + stderr.length;
+    final running = !(stdoutDone && stderrDone && channelDone);
     return {
-      'stdout': base64.encode(stdout),
-      'stderr': base64.encode(stderr),
-      'nextStdoutOffset': stdoutOffset.clamp(0, out.length) + stdout.length,
-      'nextStderrOffset': stderrOffset.clamp(0, err.length) + stderr.length,
+      'version': text ? 2 : 1,
+      if (text) ...{
+        ...McpOperations.encodeOutput(stdout, 'stdout'),
+        ...McpOperations.encodeOutput(stderr, 'stderr'),
+      } else ...{
+        'stdout': base64.encode(stdout),
+        'stderr': base64.encode(stderr),
+        'stdoutEncoding': 'base64',
+        'stderrEncoding': 'base64',
+      },
+      'stdoutOffset': stdoutOffset,
+      'stderrOffset': stderrOffset,
+      'nextStdoutOffset': nextOut,
+      'nextStderrOffset': nextErr,
       'stdoutBytes': out.length,
       'stderrBytes': err.length,
-      'running': !(stdoutDone && stderrDone && channelDone),
+      'running': running,
+      'hasMore': nextOut < out.length || nextErr < err.length,
+      'remoteStatusKnown':
+          !running &&
+          !failed &&
+          (session.exitCode != null || session.exitSignal != null),
+      'exitSignal': session.exitSignal?.signalName,
       'exitCode': session.exitCode,
       'truncated': truncated,
       'failed': failed,

@@ -14,9 +14,12 @@ import 'repository.dart';
 import 'vault_cipher.dart';
 import 'mcp_mode.dart';
 import 'mcp_operations.dart';
+import 'mcp_error.dart';
 import 'session_log.dart';
 
 export 'mcp_mode.dart' show McpMode;
+
+part 'mcp_remote.dart';
 
 /// Validated, non-secret MCP listen settings that may be persisted locally.
 ///
@@ -127,8 +130,32 @@ class McpApproval {
 }
 
 class _OwnedSession {
-  _OwnedSession(this.owner, this.hostId, this.session);
+  _OwnedSession(
+    this.owner,
+    this.hostId,
+    this.session,
+    this.authority,
+    Repository repo,
+    Host host,
+  ) : generation = session.input.generation,
+      transport = session.ssh,
+      signature = _signature(repo, host);
   final String owner, hostId;
+  final int authority, generation;
+  final String signature;
+  final Object? transport;
+  final createdAt = DateTime.now().toUtc();
+  DateTime lastUsedAt = DateTime.now().toUtc();
+  static String _signature(Repository repo, Host host) => jsonEncode([
+    for (final h in [...host.jumpIds.map(repo.host), host])
+      [h.id, h.protocol.name, h.endpoint, h.username, h.jumpIds],
+  ]);
+  bool contextMatches(Repository repository, Host host) =>
+      authority == repository.epoch &&
+      generation == session.input.generation &&
+      identical(transport, session.ssh) &&
+      host.jumpIds.every((id) => repository.hosts.any((h) => h.id == id)) &&
+      signature == _signature(repository, host);
   final TerminalSession session;
   final operations = McpOperations();
   bool busy = false;
@@ -182,6 +209,12 @@ class McpServer extends ChangeNotifier {
   Future<void>? _closing;
   Future<void>? _closed;
   final _sessions = <String, _OwnedSession>{};
+  final _requests = <String, _RemoteRequest>{};
+  final _connectionFailures =
+      <
+        String,
+        ({int authority, String state, Map<String, dynamic> error, DateTime at})
+      >{};
   final _clients =
       <String, ({McpClientIdentity identity, String token, int authority})>{};
   final _revoked = <String>{};
@@ -236,7 +269,9 @@ class McpServer extends ChangeNotifier {
     _starting = true;
     void check() {
       repository.checkAuthority(authority);
-      if (_epoch != epoch) throw LocalizedStateError((l10n) => l10n.mcpErrorStartCancelled);
+      if (_epoch != epoch) {
+        throw LocalizedStateError((l10n) => l10n.mcpErrorStartCancelled);
+      }
     }
 
     try {
@@ -411,12 +446,27 @@ class McpServer extends ChangeNotifier {
     return null;
   }
 
-  void _check(McpAgent agent, int authority, int serverEpoch) {
-    if (repository.locked || repository.epoch != authority) {
-      throw LocalizedStateError((l10n) => l10n.mcpErrorLocked);
+  void _check(
+    McpAgent agent,
+    int authority,
+    int serverEpoch, {
+    bool allowLocked = false,
+  }) {
+    if (repository.locked && !allowLocked) {
+      throw McpRemoteError(
+        'SALP_LOCKED',
+        appStrings.mcpErrorLocked,
+        requiresUserAction: true,
+      );
+    }
+    if (repository.epoch != authority) {
+      throw McpRemoteError(
+        'SESSION_CONTEXT_CHANGED',
+        appStrings.mcpErrorLocked,
+      );
     }
     if (!running || serverEpoch != _epoch) {
-      throw LocalizedStateError((l10n) => l10n.mcpErrorStopped);
+      throw McpRemoteError('MCP_UNAVAILABLE', appStrings.mcpErrorStopped);
     }
     if (_authenticate('Bearer ${agent.token}')?.id != agent.id) {
       throw LocalizedStateError((l10n) => l10n.mcpErrorAgentRevoked);
@@ -463,11 +513,13 @@ class McpServer extends ChangeNotifier {
     _inflight++;
     Object? id;
     try {
-      _check(agent, authority, serverEpoch);
+      _check(agent, authority, serverEpoch, allowLocked: true);
       final bytes = BytesBuilder(copy: false);
       await for (final chunk in request.timeout(const Duration(seconds: 10))) {
         if (bytes.length + chunk.length > 128 * 1024) {
-          throw LocalizedFormatException((l10n) => l10n.mcpErrorRequestTooLarge);
+          throw LocalizedFormatException(
+            (l10n) => l10n.mcpErrorRequestTooLarge,
+          );
         }
         bytes.add(chunk);
       }
@@ -478,7 +530,7 @@ class McpServer extends ChangeNotifier {
           (id != null && id is! String && id is! num)) {
         throw LocalizedFormatException((l10n) => l10n.mcpErrorInvalidJsonRpc);
       }
-      _check(agent, authority, serverEpoch);
+      _check(agent, authority, serverEpoch, allowLocked: true);
       final method = body['method'];
       final contextId = request.headers.value('Mcp-Session-Id');
       var identity = McpClientIdentity(
@@ -492,7 +544,10 @@ class McpServer extends ChangeNotifier {
             client.identity.agentId != agent.id ||
             client.token != agent.token ||
             client.authority != authority) {
-          throw LocalizedStateError((l10n) => l10n.mcpErrorClientContextExpired);
+          throw McpRemoteError(
+            'SESSION_CONTEXT_CHANGED',
+            appStrings.mcpErrorClientContextExpired,
+          );
         }
         identity = client.identity;
       }
@@ -529,7 +584,10 @@ class McpServer extends ChangeNotifier {
         );
         request.response.headers.set('Mcp-Session-Id', id);
         result = {
-          'protocolVersion': '2025-03-26',
+          'protocolVersion':
+              params is Map && params['protocolVersion'] == '2025-06-18'
+              ? '2025-06-18'
+              : '2025-03-26',
           'capabilities': {'tools': {}},
           'serverInfo': {'name': 'salp', 'version': '0.1.0'},
         };
@@ -547,8 +605,9 @@ class McpServer extends ChangeNotifier {
           serverEpoch,
           identity,
         );
-        _check(agent, authority, serverEpoch);
+        _check(agent, authority, serverEpoch, allowLocked: true);
         result = {
+          if (value is Map<String, dynamic>) 'structuredContent': value,
           'content': [
             {'type': 'text', 'text': jsonEncode(value)},
           ],
@@ -556,7 +615,7 @@ class McpServer extends ChangeNotifier {
       } else {
         throw LocalizedStateError((l10n) => l10n.mcpErrorUnsupportedMethod);
       }
-      _check(agent, authority, serverEpoch);
+      _check(agent, authority, serverEpoch, allowLocked: true);
       _reply(request, 200, {'jsonrpc': '2.0', 'id': id, 'result': result});
     } catch (e) {
       final message = repository.locked || repository.epoch != authority
@@ -569,7 +628,20 @@ class McpServer extends ChangeNotifier {
       _reply(request, 200, {
         'jsonrpc': '2.0',
         'id': id,
-        'error': {'code': -32000, 'message': message},
+        'error': {
+          'code': -32000,
+          'message': message,
+          'data': e is McpRemoteError
+              ? e.toJson()
+              : {
+                  'code': e is FormatException || e is TypeError
+                      ? 'INVALID_ARGUMENT'
+                      : 'OPERATION_FAILED',
+                  'message': message,
+                  'retryable': false,
+                  'requiresUserAction': false,
+                },
+        },
       });
     } finally {
       _inflight--;
@@ -584,7 +656,16 @@ class McpServer extends ChangeNotifier {
     int serverEpoch,
     McpClientIdentity identity,
   ) async {
-    _check(agent, authority, serverEpoch);
+    _check(
+      agent,
+      authority,
+      serverEpoch,
+      allowLocked: _remoteTools.contains(tool),
+    );
+    // High-level requests own their audit lifecycle, including deferred results.
+    if (_remoteTools.contains(tool)) {
+      return _remoteCall(agent, tool, args, authority, serverEpoch, identity);
+    }
     final allowedTool = {
       'hosts_list',
       'terminal_open',
@@ -592,9 +673,12 @@ class McpServer extends ChangeNotifier {
       'terminal_write',
       'terminal_close',
       ..._structuredTools,
+      ..._remoteTools,
     }.contains(tool);
     final owned = _sessions[args['sessionId']];
-    final target = tool == 'terminal_open' ? args['hostId'] : owned?.hostId;
+    final target = tool == 'terminal_open' || _remoteTools.contains(tool)
+        ? args['hostId']
+        : owned?.hostId;
     // Only record a host that really exists in the vault (or is the host of
     // the caller's own session), so caller-supplied names never reach audit.
     final knownTarget =
@@ -667,12 +751,24 @@ class McpServer extends ChangeNotifier {
     if (hostId == null ||
         !agent.allowsHost(hostId) ||
         (id != null && owned?.owner != agent.id)) {
-      throw LocalizedStateError((l10n) => l10n.mcpErrorScope);
+      throw McpRemoteError(
+        id != null ? 'SESSION_NOT_FOUND' : 'HOST_NOT_FOUND',
+        appStrings.mcpErrorScope,
+      );
     }
     if (!repository.hosts.any((host) => host.id == hostId)) {
       throw LocalizedStateError((l10n) => l10n.mcpErrorScope);
     }
     final host = repository.host(hostId);
+    if (tool != 'terminal_close' &&
+        owned != null &&
+        !owned.contextMatches(repository, host)) {
+      throw McpRemoteError(
+        'SESSION_CONTEXT_CHANGED',
+        appStrings.mcpErrorSessionChanged,
+      );
+    }
+    if (owned != null) owned.lastUsedAt = DateTime.now().toUtc();
     if (host.protocol != Protocol.ssh && host.protocol != Protocol.mosh) {
       throw LocalizedStateError((l10n) => l10n.mcpErrorProtocol);
     }
@@ -681,6 +777,9 @@ class McpServer extends ChangeNotifier {
     final interaction = session?.interactionEpoch;
     void checkSession() {
       check();
+      if (_authenticate('Bearer ${agent.token}')?.allowsHost(hostId) != true) {
+        throw McpRemoteError('HOST_NOT_FOUND', appStrings.mcpErrorScope);
+      }
       if (session != null &&
           (session.closed ||
               session.input.generation != generation ||
@@ -704,6 +803,7 @@ class McpServer extends ChangeNotifier {
             'offset',
             'stdoutOffset',
             'stderrOffset',
+            'version',
           ],
           'exec_close' => ['commandId'],
           'sftp_batch' => ['operations'],
@@ -730,6 +830,11 @@ class McpServer extends ChangeNotifier {
       };
       if (args.keys.any((k) => !allowed.contains(k))) {
         throw LocalizedFormatException((l10n) => l10n.mcpErrorUnsupportedArgs);
+      }
+      if (tool == 'exec_read' &&
+          args['version'] != null &&
+          (args['version'] is! int || !{1, 2}.contains(args['version']))) {
+        throw McpRemoteError('INVALID_ARGUMENT', 'version 必须为 1 或 2');
       }
       if (tool == 'sftp_batch') {
         McpOperations.batchOperations(args);
@@ -776,7 +881,11 @@ class McpServer extends ChangeNotifier {
     if (needsApproval &&
         !await approve(McpApproval(agent, host, tool, id, payload))
             .timeout(const Duration(minutes: 2), onTimeout: () => false)) {
-      throw LocalizedStateError((l10n) => l10n.mcpErrorNotApproved);
+      throw McpRemoteError(
+        'APPROVAL_DENIED',
+        appStrings.mcpErrorNotApproved,
+        requiresUserAction: true,
+      );
     }
     audit.approver = needsApproval
         ? 'human'
@@ -785,10 +894,12 @@ class McpServer extends ChangeNotifier {
         : 'read_rule';
     checkSession();
     if (structured) {
-      if (owned!.busy) throw LocalizedStateError((l10n) => l10n.mcpErrorSessionBusy);
+      if (owned!.busy) {
+        throw LocalizedStateError((l10n) => l10n.mcpErrorSessionBusy);
+      }
       owned.busy = true;
       try {
-        return await owned.operations.call(
+        final value = await owned.operations.call(
           tool,
           args,
           session!,
@@ -796,6 +907,9 @@ class McpServer extends ChangeNotifier {
           checkSession,
           identity: identity,
         );
+        return tool == 'exec_read'
+            ? {'sessionId': id, 'commandId': args['commandId'], ...value}
+            : value;
       } finally {
         owned.busy = false;
       }
@@ -823,7 +937,14 @@ class McpServer extends ChangeNotifier {
           rethrow;
         }
         final sessionId = Host.newId();
-        _sessions[sessionId] = _OwnedSession(agent.id, host.id, opened);
+        _sessions[sessionId] = _OwnedSession(
+          agent.id,
+          host.id,
+          opened,
+          authority,
+          repository,
+          host,
+        );
         return {
           'sessionId': sessionId,
           'status': opened.status,
@@ -846,7 +967,9 @@ class McpServer extends ChangeNotifier {
       };
     }
     if (tool == 'terminal_write') {
-      if (!session!.connected) throw LocalizedStateError((l10n) => l10n.mcpErrorNotConnected);
+      if (!session!.connected) {
+        throw LocalizedStateError((l10n) => l10n.mcpErrorNotConnected);
+      }
       final inputEpoch = ++session.interactionEpoch;
       final record = session.executions.beginInteractive(
         utf8.decode(payload!, allowMalformed: true),
@@ -875,7 +998,8 @@ class McpServer extends ChangeNotifier {
         check();
         record.markSent();
         return {
-          'status': 'Submitted to the transport; read the remote result separately',
+          'status':
+              'Submitted to the transport; read the remote result separately',
         };
       } catch (_) {
         record.finish(interrupted: true);
@@ -895,6 +1019,14 @@ class McpServer extends ChangeNotifier {
     // Deny immediately, even while encrypted persistence or socket close waits.
     _revoked.add(id);
     _clients.removeWhere((_, c) => c.identity.agentId == id);
+    for (final request in _requests.values.where(
+      (r) => r.owner == id && r.pending,
+    )) {
+      if (!request.cancelled.isCompleted) request.cancelled.complete();
+      unawaited(request.opening?.close() ?? Future<void>.value());
+    }
+    _requests.removeWhere((_, r) => r.owner == id);
+    _connectionFailures.removeWhere((key, _) => key.startsWith('$id/'));
     final sessions = _sessions.values.where((s) => s.owner == id).toList();
     _sessions.removeWhere((_, s) => s.owner == id);
     notifyListeners();
@@ -914,6 +1046,15 @@ class McpServer extends ChangeNotifier {
     if (retry != null && !retry.isCompleted) retry.complete();
     final server = _server, audit = _audit;
     final sessions = _sessions.values.toList();
+    final opening = <TerminalSession>[];
+    for (final request in _requests.values) {
+      if (request.pending && !request.cancelled.isCompleted) {
+        request.cancelled.complete();
+      }
+      if (request.opening != null) opening.add(request.opening!);
+    }
+    _requests.clear();
+    _connectionFailures.clear();
     _server = null;
     _audit = null;
     _sessions.clear();
@@ -922,6 +1063,7 @@ class McpServer extends ChangeNotifier {
       if (server != null) server.close(force: true).then<void>((_) {}),
       if (audit != null) audit.close(),
       ...sessions.map((owned) => owned.close()),
+      ...opening.map((session) => session.close()),
     ]).then<void>((_) {});
     final tracked = closing.whenComplete(() {
       _closing = null;
@@ -955,39 +1097,80 @@ const _structuredTools = {
 };
 
 final _tools = [
+  for (final name in _remoteTools)
+    {
+      'name': name,
+      'description': switch (name) {
+        'session_status' => 'Inspect an authorized host and optionally its dedicated session. No connection or approval is started. hostId and sessionId are different identifiers.',
+        'session_ensure' => 'Reuse a valid dedicated SSH session or create one through existing approval and host-key confirmation. Returns requestId when pending; poll request_status, do not repeat commands.',
+        'exec_run' => 'Run one short SSH command with existing approval, audit and channel limits. UTF-8 text or explicitly marked Base64. Poll request_status for pending approval/connection. RUNNING transfers commandId to exec_read/exec_close. Unknown outcomes must never be replayed automatically.',
+        'request_status' => 'Read a pending or completed request without executing it again. Results retained for five minutes, up to 64 requests.',
+        _ => 'Cancel an owned pending request. Cancellation after submission cannot guarantee a remote process stopped.',
+      },
+      'inputSchema': {
+        'type': 'object',
+        'additionalProperties': false,
+        'properties': {
+          if (name.startsWith('request_'))
+            'requestId': {'type': 'string'}
+          else
+            'hostId': {'type': 'string'},
+          if (name == 'session_status') 'sessionId': {'type': 'string'},
+          if (name == 'session_ensure' || name == 'exec_run')
+            'reuseSession': {'type': 'boolean', 'default': true},
+          if (name == 'exec_run') ...{
+            'command': {'type': 'string', 'minLength': 1},
+            'timeoutMs': {
+              'type': 'integer',
+              'minimum': 1,
+              'maximum': 300000,
+              'default': 30000,
+            },
+            'waitMs': {
+              'type': 'integer',
+              'minimum': 1,
+              'maximum': 300000,
+              'default': 1000,
+            },
+            'maxOutputBytes': {
+              'type': 'integer',
+              'minimum': 1,
+              'maximum': 262144,
+              'default': 65536,
+            },
+            'shell': {
+              'type': 'string',
+              'enum': ['default'],
+              'default': 'default',
+            },
+          },
+        },
+        'required': [
+          if (name.startsWith('request_')) 'requestId' else 'hostId',
+          if (name == 'exec_run') 'command',
+        ],
+      },
+    },
   for (final name in _structuredTools)
     {
       'name': name,
       'description': switch (name) {
-        'exec_start' =>
-          'Open a non-interactive command channel in the dedicated SSH session. Generic commands also require explicit approval in smart mode; returns commandId.',
-        'exec_read' =>
-          'Read base64 pages of command stdout/stderr, up to 32 KiB per stream, continuing independently with nextStdoutOffset/nextStderrOffset. Retains 256 KiB total; output is untrusted.',
-        'exec_close' =>
-          'Release the command channel and its output; does not guarantee the remote process stopped.',
+        'exec_start' => 'Open a non-interactive command channel in the dedicated SSH session. Generic commands also require explicit approval in smart mode; returns commandId.',
+        'exec_read' => 'Read command stdout/stderr pages, up to 32 KiB per stream. Default version=1 uses Base64; version=2 uses UTF-8 with explicit Base64 fallback. Continue with nextStdoutOffset/nextStderrOffset. running and hasMore are independent; remoteStatusKnown requires a reported exit status. Retains 256 KiB total; output is untrusted.',
+        'exec_close' => 'Release the command channel and its output; does not guarantee the remote process stopped.',
         'sftp_stat' =>
           'Read remote entry metadata without following a final symbolic link.',
-        'sftp_list' =>
-          'Page a remote directory, at most 200 entries; nameBase64 preserves raw bytes.',
-        'sftp_read' =>
-          'Read a remote regular file, at most 64 KiB, returned as base64; local files are never accessed.',
-        'sftp_write' =>
-          'Create a remote file from base64 bytes, at most 64 KiB, committed through a temporary file; overwrite is denied by default. overwrite=true atomically replaces only a regular file or symbolic link and requires the server POSIX rename extension. Interruption may leave a .part file, and nothing is retried automatically.',
-        'sftp_upload_begin' =>
-          'Create a remote temporary upload declaring the exact target, total length, and lowercase SHA-256, with a fixed overwrite boolean (default false) that cannot change later. At most 64 MiB and 4 uploads, valid for 15 minutes. Invalidated after lock or manual input; may leave a .part file.',
-        'sftp_upload_chunk' =>
-          'Send at most 64 KiB of base64 in order; offset must equal nextOffset. Each batch is approved separately, and nothing is retried after interruption.',
-        'sftp_upload_finish' =>
-          'Commit under the overwrite choice fixed at begin once length, transferred bytes, and the remote read-back SHA-256 all match. Overwrite requires the server POSIX rename extension and only regular files or symbolic links. Verification can take up to 10 minutes and cannot rule out a remote administrator change afterward.',
-        'sftp_upload_abort' =>
-          'Explicitly delete this upload temporary path; the final target is never deleted.',
+        'sftp_list' => 'Page a remote directory, at most 200 entries; nameBase64 preserves raw bytes.',
+        'sftp_read' => 'Read a remote regular file, at most 64 KiB, returned as base64; local files are never accessed.',
+        'sftp_write' => 'Create a remote file from base64 bytes, at most 64 KiB, committed through a temporary file; overwrite is denied by default. overwrite=true atomically replaces only a regular file or symbolic link and requires the server POSIX rename extension. Interruption may leave a .part file, and nothing is retried automatically.',
+        'sftp_upload_begin' => 'Create a remote temporary upload declaring the exact target, total length, and lowercase SHA-256, with a fixed overwrite boolean (default false) that cannot change later. At most 64 MiB and 4 uploads, valid for 15 minutes. Invalidated after lock or manual input; may leave a .part file.',
+        'sftp_upload_chunk' => 'Send at most 64 KiB of base64 in order; offset must equal nextOffset. Each batch is approved separately, and nothing is retried after interruption.',
+        'sftp_upload_finish' => 'Commit under the overwrite choice fixed at begin once length, transferred bytes, and the remote read-back SHA-256 all match. Overwrite requires the server POSIX rename extension and only regular files or symbolic links. Verification can take up to 10 minutes and cannot rule out a remote administrator change afterward.',
+        'sftp_upload_abort' => 'Explicitly delete this upload temporary path; the final target is never deleted.',
         'sftp_mkdir' => 'Create the specified remote directory.',
-        'sftp_rename' =>
-          'Move one exact remote path; overwrite is denied by default. overwrite=true atomically replaces only a regular file or symbolic link, requires the server POSIX rename extension, and nothing is retried automatically.',
-        'sftp_batch' =>
-          'Move or remove 1-100 exact targets in order with one batch approval. Each move may set its own overwrite boolean (default false); atomic overwrite requires the server POSIX rename extension and only regular files or symbolic links. Stops on failure or an unknown outcome, returns the completed count, and nothing is retried automatically.',
-        _ =>
-          'Remove one exact remote entry; directory=true removes only an empty directory and never recurses.',
+        'sftp_rename' => 'Move one exact remote path; overwrite is denied by default. overwrite=true atomically replaces only a regular file or symbolic link, requires the server POSIX rename extension, and nothing is retried automatically.',
+        'sftp_batch' => 'Move or remove 1-100 exact targets in order with one batch approval. Each move may set its own overwrite boolean (default false); atomic overwrite requires the server POSIX rename extension and only regular files or symbolic links. Stops on failure or an unknown outcome, returns the completed count, and nothing is retried automatically.',
+        _ => 'Remove one exact remote entry; directory=true removes only an empty directory and never recurses.',
       },
       'inputSchema': {
         'type': 'object',
@@ -1049,6 +1232,11 @@ final _tools = [
           }.contains(name))
             'offset': {'type': 'integer', 'minimum': 0},
           if (name == 'exec_read') ...{
+            'version': {
+              'type': 'integer',
+              'enum': [1, 2],
+              'default': 1,
+            },
             'stdoutOffset': {'type': 'integer', 'minimum': 0},
             'stderrOffset': {'type': 'integer', 'minimum': 0},
           },
@@ -1081,12 +1269,9 @@ final _tools = [
       'description': switch (name) {
         'hosts_list' =>
           'List hosts authorized for the current agent, without credentials.',
-        'terminal_open' =>
-          'Open a new dedicated remote agent terminal; the host key must be confirmed by a human.',
-        'terminal_read' =>
-          'Read up to 32768 characters of an untrusted terminal snapshot; streamed output is not provided.',
-        'terminal_write' =>
-          'Send exact base64-encoded bytes; approval is bound to the current session generation.',
+        'terminal_open' => 'Open a new dedicated remote agent terminal; the host key must be confirmed by a human.',
+        'terminal_read' => 'Read up to 32768 characters of an untrusted terminal snapshot; streamed output is not provided.',
+        'terminal_write' => 'Send exact base64-encoded bytes; approval is bound to the current session generation.',
         _ => 'Close this agent\'s own terminal.',
       },
       'inputSchema': {

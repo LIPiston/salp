@@ -34,6 +34,9 @@ typedef VerifyHost = Future<bool> Function(
 );
 typedef PromptAuth = Future<List<String>?> Function(SSHUserInfoRequest request);
 
+/// An opener may publish progress without changing the legacy MCP callback.
+const mcpSessionObserver = #salpMcpSessionObserver;
+
 class TrustSaved implements Exception {
   @override
   String toString() => appStrings.transportErrorHostKeySaved;
@@ -233,6 +236,9 @@ class TerminalSession extends ChangeNotifier {
         _resize?.call(columns, rows);
       }
     };
+    (Zone.current[mcpSessionObserver] as void Function(TerminalSession)?)?.call(
+      this,
+    );
   }
   final String title;
   final Host? host;
@@ -246,6 +252,8 @@ class TerminalSession extends ChangeNotifier {
   int _serialBaud = 0, _serialBits = 0, _serialStopBits = 0;
   String? _statusOverride;
   Object? _error;
+  String? connectionFailureCode;
+  bool waitingHostKey = false, waitingAuthentication = false;
   static const int maxConnectionSteps = 32;
   final _connectionSteps = <TerminalConnectionStep>[
     TerminalConnectionStep.connecting,
@@ -561,6 +569,7 @@ class TerminalSession extends ChangeNotifier {
   }) async {
     final generation = input.generation;
     final authority = repo.epoch;
+    var hostKeyPrompted = false;
     void check() {
       repo.checkAuthority(authority);
       _checkOpening(generation);
@@ -574,13 +583,26 @@ class TerminalSession extends ChangeNotifier {
       ssh = await SshConnection.connect(
         repo,
         host!,
-        (h, algorithm, fingerprint, previous) {
+        (h, algorithm, fingerprint, previous) async {
+          hostKeyPrompted = true;
+          waitingHostKey = true;
           _recordStep(TerminalConnectionStep.verifyingHost);
-          return verify(h, algorithm, fingerprint, previous);
+          try {
+            return await verify(h, algorithm, fingerprint, previous);
+          } finally {
+            waitingHostKey = false;
+            notifyListeners();
+          }
         },
-        (request) {
+        (request) async {
+          waitingAuthentication = true;
           _recordStep(TerminalConnectionStep.authenticating);
-          return prompt(request);
+          try {
+            return await prompt(request);
+          } finally {
+            waitingAuthentication = false;
+            notifyListeners();
+          }
         },
         authorize: check,
       );
@@ -621,6 +643,14 @@ class TerminalSession extends ChangeNotifier {
       await autoStartLog(repo);
     } catch (e) {
       await ssh?.close();
+      connectionFailureCode =
+          hostKeyPrompted || e is TrustSaved || e is SSHHostkeyError
+          ? 'HOST_KEY_CONFIRMATION_REQUIRED'
+          : e is SSHAuthFailError ||
+                e is SSHKeyDecodeError ||
+                e is SSHKeyDecryptError
+          ? 'SSH_AUTH_FAILED'
+          : 'SSH_NETWORK_ERROR';
       _setPhase(TerminalConnectionPhase.failed);
       _setError(
         e is TrustSaved || e is LocalizedException
