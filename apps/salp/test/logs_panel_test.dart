@@ -33,7 +33,7 @@ void main() {
       final dir = Directory.systemTemp.createTempSync('salp-logs-damage-');
       addTearDown(() => dir.deleteSync(recursive: true));
       final repo = Repository(dir, Uint8List(32));
-      final broken = File('${dir.path}/logs/broken.salp-log');
+      final broken = File.fromUri(dir.uri.resolve('logs/broken.salp-log'));
       await tester.runAsync(() async {
         final log = await SessionLog.start(
           Directory('${dir.path}/logs'),

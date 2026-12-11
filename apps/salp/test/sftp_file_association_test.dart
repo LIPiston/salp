@@ -32,7 +32,7 @@ void main() {
       await tester.runAsync(() async {
         dir = await Directory.systemTemp.createTemp('salp-associated-open-');
         repo = Repository(dir, Uint8List(32));
-        source = await File('${dir.path}/report ; safe.TXT')
+        source = await File.fromUri(dir.uri.resolve('report ; safe.TXT'))
             .writeAsString('exact text preview');
         output = File('${dir.path}/received.json');
         script = await File('${dir.path}/capture.py').writeAsString(
@@ -41,7 +41,7 @@ void main() {
         await repo.saveFileAssociation(
           FileAssociation(
             extension: 'txt',
-            executable: '/usr/bin/python3',
+            executable: Platform.isWindows ? 'python' : 'python3',
             arguments: [script.path, output.path],
           ),
           repo.epoch,

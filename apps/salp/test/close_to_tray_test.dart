@@ -12,6 +12,7 @@ import 'package:salp/core/vault_cipher.dart';
 import 'package:salp/main.dart';
 import 'package:salp/ui/workbench.dart';
 
+import 'key_library_ui_test.dart' show pumpCommitted;
 import 'support/localized_app.dart';
 
 Future<void> writeVault(
@@ -278,11 +279,7 @@ void main() {
       // runAsync would wait on a fake-zone future from the real zone and
       // deadlock. Instead yield to real I/O and pump the fake zone until the
       // close notification confirms the audit/session handles are released.
-      for (var i = 0; i < 200 && !closed; i++) {
-        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-        await tester.pump();
-      }
-      expect(closed, isTrue);
+      await pumpCommitted(tester, () => closed);
       // Already complete: this also verifies the shared close future itself.
       await mcp.closed;
     },

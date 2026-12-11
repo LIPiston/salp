@@ -105,6 +105,7 @@ void main() {
   });
 
   test('actual process receives a spaced path literally; launch failures are reported', () async {
+    final python = Platform.isWindows ? 'python' : 'python3';
     final source = File('${directory.path}/a ; touch unwanted.txt');
     await source.writeAsString('original');
     final output = '${directory.path}/received.json';
@@ -114,7 +115,7 @@ void main() {
     );
     final association = FileAssociation(
       extension: 'txt',
-      executable: '/usr/bin/python3',
+      executable: python,
       arguments: [app.path, output, '--label=two words', '{file}'],
     );
     await association.open(source.path);
@@ -126,16 +127,19 @@ void main() {
     await expectLater(
       FileAssociation(
         extension: 'txt',
-        executable: '/missing/editor',
+        executable: File.fromUri(directory.uri.resolve('missing-editor')).path,
       ).open(source.path),
       throwsA(isA<ProcessException>()),
     );
     await expectLater(
       FileAssociation(
         extension: 'txt',
-        executable: '/bin/false',
+        executable: python,
+        arguments: ['-c', 'import sys; sys.exit(7)'],
       ).open(source.path),
-      throwsA(isA<ProcessException>()),
+      throwsA(
+        isA<ProcessException>().having((e) => e.errorCode, 'errorCode', 7),
+      ),
     );
     await expectLater(
       association.open('${directory.path}/missing.txt'),
