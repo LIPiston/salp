@@ -33,7 +33,7 @@ void main() {
       final dir = Directory.systemTemp.createTempSync('salp-logs-damage-');
       addTearDown(() => dir.deleteSync(recursive: true));
       final repo = Repository(dir, Uint8List(32));
-      final broken = File('${dir.path}/logs/broken.salp-log');
+      final broken = File.fromUri(dir.uri.resolve('logs/broken.salp-log'));
       await tester.runAsync(() async {
         final log = await SessionLog.start(
           Directory('${dir.path}/logs'),
@@ -53,7 +53,9 @@ void main() {
         () => find.text('Readable session').evaluate().isNotEmpty,
       );
       expect(find.text('信息不可读'), findsOneWidget);
-      await tester.tap(find.byKey(ValueKey('log-row-${broken.path}')));
+      // Directory enumeration may spell the same Windows path differently.
+      // Select the damaged row through the status the user sees.
+      await tester.tap(find.text('信息不可读'));
       await pumpCommitted(
         tester,
         () => find.text('日志无法读取、尚未完成写入或授权已过期').evaluate().isNotEmpty,

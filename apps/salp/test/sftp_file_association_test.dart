@@ -32,16 +32,21 @@ void main() {
       await tester.runAsync(() async {
         dir = await Directory.systemTemp.createTemp('salp-associated-open-');
         repo = Repository(dir, Uint8List(32));
-        source = await File('${dir.path}/report ; safe.TXT')
+        source = await File.fromUri(dir.uri.resolve('report ; safe.TXT'))
             .writeAsString('exact text preview');
         output = File('${dir.path}/received.json');
         script = await File('${dir.path}/capture.py').writeAsString(
-          'import json,sys\nopen(sys.argv[1],"w").write(json.dumps(sys.argv[2:]))\n',
+          // Keep the staged file empty past open()'s launcher check, then
+          // publish the result only after its contents have been closed.
+          'import json,os,sys,time\n'
+          'with open(sys.argv[1]+".pending","w") as captured:\n'
+          '    time.sleep(2)\n    captured.write(json.dumps(sys.argv[2:]))\n'
+          'os.replace(sys.argv[1]+".pending",sys.argv[1])\n',
         );
         await repo.saveFileAssociation(
           FileAssociation(
             extension: 'txt',
-            executable: '/usr/bin/python3',
+            executable: Platform.isWindows ? 'python' : 'python3',
             arguments: [script.path, output.path],
           ),
           repo.epoch,
