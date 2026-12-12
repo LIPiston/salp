@@ -1,6 +1,6 @@
 # Nightly Windows 失败修复记录
 
-修复位于独立分支 `fix/nightly-windows`，首个修复提交为 `cfce322f377364ce09fdb45566d7cf4277e90a78`。两次 Windows 验证分别发现损坏日志行定位和进程输出等待的残留问题，均已继续修正；最新本地回归通过，Windows 最终结果待复验。修复尚未进入远端 main，也未发布新安装包。
+修复位于独立分支 `fix/nightly-windows`，最终代码提交为 `e64db6047fd7966bfe2316882d490cc4d7266e79`。[Windows 完整验证 48910929238](https://github.com/LIPiston/salp/actions/runs/48910929238) 已成功结束：Windows 测试 981 通过、106 条件跳过、0 失败；真实 agent 检查 6 项和原生应用集成测试 1 项通过，便携包及安装包均完成构建、验证和上传。修复尚未进入远端 main，也未发布到 nightly release。
 
 ## 原失败及根因
 
@@ -43,6 +43,29 @@ python3 tool/run.py flutter analyze --no-pub
 
 在修改等待逻辑前，为两个原有脚本分别加入 2 秒的输出前延迟和创建空文件后的写入延迟。本地运行这两个文件，实际得到同样的 `PathNotFoundException` 和 `FormatException: Unexpected end of input`，3 通过、2 失败。随后脚本改为写完并关闭同目录 `.pending` 文件再调用 `os.replace` 发布结果，普通测试也等待结果文件；保留 2 秒延迟后，上述 21 项回归通过。没有延长产品的启动检查，也没有把超时当作进程失败。
 
-两次 Windows 运行都因单元测试失败，后续 Windows agent fixture、原生应用流程、便携包和安装包步骤未执行。最新改动仍需 Windows 完整复验，不能把这些运行作为构建已恢复的证明。没有触发会发布 nightly 的工作流。
+前两次 Windows 运行都因单元测试失败，后续 Windows agent fixture、原生应用流程、便携包和安装包步骤未执行。它们是修复过程的失败证据，不能作为构建已恢复的证明。
 
-原工作区 `/home/lipiston/Documents/codes/salp` 的 main 保持干净，仍有原先未推送的 3 个提交；没有把它们加入本修复分支。独立 worktree 保留在 `/home/lipiston/.local/share/opencode/worktree/3316fb/nightly-windows-fix`，供继续验证。
+最终代码 `e64db6047fd7966bfe2316882d490cc4d7266e79` 由用户推送后启动 [48910929238](https://github.com/LIPiston/salp/actions/runs/48910929238)，Windows job `150425808857` 于 2026-12-12T01:26:35Z 成功结束。实际日志与上传产物均已下载核对：
+
+| 检查 | 实际结果 |
+| --- | --- |
+| Windows 静态分析 | `No issues found! (ran in 20.1s)` |
+| Windows 完整测试目录 | `05:55 +981 ~106: All tests passed!`，本次修复的用例实际执行，没有新增跳过 |
+| 真实 Windows OpenSSH agent 与 named pipe 故障检查 | `00:15 +6: All tests passed!`，真实签名、锁定撤销、分片、截断、超限和超时检查通过 |
+| Windows 原生应用集成 | `1 test passed.`，实际 Windows 应用的凭据库存取、UI 与受锁定控制的 PowerShell PTY 流程通过 |
+| Release 与便携包 | 构建成功；仅从包目录和系统目录加载 DLL，RDP 导出、串口枚举和首帧启动检查通过 |
+| 安装包 | 编译、静默安装、已安装应用启动检查、卸载及卸载后可执行文件清理检查通过 |
+| 产物上传 | `salp-windows-x64-25`，包含便携 ZIP 和安装 EXE；诊断产物 `windows-diagnostics-25` |
+
+106 个条件跳过属于现有测试的专用 fixture 或平台条件；Windows agent 的 6 项随后在专用 fixture 中执行并通过。此工作流没有配置真实 SSH/RDP/VNC/WebDAV 服务和串口硬件，不能把构建恢复扩展为这些协议和硬件的全面验收。便携包启动检查的原始报告也明确限制为 Windows CI 启动验证。
+
+[下载本次 Windows 包](https://github.com/LIPiston/salp/actions/runs/48910929238/artifacts/16589220897)，产物按工作流配置保留 14 天。下载后的两个文件均与 Windows 日志的 SHA-256 一致，便携包内 `build-info.json` 的 commit 也确认为 `e64db6047fd7966bfe2316882d490cc4d7266e79`：
+
+| 文件 | 字节数 | SHA-256 |
+| --- | ---: | --- |
+| `salp-windows-x64.zip` | 57319622 | `E83C1014036BB0AF941F2B23DE84C2E0653C7EAB719CDFD61D0D21A08E517BC3` |
+| `salp-windows-x64-nightly-setup.exe` | 40273948 | `71C1E11FA83F3E179287123167BFADF0B4D414BC5FB57BFFA3D8EDB6330EDE0F` |
+
+原始日志保存在本地验证页的 `evidence/windows-run.txt`，运行元数据和产物元数据分别为 `windows-run.json`、`windows-artifacts.json`。报告中的行为证据引用原日志的连续原样片段，没有改写为模拟输出。没有触发会发布 nightly 的工作流。
+
+原工作区 `/home/lipiston/Documents/codes/salp` 的 main 未加入本修复分支，原先未推送的 3 个提交保持原处。独立 worktree 保留在 `/home/lipiston/.local/share/opencode/worktree/3316fb/nightly-windows-fix`。修复代码已经推送，下一次 nightly 要使用本修复仍需先合入远端 main。
