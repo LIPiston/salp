@@ -7,6 +7,7 @@ import 'package:salp/core/file_association.dart';
 import 'package:salp/core/repository.dart';
 
 import 'appearance_repository_test.dart' show writeVault;
+import 'key_library_ui_test.dart' show committed;
 
 void main() {
   late Directory directory;
@@ -108,18 +109,23 @@ void main() {
     final python = Platform.isWindows ? 'python' : 'python3';
     final source = File('${directory.path}/a ; touch unwanted.txt');
     await source.writeAsString('original');
-    final output = '${directory.path}/received.json';
+    final output = File('${directory.path}/received.json');
     final app = File('${directory.path}/capture app.py');
     await app.writeAsString(
-      'import json,sys\nopen(sys.argv[1],"w").write(json.dumps(sys.argv[2:]))\n',
+      // Exceed open()'s one-second launcher check before publishing output.
+      'import json,os,sys,time\ntime.sleep(2)\n'
+      'with open(sys.argv[1]+".pending","w") as captured:\n'
+      '    captured.write(json.dumps(sys.argv[2:]))\n'
+      'os.replace(sys.argv[1]+".pending",sys.argv[1])\n',
     );
     final association = FileAssociation(
       extension: 'txt',
       executable: python,
-      arguments: [app.path, output, '--label=two words', '{file}'],
+      arguments: [app.path, output.path, '--label=two words', '{file}'],
     );
     await association.open(source.path);
-    expect(jsonDecode(await File(output).readAsString()), [
+    await committed(output.existsSync);
+    expect(jsonDecode(await output.readAsString()), [
       '--label=two words',
       source.path,
     ]);

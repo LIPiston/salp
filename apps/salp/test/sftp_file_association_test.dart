@@ -36,7 +36,12 @@ void main() {
             .writeAsString('exact text preview');
         output = File('${dir.path}/received.json');
         script = await File('${dir.path}/capture.py').writeAsString(
-          'import json,sys\nopen(sys.argv[1],"w").write(json.dumps(sys.argv[2:]))\n',
+          // Keep the staged file empty past open()'s launcher check, then
+          // publish the result only after its contents have been closed.
+          'import json,os,sys,time\n'
+          'with open(sys.argv[1]+".pending","w") as captured:\n'
+          '    time.sleep(2)\n    captured.write(json.dumps(sys.argv[2:]))\n'
+          'os.replace(sys.argv[1]+".pending",sys.argv[1])\n',
         );
         await repo.saveFileAssociation(
           FileAssociation(
