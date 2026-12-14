@@ -411,6 +411,31 @@ class _McpDialogState extends State<McpDialog> {
     }
   }
 
+  Future<void> _setKeepOnSystemLock(bool enabled) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      message = null;
+    });
+    try {
+      final guard = await authorizeSensitiveDialog(
+        context,
+        widget.repository,
+        SensitiveAction.mcpConfigure,
+      );
+      if (guard == null || !mounted || !widget.active) return;
+      await widget.repository.setMcpKeepOnSystemLock(
+        enabled,
+        authority,
+        authorize: guard,
+      );
+    } catch (_) {
+      if (mounted) setState(() => message = context.l10n.mcpServiceOpFailed);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> _setMode(McpMode mode) async {
     if (busy || mode == widget.repository.mcpMode) return;
     final l10n = context.l10n;
@@ -705,6 +730,16 @@ class _McpDialogState extends State<McpDialog> {
                 labelText: context.l10n.mcpAllowedHostsLabel,
                 helperText: context.l10n.mcpAllowedHostsHelper,
                 helperMaxLines: 4,
+              ),
+            ),
+            SettingsRow(
+              label: context.l10n.mcpKeepOnSystemLock,
+              description: context.l10n.mcpKeepOnSystemLockHelper,
+              controlWidth: 64,
+              control: Switch(
+                key: const Key('mcp-keep-on-system-lock'),
+                value: widget.repository.mcpKeepOnSystemLock,
+                onChanged: busy ? null : _setKeepOnSystemLock,
               ),
             ),
           ],

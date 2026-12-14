@@ -1329,6 +1329,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpNewAgentLabel => '新 agent 名称';
 
   @override
+  String get mcpKeepOnSystemLock => '系统锁屏时保持 MCP 可用';
+
+  @override
+  String get mcpKeepOnSystemLockHelper =>
+      '系统锁屏期间，已授权的 MCP 客户端仍可按权限执行远程命令。本地窗口和交互式输入保持锁定。手动锁定或需要主密码时，MCP 仍会暂停。';
+
+  @override
   String get mcpGlobalModeLabel => '全局权限等级';
 
   @override
@@ -2507,7 +2514,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeSearchSync => '同步 WebDAV 备份';
 
   @override
-  String get themeSearchMcp => 'MCP 服务 客户端 agent 监听 审批 密钥';
+  String get themeSearchMcp => 'MCP 服务 客户端 agent 监听 审批 密钥 系统锁屏';
 
   @override
   String get themeSearchGeneral => '常规 关闭 窗口 系统托盘 重复启动 双开 实例 关于 版本 许可证';

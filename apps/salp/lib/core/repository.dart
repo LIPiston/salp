@@ -79,16 +79,70 @@ class Repository {
   // Repeated-launch handling is also a local desktop window preference.
   bool duplicateLaunchRemember = false;
   DuplicateLaunchChoice? duplicateLaunchChoice;
-  // MCP auto-start intent and the last non-secret listen configuration. Both
-  // stay local and are never part of syncEntries().
+  // MCP preferences stay local and are never part of syncEntries().
   bool mcpAutoStart = false;
+  bool _mcpKeepOnSystemLock = false;
+  bool get mcpKeepOnSystemLock => _mcpKeepOnSystemLock;
   Map<String, dynamic> mcpListen = {};
   // One global approval level for every agent. Local only, like the listener.
   McpMode mcpMode = McpMode.approve;
   SensitiveAuthentication sensitiveAuthentication = SensitiveAuthentication();
   int autoLockMinutes = 15;
-  bool locked = false;
-  int epoch = 0;
+  bool _locked = false;
+  bool get locked => _locked;
+  set locked(bool value) {
+    if (_locked != value || _systemUnlock != null) setLockState(value);
+  }
+
+  int _epoch = 0, _mcpEpoch = 0;
+  int get epoch => _epoch;
+  set epoch(int value) {
+    if (_epoch != value) _mcpEpoch++;
+    _epoch = value;
+  }
+
+  bool get mcpLocked => locked && _systemUnlock == null;
+  int get mcpEpoch => _mcpEpoch;
+  Completer<void>? _systemUnlock;
+
+  /// Local authority always expires. Only an uninterrupted, opted-in OS
+  /// lock cycle can preserve MCP requests, client IDs and SSH transports.
+  void setLockState(bool value, {bool system = false}) {
+    final enteringSystemLock =
+        value && system && !locked && mcpKeepOnSystemLock;
+    final leavingSystemLock = !value && _systemUnlock != null;
+    _locked = value;
+    _epoch++;
+    if (!enteringSystemLock && !leavingSystemLock) _mcpEpoch++;
+    _systemUnlock?.complete();
+    _systemUnlock = enteringSystemLock ? Completer<void>() : null;
+  }
+
+  void checkMcpAuthority(int captured) {
+    if (mcpLocked || captured != mcpEpoch) {
+      throw LocalizedStateError((l10n) => l10n.repoAuthorityExpired);
+    }
+  }
+
+  /// Locking dismisses local dialogs. Only a fresh prompt may supply a
+  /// decision after unlock. Never retry the operation that requested it.
+  Future<T> mcpPrompt<T>(
+    Future<T> Function() prompt,
+    void Function() authorize,
+  ) async {
+    while (true) {
+      authorize();
+      final unlock = _systemUnlock;
+      if (unlock != null) {
+        await unlock.future;
+        continue;
+      }
+      final local = epoch;
+      final decision = await prompt();
+      authorize();
+      if (local == epoch) return decision;
+    }
+  }
 
   /// Published only by the committed real repository, never by an update draft.
   final appearance = ValueNotifier(const AppearanceSettings());
@@ -182,6 +236,7 @@ class Repository {
     'duplicateLaunchRemember': duplicateLaunchRemember,
     'duplicateLaunchChoice': duplicateLaunchChoice?.name,
     'mcpAutoStart': mcpAutoStart,
+    'mcpKeepOnSystemLock': mcpKeepOnSystemLock,
     'mcpListen': mcpListen,
     'mcpMode': mcpMode.name,
     'sensitiveAuthentication': sensitiveAuthentication.toJson(),
@@ -307,6 +362,11 @@ class Repository {
         ? duplicateLaunchChoiceFromStorage(data['duplicateLaunchChoice'])
         : null;
     mcpAutoStart = data['mcpAutoStart'] == true;
+    final keepOnLock = data['mcpKeepOnSystemLock'] == true;
+    if (_mcpKeepOnSystemLock != keepOnLock) {
+      _mcpKeepOnSystemLock = keepOnLock;
+      _mcpEpoch++;
+    }
     mcpListen = Map<String, dynamic>.from(data['mcpListen'] as Map? ?? {})
       // The old independent Origin allowlist is retired; ignore it on read.
       ..remove('allowedOrigins');
@@ -629,6 +689,16 @@ class Repository {
     checkAuthority(authority);
     await update((draft) => draft.mcpMode = mode, authority: authority);
   }
+
+  Future<void> setMcpKeepOnSystemLock(
+    bool enabled,
+    int authority, {
+    required void Function() authorize,
+  }) => update(
+    (draft) => draft._mcpKeepOnSystemLock = enabled,
+    authority: authority,
+    authorize: authorize,
+  );
 
   /// Persists the MCP auto-start intent together with the non-secret listen
   /// configuration. Non-loopback approval is intentionally not accepted here:

@@ -448,6 +448,9 @@ class _WorkbenchState extends State<Workbench>
             (!manualLock || _osLockCycleObserved)) {
           resumeUnlocked();
         } else {
+          // The OS lock has ended. A remaining password challenge is an
+          // application lock, even if the OS locks again before it is solved.
+          if (!repo.mcpLocked) repo.setLockState(true);
           setState(() {});
         }
       } else {
@@ -467,12 +470,19 @@ class _WorkbenchState extends State<Workbench>
       },
       openSession: (host, label, authorize) async {
         authorize();
-        final session = TerminalSession('Agent · $label', host: host);
-        if (!mounted || repo.locked) {
+        if (!mounted || repo.mcpLocked) {
           throw StateError(appStrings.workspaceLockNeedsUnlock);
         }
+        final session = TerminalSession('Agent · $label', host: host);
         session.configureHighlight(repo);
-        openTab(_Tab.terminal(session, agent: true));
+        final tab = _Tab.terminal(session, agent: true);
+        if (repo.locked) {
+          session.setLocked(true, preserveSession: true);
+          tabs.add(tab);
+          workspaces.add(SessionWorkspace(Host.newId(), tab));
+        } else {
+          openTab(tab);
+        }
         if (host.protocol == Protocol.mosh) {
           await session.openMosh(
             repo,
@@ -486,6 +496,7 @@ class _WorkbenchState extends State<Workbench>
             (h, a, f, p) => verifyHostDialog(context, h, a, f, p),
             (r) => authDialog(context, r),
             authorize: authorize,
+            mcp: true,
           );
         }
         return session;
@@ -499,7 +510,7 @@ class _WorkbenchState extends State<Workbench>
     reconcileProbes();
     repo.revision.addListener(reconcileProbes);
     idleTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (!locked &&
+      if (!repo.mcpLocked &&
           repo.masterPassword != null &&
           repo.autoLockMinutes > 0 &&
           DateTime.now().difference(lastActivity).inMinutes >=
@@ -590,7 +601,7 @@ class _WorkbenchState extends State<Workbench>
       return;
     }
     if (mcp.running) return;
-    if (locked) {
+    if (repo.mcpLocked) {
       _pendingMcpAutoStart = true;
       return;
     }
@@ -598,8 +609,9 @@ class _WorkbenchState extends State<Workbench>
   }
 
   Future<void> _startMcpAuto(McpListenConfig config) async {
+    final authority = repo.mcpEpoch;
     try {
-      repo.checkAuthority(repo.epoch);
+      repo.checkMcpAuthority(authority);
       if (mcp.running) return;
       await mcp.start(
         port: config.port,
@@ -608,6 +620,10 @@ class _WorkbenchState extends State<Workbench>
       );
       if (mounted) setState(() => _mcpAutoStartMessage = null);
     } catch (error) {
+      if (mounted && repo.mcpAutoStart && repo.mcpEpoch != authority) {
+        _evaluateMcpAutoStart();
+        return;
+      }
       if (mounted) {
         setState(
           () => _mcpAutoStartMessage = 'MCP 自动启动失败：${_mcpFailureText(error)}',
@@ -619,17 +635,7 @@ class _WorkbenchState extends State<Workbench>
   void _consumePendingMcpAutoStart() {
     if (!_pendingMcpAutoStart) return;
     _pendingMcpAutoStart = false;
-    if (Platform.isAndroid || !repo.mcpAutoStart || mcp.running) return;
-    final config = _savedMcpConfig();
-    if (config == null) {
-      _mcpAutoStartMessage = 'MCP 自启配置无效，已跳过自动启动；请在设置中重新保存。';
-      return;
-    }
-    if (!config.isLoopback) {
-      _mcpAutoStartMessage = '已保存的 MCP 监听地址不是回环地址，已跳过自动启动；请在设置中确认后手动启动。';
-      return;
-    }
-    _mcpAutoStartTask = _startMcpAuto(config);
+    _evaluateMcpAutoStart();
   }
 
   @override
@@ -691,8 +697,7 @@ class _WorkbenchState extends State<Workbench>
     _authGeneration++;
     _osLockObserved = osEvent;
     _osLockCycleObserved = false;
-    repo.locked = true;
-    repo.epoch++;
+    repo.setLockState(true, system: osEvent && !manual);
     _resumeProbes.clear();
     for (final timer in _autoReconnectTimers.values) {
       timer.cancel();
@@ -706,7 +711,10 @@ class _WorkbenchState extends State<Workbench>
     _removeSettings();
     Navigator.of(context).popUntil((route) => route.isFirst);
     for (final tab in tabs) {
-      tab.terminal?.setLocked(true);
+      tab.terminal?.setLocked(
+        true,
+        preserveSession: tab.agent && !repo.mcpLocked,
+      );
       tab.files?.setLocked(true);
       tab.desktop?.setLocked(true);
     }
@@ -756,8 +764,7 @@ class _WorkbenchState extends State<Workbench>
     manualLock = false;
     _osLockObserved = false;
     _osLockCycleObserved = false;
-    repo.locked = false;
-    repo.epoch++;
+    repo.setLockState(false);
     for (final tab in tabs) {
       tab.terminal?.setLocked(false);
       tab.files?.setLocked(false);

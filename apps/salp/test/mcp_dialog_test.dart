@@ -95,6 +95,50 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('system lock preference needs authorization in both directions', (
+    tester,
+  ) async {
+    final directory = Directory.systemTemp.createTempSync('salp-mcp-lock-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final repo = Repository(directory, Uint8List(32));
+    repo.masterPassword = await tester.runAsync(
+      () => MasterPassword.create('lock-password'),
+    );
+    final server = await pumpDialog(tester, repo);
+    final toggle = find.byKey(const Key('mcp-keep-on-system-lock'));
+    expect(find.text('系统锁屏时保持 MCP 可用'), findsOneWidget);
+    expect(tester.widget<Switch>(toggle).value, isFalse);
+
+    for (final enabled in [true, false]) {
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('配置 MCP 前验证主密码'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(repo.mcpKeepOnSystemLock, !enabled);
+
+      await tester.tap(toggle);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.enterText(
+        find.widgetWithText(TextField, '当前主密码'),
+        'lock-password',
+      );
+      await tester.tap(find.text('确定'));
+      await pumpUntil(tester, () => repo.mcpKeepOnSystemLock == enabled);
+      expect(tester.widget<Switch>(toggle).value, enabled);
+      final restored = Repository(directory, repo.key);
+      await tester.runAsync(restored.load);
+      expect(restored.mcpKeepOnSystemLock, enabled);
+      expect(restored.syncEntries(), isEmpty);
+      expect(server.running, isFalse);
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('declining nonloopback warning leaves MCP stopped', (
     tester,
   ) async {

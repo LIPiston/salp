@@ -2534,6 +2534,18 @@ abstract class AppLocalizations {
   /// **'New agent name'**
   String get mcpNewAgentLabel;
 
+  /// No description provided for @mcpKeepOnSystemLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep MCP available while the screen is locked'**
+  String get mcpKeepOnSystemLock;
+
+  /// No description provided for @mcpKeepOnSystemLockHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorized MCP clients can still run remote commands within their permissions. The local window and interactive input stay locked. Manual locks and master password prompts still pause MCP.'**
+  String get mcpKeepOnSystemLockHelper;
+
   /// No description provided for @mcpGlobalModeLabel.
   ///
   /// In en, this message translates to:
@@ -4653,7 +4665,7 @@ abstract class AppLocalizations {
   /// No description provided for @themeSearchMcp.
   ///
   /// In en, this message translates to:
-  /// **'MCP service client agent listen approval keys'**
+  /// **'MCP service client agent listen approval keys screen lock'**
   String get themeSearchMcp;
 
   /// No description provided for @themeSearchGeneral.

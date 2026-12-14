@@ -1441,6 +1441,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpNewAgentLabel => 'New agent name';
 
   @override
+  String get mcpKeepOnSystemLock =>
+      'Keep MCP available while the screen is locked';
+
+  @override
+  String get mcpKeepOnSystemLockHelper =>
+      'Authorized MCP clients can still run remote commands within their permissions. The local window and interactive input stay locked. Manual locks and master password prompts still pause MCP.';
+
+  @override
   String get mcpGlobalModeLabel => 'Global permission level';
 
   @override
@@ -2733,7 +2741,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeSearchSync => 'sync WebDAV backup';
 
   @override
-  String get themeSearchMcp => 'MCP service client agent listen approval keys';
+  String get themeSearchMcp =>
+      'MCP service client agent listen approval keys screen lock';
 
   @override
   String get themeSearchGeneral =>

@@ -19,8 +19,20 @@ class RemoteFixture {
   final approvals = <McpApproval>[];
   Completer<bool>? decision;
   Completer<bool>? hostKeyDecision;
+  Completer<void>? authentication;
   int keyPrompts = 0;
   bool real = false;
+  String? clientId;
+
+  Future<void> keepOnLock(bool enabled) =>
+      repo.setMcpKeepOnSystemLock(enabled, repo.epoch, authorize: () {});
+
+  void screenLock(bool value) {
+    repo.setLockState(value, system: true);
+    for (final session in opened) {
+      session.setLocked(value, preserveSession: !repo.mcpLocked);
+    }
+  }
 
   Future<void> start({bool ssh = false}) async {
     real = ssh;
@@ -55,6 +67,8 @@ class RemoteFixture {
       openSession: (h, title, authorize) async {
         final terminal = TerminalSession(title, host: h);
         opened.add(terminal);
+        terminal.waitingAuthentication = authentication != null;
+        if (repo.locked) terminal.setLocked(true, preserveSession: true);
         if (ssh) {
           await terminal.openSsh(
             repo,
@@ -64,8 +78,14 @@ class RemoteFixture {
             },
             (_) async => null,
             authorize: authorize,
+            mcp: true,
           );
         } else {
+          if (authentication != null) {
+            await authentication!.future;
+            authorize();
+            terminal.waitingAuthentication = false;
+          }
           terminal.setWriterForTesting((_, check) async => check());
         }
         return terminal;
@@ -77,6 +97,7 @@ class RemoteFixture {
   Future<Map> rpc(String method, [Map<String, dynamic>? params]) async {
     final request = await http.postUrl(Uri.parse(server.url));
     request.headers.set('authorization', 'Bearer ${agent.token}');
+    if (clientId != null) request.headers.set('Mcp-Session-Id', clientId!);
     request.headers.contentType = ContentType.json;
     request.write(
       jsonEncode({
@@ -87,6 +108,9 @@ class RemoteFixture {
       }),
     );
     final response = await request.close();
+    if (method == 'initialize') {
+      clientId = response.headers.value('Mcp-Session-Id');
+    }
     return jsonDecode(await utf8.decoder.bind(response).join()) as Map;
   }
 
@@ -124,6 +148,198 @@ void main() {
   late RemoteFixture f;
   setUp(() => f = RemoteFixture());
   tearDown(() => f.close());
+
+  test(
+    'OS lock keeps the MCP client and SSH session but locks input',
+    () async {
+      await f.start();
+      await f.keepOnLock(true);
+      await f.rpc('initialize');
+      expect(f.clientId, isNotNull);
+      final first = await f.settle(
+        await f.call('session_ensure', {'hostId': 'h1'}),
+      );
+      final id = first['sessionId'];
+      final session = f.opened.single;
+      final local = f.repo.epoch;
+      f.screenLock(true);
+      expect(f.server.running, isTrue);
+      expect(() => f.repo.checkAuthority(local), throwsStateError);
+      expect(session.input.locked, isTrue);
+      expect(session.writeExecution('private'), isFalse);
+      final status = await f.call('session_status', {
+        'hostId': 'h1',
+        'sessionId': id,
+      });
+      expect(status['state'], 'CONNECTED');
+      expect(
+        (await f.call('session_ensure', {'hostId': 'h1'}))['sessionId'],
+        id,
+      );
+      for (final tool in ['terminal_write', 'sftp_list']) {
+        final response = await f.rpc('tools/call', {
+          'name': tool,
+          'arguments': {'sessionId': id},
+        });
+        expect(response['error']['data']['code'], 'SALP_LOCKED');
+      }
+      f.screenLock(false);
+      expect(session.input.locked, isFalse);
+      expect(() => f.repo.checkAuthority(local), throwsStateError);
+      expect(
+        (await f.call('session_ensure', {'hostId': 'h1'}))['sessionId'],
+        id,
+      );
+      expect(f.opened, hasLength(1));
+      await f.keepOnLock(false);
+      expect(
+        (await f.rpc('ping'))['error']['data']['code'],
+        'SESSION_CONTEXT_CHANGED',
+      );
+      f.clientId = null;
+      final stale = await f.call('request_status', {
+        'requestId': first['requestId'],
+      });
+      expect(stale['error']['code'], 'SESSION_CONTEXT_CHANGED');
+      f.screenLock(true);
+      expect(
+        (await f.call('session_status', {'hostId': 'h1'}))['state'],
+        'LOCKED',
+      );
+    },
+  );
+
+  test(
+    'locked approval is queryable and cancellation survives unlock',
+    () async {
+      await f.start();
+      await f.keepOnLock(true);
+      f.repo.mcpMode = McpMode.approve;
+      f.screenLock(true);
+      final pending = await f.call('exec_run', {
+        'hostId': 'h1',
+        'command': 'echo once',
+      });
+      expect(pending['state'], 'WAITING_APPROVAL');
+      final query = {'requestId': pending['requestId']};
+      expect(await f.call('request_status', query), pending);
+      expect(await f.call('session_ensure', {'hostId': 'h1'}), pending);
+      expect(f.approvals, isEmpty);
+      await f.call('request_cancel', query);
+      f.screenLock(false);
+      expect(
+        (await f.call('request_status', query))['error']['code'],
+        'REQUEST_CANCELLED',
+      );
+      expect(f.approvals, isEmpty);
+      expect(f.opened, isEmpty);
+    },
+  );
+
+  test('an approval dismissed by screen lock needs a fresh decision', () async {
+    await f.start();
+    await f.keepOnLock(true);
+    f.repo.mcpMode = McpMode.smart;
+    f.decision = Completer<bool>();
+    final pending = await f.call('session_ensure', {'hostId': 'h1'});
+    f.screenLock(true);
+    f.decision!.complete(true);
+    f.decision = Completer<bool>();
+    expect(
+      (await f.call('session_status', {'hostId': 'h1'}))['state'],
+      'WAITING_APPROVAL',
+    );
+    expect(f.approvals, hasLength(1));
+    f.screenLock(false);
+    expect(
+      await f.call('request_status', {'requestId': pending['requestId']}),
+      pending,
+    );
+    expect(f.approvals, hasLength(2));
+    expect(f.opened, isEmpty);
+    f.decision!.complete(false);
+    f.decision = null;
+    expect((await f.settle(pending))['error']['code'], 'APPROVAL_DENIED');
+    expect(f.opened, isEmpty);
+  });
+
+  test(
+    'interactive authentication stays pending under the original request ID',
+    () async {
+      await f.start();
+      await f.keepOnLock(true);
+      f.authentication = Completer<void>();
+      f.screenLock(true);
+      final pending = await f.call('session_ensure', {'hostId': 'h1'});
+      final query = {'requestId': pending['requestId']};
+      final waiting = await f.call('request_status', query);
+      expect(waiting['state'], 'WAITING_AUTHENTICATION');
+      expect(waiting['error']['code'], 'SSH_AUTH_REQUIRED');
+      expect(await f.call('session_ensure', {'hostId': 'h1'}), waiting);
+      f.screenLock(false);
+      f.authentication!.complete();
+      expect((await f.settle(waiting))['state'], 'CONNECTED');
+      expect(f.opened, hasLength(1));
+    },
+  );
+
+  test(
+    'locked SSH connects once and runs commands without mirroring output',
+    () async {
+      await f.start(ssh: true);
+      await f.keepOnLock(true);
+      f.screenLock(true);
+      final session = await f.settle(
+        await f.call('session_ensure', {'hostId': 'h1'}),
+      );
+      expect(session['state'], 'CONNECTED');
+      final result = await f.settle(
+        await f.call('exec_run', {
+          'hostId': 'h1',
+          'command': 'printf locked-output',
+        }),
+      );
+      expect(result['sessionId'], session['sessionId']);
+      expect(result['stdout'], 'locked-output');
+      expect(
+        f.opened.single.terminal.buffer.getText(),
+        isNot(contains('locked-output')),
+      );
+      f.screenLock(false);
+      expect(
+        (await f.call('session_ensure', {'hostId': 'h1'}))['sessionId'],
+        session['sessionId'],
+      );
+      expect(f.opened.single.input.locked, isFalse);
+    },
+    skip: Platform.environment['SALP_SSH_FIXTURE'] == null
+        ? 'Run with tool/verify_ssh.py'
+        : false,
+  );
+
+  test(
+    'screen lock defers a host key prompt without another handshake',
+    () async {
+      await f.start(ssh: true);
+      await f.keepOnLock(true);
+      f.repo.knownHosts.clear();
+      f.screenLock(true);
+      final pending = await f.call('session_ensure', {'hostId': 'h1'});
+      expect(pending['state'], 'WAITING_HOST_KEY_CONFIRMATION');
+      expect(f.keyPrompts, 0);
+      expect(await f.call('session_ensure', {'hostId': 'h1'}), pending);
+      f.screenLock(false);
+      expect(
+        (await f.settle(pending))['error']['code'],
+        'HOST_KEY_CONFIRMATION_REQUIRED',
+      );
+      expect(f.keyPrompts, 1);
+      expect(f.opened, hasLength(1));
+    },
+    skip: Platform.environment['SALP_SSH_FIXTURE'] == null
+        ? 'Run with tool/verify_ssh.py'
+        : false,
+  );
 
   test('schema exposes additive session, request and command tools', () async {
     await f.start();

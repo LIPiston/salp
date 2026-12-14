@@ -24,6 +24,16 @@
 
 高层业务错误位于结构化结果的 `error`；旧工具仍使用 JSON-RPC `error`，在原有 `code: -32000`、本地化 message 外增加 `error.data` 业务诊断。客户端应根据业务 code 判断，不匹配中文文本。
 
+## 系统锁屏期间使用 MCP
+
+“设置 → MCP → 系统锁屏时保持 MCP 可用”默认关闭，仅保存在本机。开启和关闭都需要通过 MCP 配置授权。关闭时锁屏会阻止远程操作，返回 `SALP_LOCKED`，自启动等待解锁。
+
+开启后，若 Salp 在系统锁屏前已解锁，HTTP 监听、客户端上下文和专用 SSH 会话可继续使用，回环地址自启动也可继续。**已授权客户端可以在你离开电脑时执行远程命令并读取结果。** 主机范围、审批等级和审计仍然生效。`session_status`、`session_ensure`、`exec_run`、命令通道及请求查询和取消均可用。锁屏时本地窗口不显示命令输出，交互输入、`terminal_*`、`sftp_*` 和本地文件及远程桌面操作仍被锁定。
+
+遇到 `WAITING_APPROVAL`、`WAITING_HOST_KEY_CONFIRMATION` 或 `WAITING_AUTHENTICATION` 时，用原 `requestId` 查询 `request_status` 或取消。解锁后，尚未过期的提示需要本人确认。锁屏前的弹窗结果作废，原有审批和 SSH 超时仍生效。不要重复提交命令。
+
+手动锁定、空闲自动锁定、启动验证和系统解锁后仍需输入主密码的情形都会阻止 MCP。切换此选项、应用锁定或重启服务后，客户端需重新 `initialize` 并取得新会话。已提交命令的远程结果可能未知，Salp 不会自动重放。
+
 ## 会话状态与恢复
 
 | state | 含义与调用方动作 |
@@ -42,7 +52,7 @@
 
 session_status 返回 `hostId`、`sessionId`、`state`、`hostName`、`username`、`protocol`、UTC `createdAt` / `lastUsedAt`、`lastError`、`requiresUserAction`、`userAction`、`reusable`、`commandLimit`、`commandCount` 和 `commandIds`。未建立的会话时间字段为空。待处理请求会增加 requestId/pending/approval 等字段。
 
-有效性绑定 agent、host、repository epoch、输入 generation、SSH 对象身份以及目标和跳板的协议/地址/端口/用户名。锁定后解锁、主机路由变化或 SSH 对象变化都会使旧会话失效。审批还绑定审批前的人工交互 epoch，审批期间的人工输入会拒绝原操作。
+有效性绑定 agent、host、MCP 授权代次、会话代次、SSH 对象身份以及目标和跳板的协议/地址/端口/用户名。MCP 被锁定、主机路由变化或 SSH 对象变化都会使旧会话失效。审批还绑定审批前的人工交互 epoch，审批期间的人工输入会拒绝原操作。
 
 复用只发生在同一 agent、同一 host。失效资源仅清理该主机的自有会话。`reuseSession: false` 明确替换该主机的旧会话；exec_run 的临时新会话在完成/失败后也关闭，RUNNING 移交时保留供旧接口读取。重建永远不重放旧命令。
 

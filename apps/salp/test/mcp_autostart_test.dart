@@ -1,8 +1,9 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:salp/core/host.dart';
 import 'package:salp/core/master_password.dart';
 import 'package:salp/core/mcp.dart';
 import 'package:salp/core/repository.dart';
@@ -18,8 +19,8 @@ class CancellingRepository extends Repository {
   int cancelAfter = 3;
 
   @override
-  void checkAuthority(int captured) {
-    super.checkAuthority(captured);
+  void checkMcpAuthority(int captured) {
+    super.checkMcpAuthority(captured);
     checks++;
     if (checks >= cancelAfter) throw StateError('授权上下文已失效');
   }
@@ -51,6 +52,99 @@ Repository mcpRepository(Directory directory, {bool enabled = true}) =>
       };
 
 void main() {
+  Future<void> screen(WidgetTester tester, String event) async {
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'dev.salp/session-lock',
+      const StandardMethodCodec().encodeMethodCall(MethodCall(event)),
+      (_) {},
+    );
+    await tester.pump();
+  }
+
+  for (final keep in [false, true]) {
+    testWidgets('screen lock during MCP startup with keep=$keep', (
+      tester,
+    ) async {
+      final directory = Directory.systemTemp.createTempSync('salp-mcp-screen-');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final repo = mcpRepository(directory)..highlightEnabled = false;
+      if (keep) {
+        await tester.runAsync(
+          () => repo.setMcpKeepOnSystemLock(true, repo.epoch, authorize: () {}),
+        );
+      }
+      await tester.pumpWidget(
+        localizedTestApp(home: Workbench(repository: repo)),
+      );
+      final dynamic state = tester.state(find.byType(Workbench));
+      final server = state.mcpServer as McpServer;
+      final host = Host(id: 'test', name: 'private', address: 'localhost');
+      state.openSessionForTesting(terminal: host, files: host);
+      final dynamic terminal = state.tabs.last.terminal;
+      final dynamic files = state.tabs.first.files;
+      await screen(tester, 'lock');
+      await pumpUntil(
+        tester,
+        () => server.running || state.pendingMcpAutoStart == true,
+      );
+      expect(repo.locked, isTrue);
+      expect(repo.mcpLocked, !keep);
+      expect(server.running, keep);
+      expect(state.pendingMcpAutoStart, !keep);
+      expect(terminal.input.locked, isTrue);
+      expect(files.locked, isTrue);
+      expect(find.text('等待系统解锁'), findsOneWidget);
+      expect(find.textContaining('private'), findsNothing);
+      await screen(tester, 'unlock');
+      await pumpUntil(tester, () => server.running);
+      expect(server.running, isTrue);
+      expect(repo.locked, isFalse);
+      expect(terminal.input.locked, isFalse);
+      expect(files.locked, isFalse);
+      await tester.runAsync(server.close);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('OS unlock cannot skip a master password or manual lock', (
+    tester,
+  ) async {
+    final directory = Directory.systemTemp.createTempSync('salp-mcp-password-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final repo = mcpRepository(directory)..startupAuthentication = true;
+    await tester.runAsync(
+      () => repo.setMcpKeepOnSystemLock(true, repo.epoch, authorize: () {}),
+    );
+    repo.masterPassword = await tester.runAsync(
+      () => MasterPassword.create('password'),
+    );
+    await tester.pumpWidget(
+      localizedTestApp(home: Workbench(repository: repo)),
+    );
+    final dynamic state = tester.state(find.byType(Workbench));
+    final server = state.mcpServer as McpServer;
+    await screen(tester, 'lock');
+    expect(state.pendingMcpAutoStart, isTrue);
+    expect(repo.mcpLocked, isTrue);
+    await screen(tester, 'unlock');
+    expect(repo.mcpLocked, isTrue);
+    state.resumeUnlocked();
+    await pumpUntil(tester, () => server.running);
+    await screen(tester, 'lock');
+    expect(repo.mcpLocked, isFalse);
+    await screen(tester, 'unlock');
+    expect(repo.mcpLocked, isTrue);
+    state.resumeUnlocked();
+    state.lock();
+    await screen(tester, 'lock');
+    expect(repo.mcpLocked, isTrue);
+    await screen(tester, 'unlock');
+    expect(repo.mcpLocked, isTrue);
+    expect(server.running, isTrue);
+    await tester.runAsync(server.close);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('MCP auto-start starts a saved loopback config when unlocked', (
     tester,
   ) async {

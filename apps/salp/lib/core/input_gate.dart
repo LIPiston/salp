@@ -17,6 +17,9 @@ class InputGate {
   bool _running = false;
   bool _closed = false;
   int generation = 0;
+  // A local input lock always discards queued keystrokes. It need not
+  // invalidate independent SSH channels on the same transport.
+  int sessionGeneration = 0;
   int _bytes = 0;
 
   Future<void> send(Uint8List bytes, int epoch, {void Function()? authorize}) {
@@ -75,6 +78,11 @@ class InputGate {
   }
 
   void invalidate() {
+    sessionGeneration++;
+    _discardPending();
+  }
+
+  void _discardPending() {
     generation++;
     while (_pending.isNotEmpty) {
       final item = _pending.removeFirst();
@@ -85,9 +93,10 @@ class InputGate {
     }
   }
 
-  void lock() {
+  void lock({bool preserveSession = false}) {
     locked = true;
-    invalidate();
+    if (!preserveSession) sessionGeneration++;
+    _discardPending();
   }
 
   void unlock() {

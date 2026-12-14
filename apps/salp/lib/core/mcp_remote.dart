@@ -133,7 +133,7 @@ extension _RemoteServer on McpServer {
     final session = owned?.session;
     String state = 'DISCONNECTED';
     McpRemoteError? error;
-    if (repository.locked) {
+    if (repository.mcpLocked) {
       state = 'LOCKED';
       error = McpRemoteError(
         'SALP_LOCKED',
@@ -183,7 +183,7 @@ extension _RemoteServer on McpServer {
       }
     } else if (id == null) {
       final failure = _connectionFailures['${agent.id}/${host.id}'];
-      if (failure != null && failure.authority == repository.epoch) {
+      if (failure != null && failure.authority == repository.mcpEpoch) {
         state = failure.state;
         error = McpRemoteError(
           failure.error['code'] as String,
@@ -264,7 +264,7 @@ extension _RemoteServer on McpServer {
             request.serverEpoch != serverEpoch) {
           throw McpRemoteError('SESSION_CONTEXT_CHANGED', '请求上下文已失效，禁止重放命令');
         }
-        if (repository.locked) {
+        if (repository.mcpLocked) {
           throw McpRemoteError(
             'SALP_LOCKED',
             '请解锁 Salp',
@@ -288,7 +288,7 @@ extension _RemoteServer on McpServer {
       final host = _remoteHost(agent, args['hostId']);
       final status = _sessionStatus(agent, host, args['sessionId'] as String?);
       if (tool == 'session_status') {
-        if (args['sessionId'] == null && !repository.locked) {
+        if (args['sessionId'] == null && !repository.mcpLocked) {
           final pending = _requests.values
               .where(
                 (r) =>
@@ -302,7 +302,7 @@ extension _RemoteServer on McpServer {
         }
         return status;
       }
-      if (repository.locked) {
+      if (repository.mcpLocked) {
         return {
           'ok': false,
           'status': 'SESSION_UNAVAILABLE',
@@ -391,7 +391,7 @@ extension _RemoteServer on McpServer {
                     !s.session.closed,
               )
               .lastOrNull;
-    final generation = existing?.session.input.generation;
+    final generation = existing?.session.input.sessionGeneration;
     final interaction = existing?.session.interactionEpoch;
     bool append(String result) =>
         audit?.append({
@@ -406,14 +406,14 @@ extension _RemoteServer on McpServer {
         true;
     void check() {
       _check(agent, request.authority, request.serverEpoch);
-      if (request.cancelled.isCompleted) {
+      if (request.cancelled.isCompleted || !request.pending) {
         throw McpRemoteError('REQUEST_CANCELLED', '请求已取消');
       }
       final current = _remoteHost(agent, host.id);
       if (_OwnedSession._signature(repository, current) != signature ||
           existing != null &&
               (existing.session.closed ||
-                  existing.session.input.generation != generation ||
+                  existing.session.input.sessionGeneration != generation ||
                   existing.session.interactionEpoch != interaction ||
                   !existing.contextMatches(repository, current))) {
         throw McpRemoteError('SESSION_CONTEXT_CHANGED', '审批绑定的主机或会话已改变，命令不会重放');
@@ -438,14 +438,17 @@ extension _RemoteServer on McpServer {
           'cancellable': true,
         };
         final approved = await Future.any<bool>([
-          approve(
-            McpApproval(
-              agent,
-              host,
-              request.tool,
-              null,
-              Uint8List.fromList(utf8.encode(jsonEncode(request.args))),
+          repository.mcpPrompt(
+            () => approve(
+              McpApproval(
+                agent,
+                host,
+                request.tool,
+                null,
+                Uint8List.fromList(utf8.encode(jsonEncode(request.args))),
+              ),
             ),
+            check,
           ),
           request.cancelled.future.then((_) => false),
         ]).timeout(const Duration(minutes: 2), onTimeout: () => false);
@@ -477,13 +480,13 @@ extension _RemoteServer on McpServer {
         final id = ensured['sessionId'] as String;
         request.state = 'CONNECTED';
         final owned = _sessions[id]!;
-        final generation = owned.session.input.generation;
+        final generation = owned.session.input.sessionGeneration;
         final interaction = owned.session.interactionEpoch;
         void authorize() {
           check();
           if (!owned.contextMatches(repository, host) ||
               owned.session.closed ||
-              generation != owned.session.input.generation ||
+              generation != owned.session.input.sessionGeneration ||
               interaction != owned.session.interactionEpoch) {
             throw McpRemoteError('SESSION_CONTEXT_CHANGED', '会话上下文已变化，命令不会重放');
           }
@@ -625,7 +628,7 @@ extension _RemoteServer on McpServer {
         agent.id,
         host.id,
         connected,
-        repository.epoch,
+        repository.mcpEpoch,
         repository,
         host,
       );
@@ -636,7 +639,7 @@ extension _RemoteServer on McpServer {
         ..._sessionStatus(agent, host, id),
       };
     } catch (e) {
-      if (request.authority == repository.epoch &&
+      if (request.authority == repository.mcpEpoch &&
           !request.cancelled.isCompleted) {
         final error = _remoteError(e);
         if ({

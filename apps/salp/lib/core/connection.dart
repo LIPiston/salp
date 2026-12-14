@@ -86,10 +86,15 @@ class SshConnection {
     VerifyHost verify,
     PromptAuth prompt, {
     void Function()? authorize,
+    int? mcpAuthority,
   }) async {
     final authority = repo.epoch;
     void check() {
-      repo.checkAuthority(authority);
+      if (mcpAuthority == null) {
+        repo.checkAuthority(authority);
+      } else {
+        repo.checkMcpAuthority(mcpAuthority);
+      }
       authorize?.call();
     }
 
@@ -163,7 +168,7 @@ class SshConnection {
                       .pin(host.endpoint, algorithm, fingerprint);
                   draft.knownHostKeys.remove(host.endpoint);
                 },
-                authority: authority,
+                authority: repo.epoch,
                 authorize: check,
               );
               saved = true;
@@ -176,7 +181,7 @@ class SshConnection {
           await client.authenticated;
           check();
           final publicKey = client.verifiedHostKey;
-          if (publicKey != null) {
+          if (publicKey != null && !repo.locked && repo.epoch == authority) {
             KnownHostPin? entry;
             try {
               entry = KnownHostPin.fromKey(host.endpoint, publicKey);
@@ -537,10 +542,10 @@ class TerminalSession extends ChangeNotifier {
     }
   }
 
-  void setLocked(bool value) {
+  void setLocked(bool value, {bool preserveSession = false}) {
     if (value) {
       executions.endInteractive(interrupted: true);
-      input.lock();
+      input.lock(preserveSession: preserveSession);
       _discardUnsent?.call();
     } else {
       terminal.write(_hidden.toString());
@@ -566,13 +571,25 @@ class TerminalSession extends ChangeNotifier {
     VerifyHost verify,
     PromptAuth prompt, {
     void Function()? authorize,
+    bool mcp = false,
   }) async {
     final generation = input.generation;
+    final sessionGeneration = input.sessionGeneration;
     final authority = repo.epoch;
+    final mcpAuthority = mcp ? repo.mcpEpoch : null;
     var hostKeyPrompted = false;
     void check() {
-      repo.checkAuthority(authority);
-      _checkOpening(generation);
+      if (mcpAuthority != null) {
+        repo.checkMcpAuthority(mcpAuthority);
+        if (closed || input.sessionGeneration != sessionGeneration) {
+          throw LocalizedStateError(
+            (l10n) => l10n.transportErrorContextExpired,
+          );
+        }
+      } else {
+        repo.checkAuthority(authority);
+        _checkOpening(generation);
+      }
       authorize?.call();
     }
 
@@ -588,7 +605,9 @@ class TerminalSession extends ChangeNotifier {
           waitingHostKey = true;
           _recordStep(TerminalConnectionStep.verifyingHost);
           try {
-            return await verify(h, algorithm, fingerprint, previous);
+            Future<bool> confirm() =>
+                verify(h, algorithm, fingerprint, previous);
+            return await (mcp ? repo.mcpPrompt(confirm, check) : confirm());
           } finally {
             waitingHostKey = false;
             notifyListeners();
@@ -598,13 +617,16 @@ class TerminalSession extends ChangeNotifier {
           waitingAuthentication = true;
           _recordStep(TerminalConnectionStep.authenticating);
           try {
-            return await prompt(request);
+            return await (mcp
+                ? repo.mcpPrompt(() => prompt(request), check)
+                : prompt(request));
           } finally {
             waitingAuthentication = false;
             notifyListeners();
           }
         },
         authorize: check,
+        mcpAuthority: mcpAuthority,
       );
       check();
       if (closed) {
@@ -640,7 +662,7 @@ class TerminalSession extends ChangeNotifier {
       );
       connected = true;
       _setPhase(TerminalConnectionPhase.connected);
-      await autoStartLog(repo);
+      if (!repo.locked) await autoStartLog(repo);
     } catch (e) {
       await ssh?.close();
       connectionFailureCode =

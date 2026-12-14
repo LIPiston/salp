@@ -137,7 +137,7 @@ class _OwnedSession {
     this.authority,
     Repository repo,
     Host host,
-  ) : generation = session.input.generation,
+  ) : generation = session.input.sessionGeneration,
       transport = session.ssh,
       signature = _signature(repo, host);
   final String owner, hostId;
@@ -151,8 +151,8 @@ class _OwnedSession {
       [h.id, h.protocol.name, h.endpoint, h.username, h.jumpIds],
   ]);
   bool contextMatches(Repository repository, Host host) =>
-      authority == repository.epoch &&
-      generation == session.input.generation &&
+      authority == repository.mcpEpoch &&
+      generation == session.input.sessionGeneration &&
       identical(transport, session.ssh) &&
       host.jumpIds.every((id) => repository.hosts.any((h) => h.id == id)) &&
       signature == _signature(repository, host);
@@ -263,12 +263,12 @@ class McpServer extends ChangeNotifier {
       allowedHosts: allowedHosts,
     );
     final hosts = config.effectiveHosts;
-    final epoch = ++_epoch, authority = repository.epoch;
-    repository.checkAuthority(authority);
+    final epoch = ++_epoch, authority = repository.mcpEpoch;
+    repository.checkMcpAuthority(authority);
     _closed = null;
     _starting = true;
     void check() {
-      repository.checkAuthority(authority);
+      repository.checkMcpAuthority(authority);
       if (_epoch != epoch) {
         throw LocalizedStateError((l10n) => l10n.mcpErrorStartCancelled);
       }
@@ -452,14 +452,14 @@ class McpServer extends ChangeNotifier {
     int serverEpoch, {
     bool allowLocked = false,
   }) {
-    if (repository.locked && !allowLocked) {
+    if (repository.mcpLocked && !allowLocked) {
       throw McpRemoteError(
         'SALP_LOCKED',
         appStrings.mcpErrorLocked,
         requiresUserAction: true,
       );
     }
-    if (repository.epoch != authority) {
+    if (repository.mcpEpoch != authority) {
       throw McpRemoteError(
         'SESSION_CONTEXT_CHANGED',
         appStrings.mcpErrorLocked,
@@ -491,7 +491,7 @@ class McpServer extends ChangeNotifier {
       _reply(request, 401, {'error': appStrings.mcpErrorUnauthorized});
       return;
     }
-    final authority = repository.epoch;
+    final authority = repository.mcpEpoch;
 
     final requestHost = request.headers.value('host');
     final origin = request.headers.value('origin');
@@ -618,7 +618,7 @@ class McpServer extends ChangeNotifier {
       _check(agent, authority, serverEpoch, allowLocked: true);
       _reply(request, 200, {'jsonrpc': '2.0', 'id': id, 'result': result});
     } catch (e) {
-      final message = repository.locked || repository.epoch != authority
+      final message = repository.mcpLocked || repository.mcpEpoch != authority
           ? appStrings.mcpErrorLocked
           : e is StateError
           ? e.message.toString()
@@ -732,7 +732,19 @@ class McpServer extends ChangeNotifier {
     _AuditContext audit,
     McpClientIdentity identity,
   ) async {
-    void check() => _check(agent, authority, serverEpoch);
+    final localEpoch = repository.epoch;
+    final localOnly = tool.startsWith('terminal_') || tool.startsWith('sftp_');
+    void check() {
+      _check(agent, authority, serverEpoch);
+      if (localOnly && (repository.locked || repository.epoch != localEpoch)) {
+        throw McpRemoteError(
+          repository.locked ? 'SALP_LOCKED' : 'SESSION_CONTEXT_CHANGED',
+          appStrings.mcpErrorLocked,
+          requiresUserAction: true,
+        );
+      }
+    }
+
     check();
     if (tool == 'hosts_list') {
       return repository.hosts
@@ -878,6 +890,13 @@ class McpServer extends ChangeNotifier {
               'sftp_list',
               'sftp_read',
             }.contains(tool));
+    if (needsApproval && repository.locked) {
+      throw McpRemoteError(
+        'APPROVAL_REQUIRED',
+        '请解锁后在 Salp 窗口审批请求',
+        requiresUserAction: true,
+      );
+    }
     if (needsApproval &&
         !await approve(McpApproval(agent, host, tool, id, payload))
             .timeout(const Duration(minutes: 2), onTimeout: () => false)) {
