@@ -68,6 +68,8 @@ SFTP 断线后保留原目录快照，在当前标签点击“重新连接”可
 
 界面提供中文和英文，默认跟随系统语言（其他语言回退英文）；可在“设置 → 外观”手动选择。语言偏好仅保存在本机，切换语言保留已连接会话和未保存草稿。用户数据、终端及远端原始输出保持原样。
 
+语言资源独立存放在本应用的 `l10n/` 目录：`app_en.arb` 是英文模板，`app_zh.arb` 是中文翻译。修改文案时编辑对应 ARB 文件，并保持消息键、占位符和复数规则一致；在仓库根目录运行 `python3 apps/salp/tool/run.py flutter gen-l10n`，按 `l10n.yaml` 配置重新生成 `lib/l10n/app_localizations*.dart`，连同资源修改一起提交。`lib/l10n/localization.dart` 提供界面和核心代码使用的统一入口，生成的 Dart 文件不应手动编辑。语言切换与回退的回归入口为 `python3 apps/salp/tool/run.py flutter test --no-pub test/localization_test.dart`。
+
 外观支持系统字体列表、本机图片及HTTP/HTTPS背景URL；图片明确应用后下载到本机缓存。主机探测默认关闭，启用后底栏跟随当前窗格显示CPU、内存、网络；默认5分钟，低于60秒保持SSH，失败暂停等手动重试。MCP执行记录使用带客户端名称的字符框，原始协议输出保持独立。
 
 完整行为、批注处理、测试与平台边界见[工作台重整交接](../../docs/handoff/2026-11-27-workspace-refresh.md)。Linux隔离原生验证入口：`python3 tool/verify_workspace_refresh.py`。
