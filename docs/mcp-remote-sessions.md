@@ -121,11 +121,26 @@ session_status 返回 `hostId`、`sessionId`、`state`、`hostName`、`username`
 
 RUNNING 结果包含当前文本、sessionId、commandId、双流 nextOffset、`running: true`、`hasMore: false` 和 nextAction。hasMore 只表示当前保留缓冲的未读页；此时为 false 仍可能随后产生输出。继续 exec_read（可选 version:2），结束后 exec_close。
 
-OUTPUT_TRUNCATED 返回 `ok:false`、已读内容、`truncated:true`、outputLimitBytes 和 nextAction，释放通道，不能继续读取该 commandId。它可能发生在远程命令仍运行时；需要完整大输出时从一开始使用低层分页接口，并遵守 256 KiB 总保留上限。
+OUTPUT_TRUNCATED 返回 `ok:false`、已读内容、`truncated:true`、outputLimitBytes 和 nextAction，释放通道。commandId **仅作关联、不能续读**，调用 exec_read 会得到 COMMAND_NOT_FOUND；不会为被截断结果额外保留后台资源。`remoteStatusKnown:true` 时，可信 exitCode/exitSignal 已确认命令结束，nextAction 明确“命令已结束，但输出被截断”；只有状态未知时才提示“远程进程可能仍在运行”。两种情况都不建议重放原命令来补输出。
+
+需要完整大输出时，**从一开始**使用 `exec_start → exec_read（按双流 nextOffset 分页）→ exec_close`，并遵守 256 KiB 总保留上限；分页并非无限输出存储。不要把 OUTPUT_TRUNCATED 与可续读的 `RUNNING/pending:false` 混淆。
 
 超时/断线/没有可信退出状态返回 UNKNOWN 和 REMOTE_PROCESS_STATUS_UNKNOWN；超时带 timedOut/timeoutMs。关闭本地通道不证明远程进程已停止，不自动重放。能够收到可信 exitCode/exitSignal 且双流结束时返回 COMPLETED；因此当前不虚构 TIMEOUT“已停止”结果。
 
 支持的命令 status 是 COMPLETED、RUNNING、FAILED_TO_START、APPROVAL_REQUIRED、SESSION_UNAVAILABLE、OUTPUT_TRUNCATED、UNKNOWN。执行尚在原请求内等待时也可返回 RUNNING/pending:true，仍用 request_status；只有 pending:false 的 RUNNING 才移交 commandId。
+
+### 执行诊断与提交状态
+
+exec_run 最终执行结果增量提供 `phase` 与 `submissionState`，request_status 查询同一请求保留这些字段，不会重新执行。它们描述本地可靠观测到的进度，不替代 `remoteStatusKnown`，不构成自动重试许可。
+
+| 字段 | 值与边界 |
+| --- | --- |
+| phase | `preflight`：请求/审计前置检查；`approval`：审批；`connection`：建立或复用 SSH 会话；`command_start`：命令前置检查、打开通道或提交；`result_wait`：已取得命令通道，读取/等待结果。 |
+| submissionState | `not_submitted`：尚未进入底层 SSH execute（例如审批拒绝、连接拒绝、通道上限）；`unknown`：已进入 execute，但未确认其成功返回；`submitted`：execute 已成功返回，确认远程已接受执行请求，不表示执行成功或进程已结束。 |
+
+SSH execute 同时包含通道打开与 exec 请求；此边界内失败时不能进一步判断“通道未打开”还是“命令已发出但确认丢失”，因此保留 `command_start/unknown`，不虚构更细阶段。即使成功提交后，上下文校验仍可能失败而不返回 commandId；**commandId:null 不等于未提交**。只有能够证明尚未进入 execute 才返回 FAILED_TO_START，其余无可信完成状态的执行失败仍为 UNKNOWN。
+
+可靠观测到的超时附 `timedOut:true` 和 `timeoutMs`（包含启动超时）；超时是等待失败的原因，不是远端已停止的状态。断线等其他失败不冒充超时。`timeoutMs` 是调用方总等待预算，命令启动还有最多 20 秒的既有限制。审批/连接失败在进入执行之前可报告 not_submitted；取消、上下文失效等响应若没有足够观测则不补猜测字段。
 
 ## exec_read 分页语义
 
@@ -144,7 +159,7 @@ OUTPUT_TRUNCATED 返回 `ok:false`、已读内容、`truncated:true`、outputLim
 | code | 含义 |
 | --- | --- |
 | HOST_NOT_FOUND | 主机不存在或不在当前 agent 主机范围，二者不泄露区别。 |
-| SESSION_NOT_FOUND | sessionId 无效/不属当前 agent 或主机；不能把 hostId 当 sessionId。 |
+| SESSION_NOT_FOUND | sessionId 不存在或不可访问。误用当前 agent 已授权且存在的 hostId 时，提示先用 session_ensure 获取 sessionId；未授权主机、其他 agent 的会话和未知 ID 不泄露区别。 |
 | SESSION_STALE | 已断开/关闭，允许建立新会话；不表示可以重放命令。 |
 | SESSION_CONTEXT_CHANGED | 凭据库/服务/客户端/会话或审批绑定上下文变化。 |
 | SESSION_CONNECTING | 连接已在进行，查询原 requestId。 |
@@ -186,6 +201,7 @@ OUTPUT_TRUNCATED 返回 `ok:false`、已读内容、`truncated:true`、outputLim
 - `apps/salp/lib/core/mcp_operations.dart`：短命令聚合、共享通道限制、双流分页、编码/结束语义、清理。
 - `apps/salp/lib/core/connection.dart`：连接进度观察及安全错误分类；原 opener 签名不变。
 - `apps/salp/test/mcp_remote_test.dart`：新状态/请求/协议、真实 SSH 命令与故障测试。
+- `apps/salp/test/mcp_run_test.dart`：截断结果已知/未知退出状态、提交前/提交中/提交后失败的确定性边界测试。
 - `apps/salp/test/mcp_operations_test.dart`：锁定后的旧会话显式重建，继续原 SFTP 验证。
 - `apps/salp/README.md`、本文件及验证记录：接口和真实检查结果。
 

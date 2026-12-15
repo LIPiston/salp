@@ -763,10 +763,18 @@ class McpServer extends ChangeNotifier {
     if (hostId == null ||
         !agent.allowsHost(hostId) ||
         (id != null && owned?.owner != agent.id)) {
-      throw McpRemoteError(
-        id != null ? 'SESSION_NOT_FOUND' : 'HOST_NOT_FOUND',
-        appStrings.mcpErrorScope,
-      );
+      if (id != null) {
+        final isHostId =
+            agent.allowsHost(id) &&
+            repository.hosts.any((host) => host.id == id);
+        throw McpRemoteError(
+          'SESSION_NOT_FOUND',
+          isHostId
+              ? '此 ID 是 hostId，不是 sessionId；请先用 session_ensure 获取 sessionId'
+              : 'sessionId 不存在或不可访问；请用 session_ensure 获取当前 agent 的会话',
+        );
+      }
+      throw McpRemoteError('HOST_NOT_FOUND', appStrings.mcpErrorScope);
     }
     if (!repository.hosts.any((host) => host.id == hostId)) {
       throw LocalizedStateError((l10n) => l10n.mcpErrorScope);
@@ -1122,7 +1130,7 @@ final _tools = [
       'description': switch (name) {
         'session_status' => 'Inspect an authorized host and optionally its dedicated session. No connection or approval is started. hostId and sessionId are different identifiers.',
         'session_ensure' => 'Reuse a valid dedicated SSH session or create one through existing approval and host-key confirmation. Returns requestId when pending; poll request_status, do not repeat commands.',
-        'exec_run' => 'Run one short SSH command with existing approval, audit and channel limits. UTF-8 text or explicitly marked Base64. Poll request_status for pending approval/connection. RUNNING transfers commandId to exec_read/exec_close. Unknown outcomes must never be replayed automatically.',
+        'exec_run' => 'Run one short SSH command with existing approval, audit and channel limits. UTF-8 text or explicitly marked Base64. Poll request_status for pending approval/connection. Only RUNNING with pending:false transfers commandId to exec_read/exec_close. OUTPUT_TRUNCATED releases the channel: commandId is tracking-only and cannot be read. For full large output, use exec_start/read/close from the outset within its retention limit. phase and submissionState report observed progress, not remote completion. Unknown outcomes must never be replayed automatically.',
         'request_status' => 'Read a pending or completed request without executing it again. Results retained for five minutes, up to 64 requests.',
         _ => 'Cancel an owned pending request. Cancellation after submission cannot guarantee a remote process stopped.',
       },

@@ -476,6 +476,39 @@ void main() {
   });
 
   test(
+    'session ID hints explain authorized host misuse without leaking scope',
+    () async {
+      await f.start();
+      final owner = f.agent;
+      final foreign = await f.settle(
+        await f.call('session_ensure', {'hostId': 'h1'}),
+      );
+      f.agent = McpAgent.create('other', ['h1']);
+      f.repo.mcpAgents.add(f.agent.toJson());
+      Future<Map> error(String id) async {
+        final response = await f.rpc('tools/call', {
+          'name': 'exec_read',
+          'arguments': {'sessionId': id, 'commandId': 'unused'},
+        });
+        return response['error']['data'] as Map;
+      }
+
+      final wrong = await error('h1');
+      expect(wrong['code'], 'SESSION_NOT_FOUND');
+      expect(wrong['message'], contains('hostId'));
+      expect(wrong['message'], contains('session_ensure'));
+      final missing = await error('random-missing');
+      expect(missing['message'], contains('sessionId'));
+      expect(await error('h2'), missing);
+      expect(await error(foreign['sessionId'] as String), missing);
+      expect(f.opened, hasLength(1));
+      f.agent = owner;
+      final own = await f.call('session_status', {'hostId': 'h1'});
+      expect(own['sessionId'], foreign['sessionId']);
+    },
+  );
+
+  test(
     'pending approval returns promptly and can cancel without opening',
     () async {
       await f.start();
@@ -546,6 +579,8 @@ void main() {
       f.decision = null;
       final result = await f.settle(pending);
       expect(result['error']['code'], 'APPROVAL_DENIED');
+      expect(result['phase'], 'approval');
+      expect(result['submissionState'], 'not_submitted');
       for (var i = 0; i < 3; i++) {
         final again = await f.call('request_status', {
           'requestId': result['requestId'],
@@ -611,6 +646,8 @@ void main() {
       );
       expect(failed['error']['code'], 'SSH_NETWORK_ERROR');
       expect(failed['state'], 'NETWORK_ERROR');
+      expect(failed['phase'], 'connection');
+      expect(failed['submissionState'], 'not_submitted');
       expect(
         (await f.call('session_status', {'hostId': 'h1'}))['state'],
         'NETWORK_ERROR',
@@ -729,6 +766,18 @@ void main() {
       expect(limited['truncated'], true);
       expect(limited['outputLimitBytes'], 100);
       expect(limited['nextAction'], isA<String>());
+      final released = await f.rpc('tools/call', {
+        'name': 'exec_read',
+        'arguments': {
+          'sessionId': limited['sessionId'],
+          'commandId': limited['commandId'],
+        },
+      });
+      expect(released['error']['data']['code'], 'COMMAND_NOT_FOUND');
+      expect(
+        (await f.call('session_status', {'hostId': 'h1'}))['commandCount'],
+        0,
+      );
       final long = await f.settle(
         await f.call('exec_run', {
           'hostId': 'h1',
@@ -786,6 +835,8 @@ void main() {
         }),
       );
       expect(full['status'], 'FAILED_TO_START');
+      expect(full['phase'], 'command_start');
+      expect(full['submissionState'], 'not_submitted');
       expect(full['error']['code'], 'COMMAND_CHANNEL_LIMIT');
       expect(full['error']['limit'], 16);
       expect(full['error']['count'], 16);
@@ -796,6 +847,40 @@ void main() {
           'commandId': commandId,
         });
       }
+      expect(
+        (await f.call('session_status', {'hostId': 'h1'}))['commandCount'],
+        0,
+      );
+    },
+    skip: Platform.environment['SALP_SSH_FIXTURE'] == null
+        ? 'Run with tool/verify_ssh.py'
+        : false,
+  );
+
+  test(
+    'very short startup deadline stays unknown even without a command ID',
+    () async {
+      await f.start(ssh: true);
+      await f.settle(await f.call('session_ensure', {'hostId': 'h1'}));
+      final result = await f.settle(
+        await f.call('exec_run', {
+          'hostId': 'h1',
+          'command': 'sleep 0.2',
+          'timeoutMs': 1,
+          'waitMs': 1000,
+        }),
+      );
+      expect(result['status'], 'UNKNOWN');
+      expect(result['remoteStatusKnown'], false);
+      expect(result['timedOut'], true);
+      expect(result['timeoutMs'], 1);
+      expect(result['submissionState'], anyOf('unknown', 'submitted'));
+      expect(result['phase'], anyOf('command_start', 'result_wait'));
+      expect(result['error']['retryable'], false);
+      expect(
+        await f.call('request_status', {'requestId': result['requestId']}),
+        result,
+      );
       expect(
         (await f.call('session_status', {'hostId': 'h1'}))['commandCount'],
         0,
@@ -821,11 +906,15 @@ void main() {
         }),
       );
       expect(result['status'], 'UNKNOWN');
+      expect(result['phase'], 'result_wait');
+      expect(result['submissionState'], 'submitted');
+      expect(result['timedOut'], true);
       for (var i = 0; i < 3; i++) {
         final poll = await f.call('request_status', {
           'requestId': result['requestId'],
         });
         expect(poll['status'], 'UNKNOWN');
+        expect(poll, result);
       }
       expect(await File(path).readAsString(), 'x');
       expect(

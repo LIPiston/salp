@@ -61,6 +61,7 @@ class McpOperations {
     final timer = Stopwatch()..start();
     String? id;
     var handoff = false, outOffset = 0, errOffset = 0;
+    var phase = 'command_start', submissionState = 'not_submitted';
     final out = BytesBuilder(), err = BytesBuilder();
     Map<String, dynamic> output(
       String status, {
@@ -85,6 +86,8 @@ class McpOperations {
       'truncated': truncated,
       'outputLimitBytes': limit,
       'remoteStatusKnown': known,
+      'phase': phase,
+      'submissionState': submissionState,
       'untrusted': true,
     };
     try {
@@ -95,8 +98,11 @@ class McpOperations {
         authority,
         authorize,
         identity: identity,
+        onSubmissionState: (state) => submissionState = state,
       );
       id = started['commandId'] as String;
+      submissionState = 'submitted';
+      phase = 'result_wait';
       while (true) {
         authorize();
         final page = await call(
@@ -131,7 +137,9 @@ class McpOperations {
               truncated: true,
             ),
             'nextAction':
-                '已释放通道；输出未完整保留，远程进程可能仍在运行。不要重放命令；需要分页时使用 exec_start/read/close',
+                '${known ? '远程命令已结束，但输出被截断' : '输出被截断，远程进程可能仍在运行'}。'
+                '已释放通道，commandId 仅作关联、不能续读。不要重放命令；'
+                '需要完整大输出时，应从一开始使用 exec_start/read/close',
             'error': McpRemoteError('OUTPUT_TRUNCATED', '输出达到上限').toJson(),
           };
         }
@@ -183,10 +191,9 @@ class McpOperations {
             );
       return {
         ...output(
-          id == null && error.code != 'REMOTE_PROCESS_STATUS_UNKNOWN'
-              ? 'FAILED_TO_START'
-              : 'UNKNOWN',
+          submissionState == 'not_submitted' ? 'FAILED_TO_START' : 'UNKNOWN',
         ),
+        if (e is TimeoutException) ...{'timedOut': true, 'timeoutMs': timeout},
         'error': error.toJson(),
       };
     } finally {
@@ -209,6 +216,7 @@ class McpOperations {
     int authority,
     void Function() authorize, {
     McpClientIdentity? identity,
+    void Function(String)? onSubmissionState,
   }) async {
     authorize();
     if (tool == 'exec_read' || tool == 'exec_close') {
@@ -282,16 +290,23 @@ class McpOperations {
       void check() {
         authorize();
         if (!valid || DateTime.now().isAfter(deadline)) {
-          throw LocalizedStateError((l10n) => l10n.mcpErrorCommandTimeout);
+          if (onSubmissionState == null) {
+            throw LocalizedStateError((l10n) => l10n.mcpErrorCommandTimeout);
+          }
+          throw TimeoutException('Command startup timed out', startTimeout);
         }
       }
 
       try {
+        // execute includes channel opening and the exec request. A failure inside
+        // it cannot prove whether the remote command was submitted.
+        onSubmissionState?.call('unknown');
         final session = await ssh.client.execute(
           text,
           authorize: check,
           timeout: startTimeout,
         );
+        onSubmissionState?.call('submitted');
         try {
           check();
         } catch (_) {

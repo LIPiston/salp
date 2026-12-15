@@ -378,6 +378,7 @@ extension _RemoteServer on McpServer {
     final audit = _audit;
     final timer = Stopwatch()..start();
     var approver = 'none';
+    var phase = 'preflight', submissionState = 'not_submitted';
     late final signature = _OwnedSession._signature(repository, host);
     final existing = request.args['reuseSession'] == false
         ? null
@@ -427,6 +428,7 @@ extension _RemoteServer on McpServer {
       check();
       final mode = repository.mcpMode;
       if (mode != McpMode.yolo) {
+        phase = 'approval';
         request.state = 'WAITING_APPROVAL';
         request.approval = {
           'agentId': agent.id,
@@ -464,6 +466,7 @@ extension _RemoteServer on McpServer {
       } else {
         approver = 'yolo';
       }
+      phase = 'connection';
       request.state = 'CONNECTING';
       request.approval = null;
       final ensured = await _ensureRemoteSession(
@@ -477,6 +480,7 @@ extension _RemoteServer on McpServer {
       if (request.tool == 'session_ensure') {
         request.result = {'ok': true, ...ensured};
       } else {
+        phase = 'command_start';
         final id = ensured['sessionId'] as String;
         request.state = 'CONNECTED';
         final owned = _sessions[id]!;
@@ -495,6 +499,7 @@ extension _RemoteServer on McpServer {
         if (owned.busy) throw McpRemoteError('SESSION_BUSY', '会话正忙');
         owned.busy = true;
         try {
+          submissionState = 'unknown';
           final value = await owned.operations.run(
             request.args,
             owned.session,
@@ -531,6 +536,10 @@ extension _RemoteServer on McpServer {
         'reused': false,
         'status': 'SESSION_UNAVAILABLE',
         'state': state,
+        if (request.tool == 'exec_run') ...{
+          'phase': phase,
+          'submissionState': submissionState,
+        },
         'error': error.toJson(),
       };
       append('failed_or_unknown');
