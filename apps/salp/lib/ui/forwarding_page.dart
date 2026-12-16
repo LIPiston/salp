@@ -354,7 +354,7 @@ class _ForwardingPageState extends State<ForwardingPage> {
                   ),
                   decoration: BoxDecoration(
                     color: colors.primaryContainer,
-                    borderRadius: BorderRadius.circular(SalpTokens.radiusFull),
+                    borderRadius: BorderRadius.circular(SalpTokens.radiusBadge),
                   ),
                   child: Text(
                     l10n.toolsForwardingSummary(

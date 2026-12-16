@@ -2713,6 +2713,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeModeSystem => '跟随系统';
 
   @override
+  String get themePresetCarbonOrange => '炭黑橙';
+
+  @override
   String get themePresetGraphiteTeal => '石墨青绿';
 
   @override

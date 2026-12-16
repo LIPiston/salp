@@ -14,11 +14,7 @@ import 'app_theme.dart';
 /// is too short. Dismissing never touches the session, so an in-flight
 /// connection continues.
 class ConnectionOverlay extends StatefulWidget {
-  const ConnectionOverlay({
-    super.key,
-    required this.session,
-    this.onEditHost,
-  });
+  const ConnectionOverlay({super.key, required this.session, this.onEditHost});
 
   final TerminalSession session;
 
@@ -216,7 +212,7 @@ class _ConnectionOverlayState extends State<ConnectionOverlay>
                     hint: l10n.workspaceCloseBanner,
                     onDismiss: _hideCard,
                     child: Material(
-                      elevation: 6,
+                      elevation: 0,
                       color: colors.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(
                         SalpTokens.radiusGroup,

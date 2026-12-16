@@ -220,9 +220,8 @@ class _NewConnectionDialogState extends State<_NewConnectionDialog> {
               child: Text(
                 _error!,
                 key: const Key('new-connection-target-error'),
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: colors.error),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.error),
               ),
             ),
         ],
@@ -2399,23 +2398,20 @@ class _WorkbenchState extends State<Workbench>
       children: [
         Container(
           key: const Key('session-tab-strip'),
-          height: 48,
+          height: 44,
           color: palette.tabStrip,
           child: Row(
             children: [
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: SalpTokens.space2,
-                    vertical: SalpTokens.space1,
-                  ),
+                  padding: EdgeInsets.zero,
                   scrollDirection: Axis.horizontal,
                   children: [
                     libraryTab(),
                     TextButton.icon(
                       key: const Key('sftp-open-button'),
                       onPressed: () => unawaited(chooseFilesHost()),
-                      style: tabButtonStyle,
+                      style: tabButtonStyle(false),
                       icon: const Icon(Icons.folder_outlined, size: 18),
                       label: Text(l10n.workspaceSftpTitle),
                     ),
@@ -2527,7 +2523,8 @@ class _WorkbenchState extends State<Workbench>
                     ClipRect(
                       child: FadeTransition(
                         key: const Key('session-entry'),
-                        opacity: _sessionsVisible && identical(_workspace, group)
+                        opacity:
+                            _sessionsVisible && identical(_workspace, group)
                             ? _sessionEntry
                             : const AlwaysStoppedAnimation(1.0),
                         child: sessionWorkspace(group),
@@ -2563,7 +2560,11 @@ class _WorkbenchState extends State<Workbench>
     );
   }
 
-  ButtonStyle get tabButtonStyle => TextButton.styleFrom(
+  ButtonStyle tabButtonStyle(bool active) => TextButton.styleFrom(
+    foregroundColor: active
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.onSurfaceVariant,
+    shape: const RoundedRectangleBorder(),
     minimumSize: const Size(0, 40),
     padding: const EdgeInsets.symmetric(horizontal: 12),
     visualDensity: VisualDensity.compact,
@@ -2573,23 +2574,24 @@ class _WorkbenchState extends State<Workbench>
   BoxDecoration tabDecoration(bool selected) {
     final colors = Theme.of(context).colorScheme;
     return BoxDecoration(
-      color: selected
-          ? colors.surfaceContainerHigh
-          : colors.surfaceContainerLow,
-      border: Border.all(
-        color: selected ? colors.primary : colors.outlineVariant,
+      color: selected ? colors.surfaceContainerHigh : Colors.transparent,
+      border: Border(
+        right: BorderSide(color: colors.outlineVariant),
+        bottom: BorderSide(
+          color: selected ? colors.primary : Colors.transparent,
+          width: 2,
+        ),
       ),
-      borderRadius: BorderRadius.circular(12),
     );
   }
 
   Widget libraryTab() => Container(
     key: const Key('library-tab'),
-    margin: const EdgeInsets.only(right: 4),
+
     decoration: tabDecoration(_libraryVisible),
     child: TextButton.icon(
       onPressed: () => openLibrary(section),
-      style: tabButtonStyle,
+      style: tabButtonStyle(_libraryVisible),
       icon: const Icon(Icons.dns_outlined, size: 18),
       label: Text(context.l10n.workspaceLibraryTab),
     ),
@@ -2604,8 +2606,7 @@ class _WorkbenchState extends State<Workbench>
       final selected = _sessionsVisible && identical(_workspace, group);
       final colors = Theme.of(context).colorScheme;
       return Container(
-        margin: const EdgeInsets.only(right: 4),
-        decoration: tabDecoration(selected),
+        decoration: tabDecoration(selected && !group.divided),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2631,7 +2632,7 @@ class _WorkbenchState extends State<Workbench>
                     child: TextButton(
                       key: Key('session-tab-${tabs.indexOf(tab)}'),
                       onPressed: () => selectTab(tab),
-                      style: tabButtonStyle,
+                      style: tabButtonStyle(selected),
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 180),
                         child: Text(
@@ -2652,9 +2653,12 @@ class _WorkbenchState extends State<Workbench>
                     bottom: 0,
                     child: Container(
                       key: Key('session-tab-indicator-${tabs.indexOf(tab)}'),
-                      height: 3,
+                      height: 2,
                       decoration: BoxDecoration(
-                        color: selected && identical(group.focused, tab)
+                        color:
+                            group.divided &&
+                                selected &&
+                                identical(group.focused, tab)
                             ? colors.primary
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(3),
@@ -2687,14 +2691,14 @@ class _WorkbenchState extends State<Workbench>
     final l10n = context.l10n;
     return Container(
       key: const Key('settings-tab'),
-      margin: const EdgeInsets.only(right: 4),
+
       decoration: tabDecoration(settingsSelected),
       child: Row(
         children: [
           TextButton.icon(
             key: const Key('settings-tab-select'),
             onPressed: settings,
-            style: tabButtonStyle,
+            style: tabButtonStyle(settingsSelected),
             icon: const Icon(Icons.settings_outlined, size: 18),
             label: Text(l10n.workspaceSettings),
           ),

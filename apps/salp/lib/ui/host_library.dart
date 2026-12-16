@@ -150,7 +150,7 @@ class _NavItem extends StatelessWidget {
           ? MainAxisAlignment.start
           : MainAxisAlignment.center,
       children: [
-        if (extended) const SizedBox(width: SalpTokens.space4),
+        if (extended) const SizedBox(width: SalpTokens.space3),
         Icon(
           icon,
           size: 20,
@@ -165,6 +165,7 @@ class _NavItem extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: selected ? colors.primary : colors.onSurface,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
           ),
@@ -177,14 +178,27 @@ class _NavItem extends StatelessWidget {
         selected: selected,
         button: true,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
+          padding: const EdgeInsets.symmetric(vertical: 1),
           child: Material(
-            color: selected ? colors.secondaryContainer : Colors.transparent,
+            color: selected
+                ? colors.primary.withValues(alpha: 0.11)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap,
-              child: SizedBox(height: 40, child: content),
+              child: Container(
+                height: 40,
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(
+                      width: 2,
+                      color: selected ? colors.primary : Colors.transparent,
+                    ),
+                  ),
+                ),
+                child: content,
+              ),
             ),
           ),
         ),

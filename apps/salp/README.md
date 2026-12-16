@@ -62,9 +62,9 @@ SFTP 断线后保留原目录快照，在当前标签点击“重新连接”可
 
 “主机库”和“主页”固定在全宽标签条前端且不可关闭，启动进入主机库；两个分屏会话共用一个标签。资源导航只在主机库显示，终端、SFTP 和设置不占用这列空间。主机库包含主机、密钥引用、已保存和运行中的端口转发、脚本、本机已知主机和加密日志；导入在主机页，本地终端与串口在主页。设置保留自己的分类栏和搜索，MCP 服务与客户端管理位于设置。主机编辑草稿跨标签和宽窄布局保持，取消或更换脏草稿前确认。
 
-新增“Termius 蓝灰”深色预设，新建保险库默认使用；已有保险库的主题、字体和背景不覆盖。完整范围见 [Termius × Material 3 实施设计](../../docs/ryugi/specs/2026-11-30-termius-ui-design.md)。
+保留“Termius 蓝灰”预设，已有保险库的主题、字体和背景不覆盖。完整范围见 [Termius × Material 3 实施设计](../../docs/ryugi/specs/2026-11-30-termius-ui-design.md)。
 
-“设置 → 外观 → 界面主题”支持浅色、深色和跟随系统，四套预设提供对应明暗界面配色。模式保存在本机加密保险库，不参加同步；旧配置继续使用深色。切换即时生效并保留工作区和已连接会话，终端保持独立深色预设及 ANSI 色。回归入口为 `flutter test test/theme_mode_test.dart test/appearance_theme_test.dart test/appearance_repository_test.dart`；Linux 原生入口为 `dbus-run-session -- python3 tool/verify_terminal_input.py integration_test/theme_mode_visual_test.dart`。系统亮度验证使用测试接口注入，尚未驱动真实桌面系统设置。
+“设置 → 外观 → 界面主题”支持浅色、深色和跟随系统，五套预设提供对应明暗界面配色，新建保险库默认使用炭黑橙。模式保存在本机加密保险库，不参加同步；旧配置继续使用深色。切换即时生效并保留工作区和已连接会话，终端保持独立深色预设及 ANSI 色。回归入口为 `flutter test test/theme_mode_test.dart test/appearance_theme_test.dart test/appearance_repository_test.dart`；Linux 原生入口为 `dbus-run-session -- python3 tool/verify_terminal_input.py integration_test/theme_mode_visual_test.dart`。系统亮度验证使用测试接口注入，尚未驱动真实桌面系统设置。
 
 界面提供中文和英文，默认跟随系统语言（其他语言回退英文）；可在“设置 → 外观”手动选择。语言偏好仅保存在本机，切换语言保留已连接会话和未保存草稿。用户数据、终端及远端原始输出保持原样。
 

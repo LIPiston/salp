@@ -5,6 +5,7 @@ import '../core/repository.dart';
 import '../core/sensitive_authentication.dart';
 import '../core/ssh_key.dart';
 import '../l10n/localization.dart';
+import 'app_theme.dart';
 import 'dialogs.dart';
 import 'key_editor.dart';
 import 'sensitive_authentication.dart';
@@ -270,7 +271,9 @@ class _KeyLibraryState extends State<KeyLibrary> {
                                               color: colors.surfaceContainerLow,
                                               shape: RoundedRectangleBorder(
                                                 borderRadius:
-                                                    BorderRadius.circular(16),
+                                                    BorderRadius.circular(
+                                                      SalpTokens.radiusControl,
+                                                    ),
                                                 side: BorderSide(
                                                   color: _selected?.id == key.id
                                                       ? colors.primary

@@ -3,12 +3,7 @@ import 'package:xterm/xterm.dart';
 
 import '../core/appearance.dart';
 
-/// Shared Material 3 Expressive tokens for the salp workbench.
-///
-/// These values mirror the checked-in design artifact
-/// `.ryugi/artifacts/artboard/salp-md3e-workbench/pages/tokens.css`. The
-/// tokens are intentionally plain constants so later workbench screens can
-/// use the same 4dp grid and shape scale without re-reading the mockup.
+/// Flat workbench surfaces, typography and control geometry.
 abstract final class SalpTokens {
   // 4dp spacing grid.
   static const double space1 = 4;
@@ -20,14 +15,14 @@ abstract final class SalpTokens {
   static const double space8 = 32;
   static const double space10 = 40;
 
-  // Material 3 Expressive shape scale.
-  static const double radiusXs = 4;
-  static const double radiusSmall = 8;
-  static const double radiusControl = 12;
-  static const double radiusGroup = 16;
-  static const double radiusPanel = 20;
-  static const double radiusDialog = 32;
-  static const double radiusFull = 999;
+  // Small corners keep adjacent panels visually continuous.
+  static const double radiusXs = 2;
+  static const double radiusSmall = 3;
+  static const double radiusControl = 4;
+  static const double radiusGroup = 4;
+  static const double radiusPanel = 6;
+  static const double radiusDialog = 8;
+  static const double radiusBadge = 4;
 
   // Desktop density, with a 48dp touch target for compact/mobile layouts.
   static const double controlDesktop = 40;
@@ -47,30 +42,30 @@ abstract final class SalpTokens {
   /// Selected rows use a low-opacity primary container so text stays readable.
   static const double selectionAlpha = 0.35;
 
-  // Seed and tonal surface roles from the approved dark-only direction.
-  static const Color seed = Color(0xff6bb9aa);
-  static const Color background = Color(0xff0f1417);
-  static const Color surface = Color(0xff141a1e);
-  static const Color surfaceRaised = Color(0xff1b2327);
-  static const Color surfaceHigh = Color(0xff242e33);
-  static const Color surfaceHighest = Color(0xff303b40);
-  static const Color separator = Color(0xff354146);
-  static const Color outline = Color(0xff8b999d);
-  static const Color text = Color(0xffe3e9ea);
-  static const Color textSecondary = Color(0xffb5c0c3);
-  static const Color textTertiary = Color(0xff96a3a7);
+  // Carbon surfaces and the active workspace accent.
+  static const Color seed = Color(0xfff59145);
+  static const Color background = Color(0xff0c0d0b);
+  static const Color surface = Color(0xff141513);
+  static const Color surfaceRaised = Color(0xff191a18);
+  static const Color surfaceHigh = Color(0xff212220);
+  static const Color surfaceHighest = Color(0xff2b2c29);
+  static const Color separator = Color(0xff323330);
+  static const Color outline = Color(0xff686966);
+  static const Color text = Color(0xfffafafa);
+  static const Color textSecondary = Color(0xffb3b4b1);
+  static const Color textTertiary = Color(0xff999a97);
 
-  static const Color accent = Color(0xff8ed8c7);
-  static const Color onAccent = Color(0xff07382f);
-  static const Color accentContainer = Color(0xff27564d);
-  static const Color onAccentContainer = Color(0xffb8f2e2);
+  static const Color accent = Color(0xfff59145);
+  static const Color onAccent = Color(0xff241406);
+  static const Color accentContainer = Color(0xff402818);
+  static const Color onAccentContainer = Color(0xffffc08d);
   static const Color positive = Color(0xff8ed8c7);
   static const Color warning = Color(0xfff2c96d);
   static const Color negative = Color(0xffffb4ab);
   static const Color onNegative = Color(0xff690005);
   static const Color negativeContainer = Color(0xff572827);
   static const Color onNegativeContainer = Color(0xffffdad6);
-  static const Color focus = Color(0xffa8ecdb);
+  static const Color focus = Color(0xffffb67b);
 }
 
 const _uiFontFallback = <String>['Noto Sans CJK SC', 'Noto Sans', 'sans-serif'];
@@ -119,8 +114,7 @@ class SalpPalette {
   final Color onAccentContainer;
   final Color focus;
 
-  /// Continuous workbench tab-strip backdrop. Kept below [background] so the
-  /// active tab reads as raised without adding another surface scale.
+  /// Continuous workbench tab-strip backdrop.
   final Color tabStrip;
 
   static SalpPalette forPreset(
@@ -128,12 +122,34 @@ class SalpPalette {
     Brightness brightness = Brightness.dark,
   }) {
     final dark = switch (preset) {
+      AppearancePreset.carbonOrange => carbonOrange,
       AppearancePreset.graphiteTeal => graphiteTeal,
       AppearancePreset.termiusBlueGray => termiusBlueGray,
       AppearancePreset.nocturneAmber => nocturneAmber,
       AppearancePreset.slateAzure => slateAzure,
     };
     if (brightness == Brightness.dark) return dark;
+    if (preset == AppearancePreset.carbonOrange) {
+      return const SalpPalette(
+        seed: SalpTokens.seed,
+        background: Color(0xffffffff),
+        surface: Color(0xfffafafa),
+        surfaceRaised: Color(0xfff5f5f5),
+        surfaceHigh: Color(0xffededed),
+        surfaceHighest: Color(0xffe4e4e4),
+        separator: Color(0xffdedede),
+        outline: Color(0xff808080),
+        text: Color(0xff171815),
+        textSecondary: Color(0xff51524f),
+        textTertiary: Color(0xff656661),
+        accent: Color(0xffa44306),
+        onAccent: Color(0xffffffff),
+        accentContainer: Color(0xffffeadb),
+        onAccentContainer: Color(0xff733000),
+        focus: Color(0xffa44306),
+        tabStrip: Color(0xfffafafa),
+      );
+    }
     final light = ColorScheme.fromSeed(
       seedColor: dark.seed,
       brightness: Brightness.light,
@@ -160,7 +176,7 @@ class SalpPalette {
     );
   }
 
-  static const graphiteTeal = SalpPalette(
+  static const carbonOrange = SalpPalette(
     seed: SalpTokens.seed,
     background: SalpTokens.background,
     surface: SalpTokens.surface,
@@ -177,7 +193,27 @@ class SalpPalette {
     accentContainer: SalpTokens.accentContainer,
     onAccentContainer: SalpTokens.onAccentContainer,
     focus: SalpTokens.focus,
-    tabStrip: SalpTokens.background,
+    tabStrip: SalpTokens.surface,
+  );
+
+  static const graphiteTeal = SalpPalette(
+    seed: Color(0xff6bb9aa),
+    background: Color(0xff0f1417),
+    surface: Color(0xff141a1e),
+    surfaceRaised: Color(0xff1b2327),
+    surfaceHigh: Color(0xff242e33),
+    surfaceHighest: Color(0xff303b40),
+    separator: Color(0xff354146),
+    outline: Color(0xff8b999d),
+    text: Color(0xffe3e9ea),
+    textSecondary: Color(0xffb5c0c3),
+    textTertiary: Color(0xff96a3a7),
+    accent: Color(0xff8ed8c7),
+    onAccent: Color(0xff07382f),
+    accentContainer: Color(0xff27564d),
+    onAccentContainer: Color(0xffb8f2e2),
+    focus: Color(0xffa8ecdb),
+    tabStrip: Color(0xff0f1417),
   );
 
   /// Termius blue-gray direction from the approved token sheet. The accent
@@ -279,6 +315,7 @@ TextTheme _buildTextTheme(AppearanceSettings appearance) {
       lineHeight: 28,
       fontWeight: FontWeight.w600,
     ),
+    titleSmall: style(size: 14, lineHeight: 20, fontWeight: FontWeight.w600),
     titleMedium: style(
       size: SalpTokens.bodySize,
       lineHeight: 20,
@@ -395,7 +432,7 @@ ThemeData salpTheme({
         inverseSurface: palette.text,
         onInverseSurface: palette.background,
         inversePrimary: palette.accentContainer,
-        surfaceTint: palette.accent,
+        surfaceTint: Colors.transparent,
       );
   final controlHeight = touch
       ? SalpTokens.controlTouch
@@ -404,9 +441,10 @@ ThemeData salpTheme({
     borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
   );
   final buttonStyle = ButtonStyle(
+    elevation: const WidgetStatePropertyAll(0),
     minimumSize: WidgetStatePropertyAll(Size(0, controlHeight)),
     padding: const WidgetStatePropertyAll(
-      EdgeInsets.symmetric(horizontal: SalpTokens.space4),
+      EdgeInsets.symmetric(horizontal: SalpTokens.space3),
     ),
     shape: WidgetStatePropertyAll(compactShape),
     textStyle: WidgetStatePropertyAll(textTheme.labelLarge),
@@ -431,11 +469,28 @@ ThemeData salpTheme({
         ? MaterialTapTargetSize.padded
         : MaterialTapTargetSize.shrinkWrap,
     textTheme: textTheme,
-    splashFactory: InkSparkle.splashFactory,
+    splashFactory: NoSplash.splashFactory,
+    chipTheme: ChipThemeData(
+      shape: compactShape,
+      side: BorderSide(color: colors.outlineVariant),
+      backgroundColor: colors.surface,
+      selectedColor: colors.primaryContainer,
+      labelStyle: textTheme.labelMedium?.copyWith(color: colors.onSurface),
+      checkmarkColor: colors.primary,
+      elevation: 0,
+      pressElevation: 0,
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: colors.surfaceContainer,
+      elevation: 0,
+      shape: compactShape.copyWith(
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+    ),
     inputDecorationTheme: InputDecorationThemeData(
       isDense: true,
       filled: true,
-      fillColor: colors.surfaceContainerLow,
+      fillColor: colors.surfaceContainerLowest,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: SalpTokens.space3,
         vertical: SalpTokens.space3,
@@ -493,11 +548,12 @@ ThemeData salpTheme({
       minTileHeight: touch ? 56 : SalpTokens.rowDesktop,
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: colors.surfaceContainerHigh,
+      backgroundColor: colors.surfaceContainer,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(SalpTokens.radiusDialog),
+        side: BorderSide(color: colors.outlineVariant),
       ),
       titleTextStyle: textTheme.titleLarge?.copyWith(color: colors.onSurface),
       contentTextStyle: textTheme.bodyMedium?.copyWith(

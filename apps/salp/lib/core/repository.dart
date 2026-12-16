@@ -186,10 +186,6 @@ class Repository {
     final repo = Repository(directory, base64.decode(encoded));
     if (await File('${directory.path}/vault.salp').exists()) {
       await repo.load();
-    } else {
-      repo.appearance.value = const AppearanceSettings(
-        preset: AppearancePreset.termiusBlueGray,
-      );
     }
     await SystemFontService.instance.restore([
       repo.appearance.value.uiFontFamily,

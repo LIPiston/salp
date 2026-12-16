@@ -4,6 +4,7 @@ import 'shell_history.dart';
 import 'package:flutter/foundation.dart';
 
 enum AppearancePreset {
+  carbonOrange('carbon-orange'),
   graphiteTeal('graphite-teal'),
   termiusBlueGray('termius-blue-gray'),
   nocturneAmber('nocturne-amber'),
@@ -36,7 +37,7 @@ const supportedTerminalEmulations = <String>[
 @immutable
 class AppearanceSettings {
   const AppearanceSettings({
-    this.preset = AppearancePreset.graphiteTeal,
+    this.preset = AppearancePreset.carbonOrange,
     this.themeMode = AppearanceThemeMode.dark,
     this.background = const BackgroundSettings(),
     this.language = systemLanguage,

@@ -1145,7 +1145,7 @@ class HostEditorState extends State<HostEditor> {
                         decoration: BoxDecoration(
                           color: theme.colorScheme.secondaryContainer,
                           borderRadius: BorderRadius.circular(
-                            SalpTokens.radiusFull,
+                            SalpTokens.radiusBadge,
                           ),
                         ),
                         child: Text(

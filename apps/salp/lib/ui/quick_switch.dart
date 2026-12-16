@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/host_search.dart';
 import '../l10n/localization.dart';
+import 'app_theme.dart';
 
 class QuickSwitchItem {
   const QuickSwitchItem({
@@ -203,7 +204,9 @@ class _QuickSwitchDialogState extends State<QuickSwitchDialog> {
                                       selectedTileColor:
                                           theme.colorScheme.secondaryContainer,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(
+                                          SalpTokens.radiusControl,
+                                        ),
                                       ),
                                       leading: Icon(item.icon),
                                       title: Text(

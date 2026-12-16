@@ -5046,6 +5046,12 @@ abstract class AppLocalizations {
   /// **'System'**
   String get themeModeSystem;
 
+  /// No description provided for @themePresetCarbonOrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Carbon orange'**
+  String get themePresetCarbonOrange;
+
   /// No description provided for @themePresetGraphiteTeal.
   ///
   /// In en, this message translates to:

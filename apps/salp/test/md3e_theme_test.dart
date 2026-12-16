@@ -73,7 +73,7 @@ void main() {
       expect(theme.visualDensity, VisualDensity.compact);
       expect(salpTheme(touch: true).visualDensity, VisualDensity.standard);
       expect(SalpTokens.space4, 16);
-      expect(SalpTokens.radiusPanel, 20);
+      expect(SalpTokens.radiusPanel, 6);
     });
 
     test('builds the color scheme from the expressive dynamic variant', () {

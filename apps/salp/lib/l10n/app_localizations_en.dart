@@ -2962,6 +2962,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeModeSystem => 'System';
 
   @override
+  String get themePresetCarbonOrange => 'Carbon orange';
+
+  @override
   String get themePresetGraphiteTeal => 'Graphite teal';
 
   @override

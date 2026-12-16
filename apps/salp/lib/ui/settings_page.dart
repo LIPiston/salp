@@ -800,7 +800,7 @@ class SettingsPageState extends State<SettingsPage> {
             leading: Icon(value.icon, size: 20),
             title: Text(value.label(l10n)),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
             ),
             onTap: () => selectSection(value),
           ),
@@ -1163,6 +1163,8 @@ class SettingsPageState extends State<SettingsPage> {
                           ),
                         ),
                         Text(switch (preset) {
+                          AppearancePreset.carbonOrange =>
+                            l10n.themePresetCarbonOrange,
                           AppearancePreset.graphiteTeal =>
                             l10n.themePresetGraphiteTeal,
                           AppearancePreset.termiusBlueGray =>
@@ -1265,7 +1267,7 @@ class SettingsPageState extends State<SettingsPage> {
               if (_languageMenuOpen)
                 Material(
                   color: Theme.of(context).colorScheme.surfaceContainer,
-                  elevation: 2,
+                  elevation: 0,
                   borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1348,7 +1350,7 @@ class SettingsPageState extends State<SettingsPage> {
           SizedBox(
             height: 168,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
               child: ExcludeFocus(
                 child: TerminalView(
                   preview,

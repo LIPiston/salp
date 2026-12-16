@@ -35,14 +35,16 @@ class SettingsGroup extends StatelessWidget {
           const SizedBox(height: 12),
           Material(
             color: theme.colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(SalpTokens.radiusGroup),
+            shape: Border.symmetric(
+              horizontal: BorderSide(color: theme.colorScheme.outlineVariant),
+            ),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(SalpTokens.space3),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (var i = 0; i < children.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 16),
+                    if (i > 0) const Divider(height: 24),
                     children[i],
                   ],
                 ],

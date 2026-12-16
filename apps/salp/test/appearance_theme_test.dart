@@ -25,6 +25,11 @@ void main() {
   group('appearance presets', () {
     test('every dark preset maps its accent and surface tokens', () {
       final expected = {
+        AppearancePreset.carbonOrange: (
+          primary: const Color(0xfff59145),
+          surface: const Color(0xff141513),
+          background: const Color(0xff0c0d0b),
+        ),
         AppearancePreset.graphiteTeal: (
           primary: const Color(0xff8ed8c7),
           surface: const Color(0xff141a1e),
@@ -49,7 +54,7 @@ void main() {
       expect(expected.keys.toSet(), AppearancePreset.values.toSet());
       expect(
         expected.values.map((value) => value.background).toSet(),
-        hasLength(4),
+        hasLength(5),
       );
       for (final entry in expected.entries) {
         final theme = salpTheme(

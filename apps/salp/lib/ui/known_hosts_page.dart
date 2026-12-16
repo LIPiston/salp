@@ -389,7 +389,7 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
                     decoration: BoxDecoration(
                       color: colors.primaryContainer,
                       borderRadius: BorderRadius.circular(
-                        SalpTokens.radiusFull,
+                        SalpTokens.radiusBadge,
                       ),
                     ),
                     child: Text(

@@ -206,7 +206,7 @@ class _CountBadge extends StatelessWidget {
     ),
     decoration: BoxDecoration(
       color: Theme.of(context).colorScheme.primaryContainer,
-      borderRadius: BorderRadius.circular(SalpTokens.radiusFull),
+      borderRadius: BorderRadius.circular(SalpTokens.radiusBadge),
     ),
     child: Text(
       context.l10n.toolsKeysHostCount(count),
@@ -394,7 +394,7 @@ class _MethodBadge extends StatelessWidget {
     ),
     decoration: BoxDecoration(
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(SalpTokens.radiusFull),
+      borderRadius: BorderRadius.circular(SalpTokens.radiusBadge),
     ),
     child: Text(
       method,

@@ -56,7 +56,7 @@ class _HostOverviewState extends State<HostOverview> {
   String query = '';
   String? group;
   final _tags = <String>{};
-  bool _listView = false;
+  bool _listView = true;
   bool _sortByAddress = false;
 
   void _clearFilters() => setState(() {
@@ -193,12 +193,13 @@ class _HostOverviewState extends State<HostOverview> {
             content.add(
               Wrap(
                 spacing: gridGap,
-                runSpacing: gridGap,
+                runSpacing: _listView ? 0 : gridGap,
                 children: [
                   for (final host in sectionHosts)
                     SizedBox(
                       width: cardWidth,
                       child: _HostCard(
+                        list: _listView,
                         host: host,
                         selected: host.id == widget.selectedId,
                         onSelect: () => widget.onSelect(host),
@@ -217,7 +218,7 @@ class _HostOverviewState extends State<HostOverview> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ColoredBox(
-              color: colors.surface,
+              color: colors.surfaceContainerLowest,
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
                   padding,
@@ -277,7 +278,7 @@ class _HostOverviewState extends State<HostOverview> {
                       runSpacing: SalpTokens.space2,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        FilledButton.tonalIcon(
+                        FilledButton.icon(
                           key: const Key('host-overview-create'),
                           onPressed: widget.onCreate,
                           icon: const Icon(Icons.add, size: 20),
@@ -622,6 +623,7 @@ class _HostOverviewState extends State<HostOverview> {
 
 class _HostCard extends StatefulWidget {
   const _HostCard({
+    required this.list,
     required this.host,
     required this.selected,
     required this.onSelect,
@@ -630,6 +632,7 @@ class _HostCard extends StatefulWidget {
     this.probe,
   });
 
+  final bool list;
   final Host host;
   final bool selected;
   final VoidCallback onSelect;
@@ -679,156 +682,157 @@ class _HostCardState extends State<_HostCard> {
         button: true,
         label:
             '${host.label} ${l10n.workspaceHostCardSemantic(host.protocol.name.toUpperCase(), host.username, host.address, host.port)}',
-        child: Card(
-          key: Key('host-card-${host.id}'),
-          margin: EdgeInsets.zero,
-          color: colors.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(SalpTokens.radiusControl),
-            side: BorderSide(
-              color: selected ? colors.primary : Colors.transparent,
-              width: selected ? 2 : 1,
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 72),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                SalpTokens.space3,
-                SalpTokens.space2,
-                SalpTokens.space1,
-                SalpTokens.space2,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Listener(
-                      onPointerDown: (_) {
-                        _focus.requestFocus();
-                        widget.onSelect();
-                      },
-                      child: InkWell(
-                        canRequestFocus: false,
-                        onDoubleTap: () {
-                          _focus.requestFocus();
-                          widget.onOpen();
-                        },
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: colors.primaryContainer,
-                                borderRadius: BorderRadius.circular(
-                                  SalpTokens.radiusControl,
-                                ),
-                              ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = widget.list && constraints.maxWidth >= 680;
+            final active = selected || _focus.hasFocus;
+            final edge = BorderSide(
+              color: active ? colors.primary : colors.outlineVariant,
+            );
+            final address =
+                '${host.username.isEmpty ? '' : '${host.username}@'}${host.address}:${host.port}';
+            final identity = Row(
+              children: [
+                Icon(
+                  host.protocol == Protocol.rdp || host.protocol == Protocol.vnc
+                      ? Icons.desktop_windows_outlined
+                      : Icons.dns_outlined,
+                  size: 18,
+                  color: active ? colors.primary : colors.onSurfaceVariant,
+                ),
+                const SizedBox(width: SalpTokens.space3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              host.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall,
+                            ),
+                          ),
+                          const SizedBox(width: SalpTokens.space2),
+                          Text(
+                            host.protocol.name.toUpperCase(),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                          if (selected) ...[
+                            const SizedBox(width: SalpTokens.space1),
+                            Tooltip(
+                              message: l10n.workspaceSelected,
                               child: Icon(
-                                host.protocol == Protocol.rdp ||
-                                        host.protocol == Protocol.vnc
-                                    ? Icons.desktop_windows_outlined
-                                    : Icons.dns_outlined,
-                                size: 20,
+                                Icons.check,
+                                key: Key('host-selected-${host.id}'),
+                                size: 16,
                                 color: colors.primary,
                               ),
                             ),
-                            const SizedBox(width: SalpTokens.space2),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    host.label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.titleSmall,
-                                  ),
-                                  Text(
-                                    '${host.username.isEmpty ? '' : '${host.username}@'}${host.address}:${host.port}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: colors.onSurfaceVariant,
-                                      fontFamily: SalpTokens.monoFontFamily,
-                                    ),
-                                  ),
-                                  const SizedBox(height: SalpTokens.space1),
-                                  Wrap(
-                                    spacing: SalpTokens.space2,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      Text(
-                                        host.protocol.name.toUpperCase(),
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: colors.onSurfaceVariant,
-                                            ),
-                                      ),
-                                      if (selected)
-                                        Text(
-                                          l10n.workspaceSelected,
-                                          key: Key('host-selected-${host.id}'),
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(color: colors.primary),
-                                        ),
-                                    ],
-                                  ),
-                                  if (host.tags.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: SalpTokens.space1,
-                                      ),
-                                      child: Tooltip(
-                                        message: host.tags.join(', '),
-                                        child: Text(
-                                          [
-                                            ...host.tags
-                                                .take(3)
-                                                .map((tag) => '#$tag'),
-                                            if (host.tags.length > 3)
-                                              '+${host.tags.length - 3}',
-                                          ].join('  '),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                                color: colors.onSurfaceVariant,
-                                              ),
-                                        ),
-                                      ),
-                                    ),
-                                  if (widget.probe != null)
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: SalpTokens.space1,
-                                      ),
-                                      child: widget.probe,
-                                    ),
-                                ],
-                              ),
-                            ),
                           ],
+                        ],
+                      ),
+                      Tooltip(
+                        message: address,
+                        child: Text(
+                          address,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            fontFamily: SalpTokens.monoFontFamily,
+                          ),
+                        ),
+                      ),
+                      if (host.tags.isNotEmpty)
+                        Tooltip(
+                          message: host.tags.join(', '),
+                          child: Text(
+                            [
+                              ...host.tags.take(3).map((tag) => '#$tag'),
+                              if (host.tags.length > 3)
+                                '+${host.tags.length - 3}',
+                            ].join('  '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+            final probe = widget.probe;
+            return Material(
+              key: Key('host-card-${host.id}'),
+              color: active
+                  ? colors.primary.withValues(alpha: 0.09)
+                  : widget.list
+                  ? Colors.transparent
+                  : colors.surface,
+              shape: widget.list
+                  ? Border(
+                      left: BorderSide(
+                        width: 2,
+                        color: active ? colors.primary : Colors.transparent,
+                      ),
+                      bottom: BorderSide(color: colors.outlineVariant),
+                    )
+                  : RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        SalpTokens.radiusControl,
+                      ),
+                      side: edge,
+                    ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Listener(
+                        onPointerDown: (_) {
+                          _focus.requestFocus();
+                          widget.onSelect();
+                        },
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onDoubleTap: () {
+                            _focus.requestFocus();
+                            widget.onOpen();
+                          },
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              identity,
+                              if (!wide && probe != null) probe,
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  widget.menu,
-                ],
+                    if (wide && probe != null)
+                      SizedBox(width: 200, child: probe),
+                    widget.menu,
+                  ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
   }
 }
 
-/// Read-only host inspector. It never renders password or key material and
-/// never connects on selection.
 class HostDetail extends StatelessWidget {
   const HostDetail({
     super.key,
