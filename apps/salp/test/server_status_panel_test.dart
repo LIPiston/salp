@@ -85,7 +85,10 @@ void main() {
     expect(docker.initiallyExpanded, isFalse);
     expect(runner.count(kProbeMetricsCommand), 1);
     expect(runner.count(kProbeProcessCommand), 0);
-    expect(runner.count(kProbeDockerCommand), 0);
+    expect(
+      runner.count("id -u && docker ps -a --no-trunc --format '{{json .}}'"),
+      0,
+    );
     expect(find.text('—'), findsNWidgets(2));
 
     await tester.pump(const Duration(seconds: 5));
@@ -93,8 +96,20 @@ void main() {
     expect(runner.count(kProbeMetricsCommand), 2);
     expect(find.text('50%'), findsOneWidget);
     expect(find.textContaining('6.0 / 8.0 GiB'), findsOneWidget);
+    expect(find.byKey(const Key('session-panel-history')), findsOneWidget);
+    expect(find.textContaining('磁盘:'), findsOneWidget);
+    expect(find.textContaining('GPU: 42%'), findsOneWidget);
+    expect(find.textContaining('55.5°C'), findsOneWidget);
+    final alerts = find.byKey(const Key('session-panel-alerts'));
+    await tester.ensureVisible(alerts);
+    await tester.tap(alerts);
+    await tester.pumpAndSettle();
+    expect(find.byType(Slider), findsNWidgets(3));
     expect(runner.count(kProbeProcessCommand), 0);
-    expect(runner.count(kProbeDockerCommand), 0);
+    expect(
+      runner.count("id -u && docker ps -a --no-trunc --format '{{json .}}'"),
+      0,
+    );
   });
 
   testWidgets('expanding processes and Docker collects each list once', (
@@ -127,7 +142,10 @@ void main() {
     await tester.ensureVisible(docker);
     await tester.tap(docker);
     await tester.pumpAndSettle();
-    expect(runner.count(kProbeDockerCommand), 1);
+    expect(
+      runner.count("id -u && docker ps -a --no-trunc --format '{{json .}}'"),
+      1,
+    );
     expect(find.textContaining('nginx:latest'), findsOneWidget);
   });
 
@@ -154,13 +172,19 @@ void main() {
     await tester.ensureVisible(docker);
     await tester.tap(docker);
     await tester.pumpAndSettle();
-    expect(runner.count(kProbeDockerCommand), 1);
-    expect(find.textContaining('权限不足'), findsWidgets);
-    expect(find.text('重试'), findsOneWidget);
+    expect(
+      runner.count("id -u && docker ps -a --no-trunc --format '{{json .}}'"),
+      1,
+    );
+    expect(find.textContaining('permission denied'), findsWidgets);
+    expect(find.byTooltip('刷新'), findsOneWidget);
 
-    await tester.tap(find.text('重试'));
+    await tester.tap(find.byTooltip('刷新'));
     await tester.pumpAndSettle();
-    expect(runner.count(kProbeDockerCommand), 2);
+    expect(
+      runner.count("id -u && docker ps -a --no-trunc --format '{{json .}}'"),
+      2,
+    );
   });
 
   testWidgets('non-SSH sessions show unsupported and run no commands', (

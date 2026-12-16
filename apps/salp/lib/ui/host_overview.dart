@@ -28,8 +28,12 @@ class HostOverview extends StatefulWidget {
     this.groupPaths = const [],
     this.onCreateGroup,
     this.onEditGroup,
+    this.onBulkEdit,
+    this.onDefaults,
   });
 
+  final Future<bool?> Function(Set<String>)? onBulkEdit;
+  final Future<void> Function(String)? onDefaults;
   final List<Host> hosts;
   final String? selectedId;
   final ValueChanged<Host> onSelect;
@@ -53,6 +57,8 @@ class _HostOverviewState extends State<HostOverview> {
   final _search = TextEditingController();
   final _breadcrumbScroll = ScrollController();
   Object? _breadcrumbLayout;
+  final _selected = <String>{};
+  bool _selecting = false;
   String query = '';
   String? group;
   final _tags = <String>{};
@@ -68,6 +74,12 @@ class _HostOverviewState extends State<HostOverview> {
   void _submitTarget() {
     final target = HostTarget.parse(_search.text);
     if (target != null) widget.onTarget?.call(target);
+  }
+
+  @override
+  void didUpdateWidget(covariant HostOverview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _selected.removeWhere((id) => !widget.hosts.any((host) => host.id == id));
   }
 
   @override
@@ -201,9 +213,26 @@ class _HostOverviewState extends State<HostOverview> {
                       child: _HostCard(
                         list: _listView,
                         host: host,
-                        selected: host.id == widget.selectedId,
-                        onSelect: () => widget.onSelect(host),
-                        onOpen: () => widget.onOpen(host),
+                        selected: _selecting
+                            ? _selected.contains(host.id)
+                            : host.id == widget.selectedId,
+                        bulkSelected: _selecting
+                            ? _selected.contains(host.id)
+                            : null,
+                        onSelect: () {
+                          if (_selecting) {
+                            setState(() {
+                              if (!_selected.add(host.id)) {
+                                _selected.remove(host.id);
+                              }
+                            });
+                          } else {
+                            widget.onSelect(host);
+                          }
+                        },
+                        onOpen: () {
+                          if (!_selecting) widget.onOpen(host);
+                        },
                         menu: widget.menuBuilder(host),
                         probe: widget.probeBuilder?.call(host),
                       ),
@@ -278,6 +307,34 @@ class _HostOverviewState extends State<HostOverview> {
                       runSpacing: SalpTokens.space2,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        if (_selecting) ...[
+                          TextButton(
+                            key: const Key('host-bulk-select-visible'),
+                            onPressed: () => setState(
+                              () => _selected.addAll(
+                                hosts.map((host) => host.id),
+                              ),
+                            ),
+                            child: Text(l10n.hostBulkSelectVisible),
+                          ),
+                          FilledButton(
+                            key: const Key('host-bulk-edit'),
+                            onPressed: _selected.isEmpty
+                                ? null
+                                : () async {
+                                    final saved = await widget.onBulkEdit!(
+                                      Set.of(_selected),
+                                    );
+                                    if (mounted && saved == true) {
+                                      setState(() {
+                                        _selecting = false;
+                                        _selected.clear();
+                                      });
+                                    }
+                                  },
+                            child: Text(l10n.hostBulkTitle(_selected.length)),
+                          ),
+                        ],
                         FilledButton.icon(
                           key: const Key('host-overview-create'),
                           onPressed: widget.onCreate,
@@ -518,6 +575,41 @@ class _HostOverviewState extends State<HostOverview> {
                       ),
                     ),
                   ),
+                  if (widget.onBulkEdit != null)
+                    IconButton(
+                      key: const Key('host-bulk-select'),
+                      tooltip: _selecting
+                          ? l10n.auxCommonCancel
+                          : l10n.hostBulkSelect,
+                      icon: Icon(
+                        _selecting ? Icons.close : Icons.checklist,
+                        size: 20,
+                      ),
+                      onPressed: () => setState(() {
+                        _selecting = !_selecting;
+                        _selected.clear();
+                      }),
+                    ),
+                  if (widget.onDefaults != null)
+                    PopupMenuButton<String>(
+                      key: const Key('host-defaults-menu'),
+                      tooltip: l10n.hostDefaultsTitle,
+                      icon: const Icon(Icons.tune, size: 20),
+                      onSelected: (value) => widget.onDefaults!(value),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: '',
+                          key: const Key('host-global-defaults'),
+                          child: Text(l10n.hostDefaultsGlobal),
+                        ),
+                        if (group != null && group!.isNotEmpty)
+                          PopupMenuItem(
+                            value: group!,
+                            key: const Key('host-group-defaults'),
+                            child: Text(l10n.hostDefaultsTitle),
+                          ),
+                      ],
+                    ),
                   if (hasFilters)
                     IconButton(
                       key: const Key('host-clear-filters'),
@@ -630,8 +722,10 @@ class _HostCard extends StatefulWidget {
     required this.onOpen,
     required this.menu,
     this.probe,
+    this.bulkSelected,
   });
 
+  final bool? bulkSelected;
   final bool list;
   final Host host;
   final bool selected;
@@ -693,6 +787,13 @@ class _HostCardState extends State<_HostCard> {
                 '${host.username.isEmpty ? '' : '${host.username}@'}${host.address}:${host.port}';
             final identity = Row(
               children: [
+                if (widget.bulkSelected != null)
+                  Checkbox(
+                    key: Key('host-bulk-check-${host.id}'),
+                    value: widget.bulkSelected,
+                    onChanged: (_) => widget.onSelect(),
+                  ),
+
                 Icon(
                   host.protocol == Protocol.rdp || host.protocol == Protocol.vnc
                       ? Icons.desktop_windows_outlined
@@ -800,14 +901,19 @@ class _HostCardState extends State<_HostCard> {
                       child: Listener(
                         onPointerDown: (_) {
                           _focus.requestFocus();
-                          widget.onSelect();
+                          if (widget.bulkSelected == null) widget.onSelect();
                         },
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onDoubleTap: () {
-                            _focus.requestFocus();
-                            widget.onOpen();
-                          },
+                          onTap: widget.bulkSelected == null
+                              ? null
+                              : widget.onSelect,
+                          onDoubleTap: widget.bulkSelected != null
+                              ? null
+                              : () {
+                                  _focus.requestFocus();
+                                  widget.onOpen();
+                                },
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,

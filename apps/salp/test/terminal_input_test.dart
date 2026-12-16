@@ -10,6 +10,7 @@ import 'package:salp/core/appearance.dart';
 import 'package:salp/core/background.dart';
 import 'package:salp/core/connection.dart';
 import 'package:salp/ui/terminal_pane.dart';
+import 'package:salp/ui/app_theme.dart';
 import 'package:xterm/xterm.dart';
 
 import 'daily_ssh_ux_test.dart' show chord;
@@ -18,6 +19,7 @@ import 'support/localized_app.dart';
 Future<List<TerminalSession>> openPanes(
   WidgetTester tester, {
   int count = 1,
+  Brightness brightness = Brightness.dark,
   AppearancePreset preset = AppearancePreset.graphiteTeal,
   AppearanceSettings appearanceSettings = const AppearanceSettings(),
 }) async {
@@ -38,6 +40,7 @@ Future<List<TerminalSession>> openPanes(
   });
   await tester.pumpWidget(
     localizedTestApp(
+      theme: salpTheme(appearance: appearance.value, brightness: brightness),
       home: Scaffold(
         body: Row(
           children: [
@@ -77,6 +80,7 @@ void main() {
   ) async {
     final appearance = ValueNotifier(
       const AppearanceSettings(
+        preset: AppearancePreset.graphiteTeal,
         background: BackgroundSettings(file: 'test.image'),
       ),
     );
@@ -84,6 +88,7 @@ void main() {
     final boundary = GlobalKey();
     await tester.pumpWidget(
       localizedTestApp(
+        theme: salpTheme(appearance: appearance.value),
         home: RepaintBoundary(
           key: boundary,
           child: ColoredBox(
@@ -111,6 +116,7 @@ void main() {
     }))!;
     expect(await pixel(), [0x7c, 0x33, 0x44, 255]);
     appearance.value = const AppearanceSettings(
+      preset: AppearancePreset.graphiteTeal,
       background: BackgroundSettings(
         file: 'test.image',
         scope: BackgroundScope.workspace,
@@ -261,22 +267,33 @@ void main() {
   });
 
   for (final preset in AppearancePreset.values) {
-    testWidgets('selected terminal text stays legible in ${preset.id}', (
-      tester,
-    ) async {
-      await openPanes(tester, preset: preset);
-      final theme = tester
-          .widget<TerminalView>(find.byType(TerminalView))
-          .theme;
-      // xterm paints selection over both glyphs and background.
-      final foreground = Color.alphaBlend(theme.selection, theme.foreground);
-      final background = Color.alphaBlend(theme.selection, theme.background);
-      final contrast =
-          (foreground.computeLuminance() + 0.05) /
-          (background.computeLuminance() + 0.05);
-      expect(contrast, greaterThanOrEqualTo(4.5));
-      await tester.pumpWidget(const SizedBox());
-    });
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'selected terminal text stays legible in ${preset.id} $brightness',
+        (tester) async {
+          await openPanes(tester, preset: preset, brightness: brightness);
+          final theme = tester
+              .widget<TerminalView>(find.byType(TerminalView))
+              .theme;
+          // xterm paints selection over both glyphs and background.
+          final foreground = Color.alphaBlend(
+            theme.selection,
+            theme.foreground,
+          );
+          final background = Color.alphaBlend(
+            theme.selection,
+            theme.background,
+          );
+          final a = foreground.computeLuminance();
+          final b = background.computeLuminance();
+          final contrast = a > b
+              ? (a + 0.05) / (b + 0.05)
+              : (b + 0.05) / (a + 0.05);
+          expect(contrast, greaterThanOrEqualTo(4.5));
+          await tester.pumpWidget(const SizedBox());
+        },
+      );
+    }
   }
 
   for (final change in [

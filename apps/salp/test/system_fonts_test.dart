@@ -89,6 +89,7 @@ void main() {
     await setup(tester);
     await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('ui-font-select')));
     await tester.tap(find.byKey(const Key('ui-font-select')));
     await tester.pumpAndSettle();
     expect(find.text('系统默认'), findsOneWidget);

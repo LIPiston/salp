@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/connection.dart';
 import '../core/repository.dart';
+import '../core/script_library.dart';
 import '../l10n/localization.dart';
 import 'app_theme.dart';
 import 'dialogs.dart';
@@ -16,6 +17,7 @@ class ScriptTarget {
 
 enum _ScriptMessage {
   invalidName,
+  invalidDetails,
   deleted,
   saved,
   saveFailed,
@@ -24,6 +26,9 @@ enum _ScriptMessage {
   selectTarget,
   targetUnavailable,
   pasted,
+  invalidImport,
+  imported,
+  missingParameters,
 }
 
 /// Encrypted snippets with a retained draft and an explicit paste destination.
@@ -47,6 +52,12 @@ class ScriptsPanelState extends State<ScriptsPanel> {
   final name = TextEditingController();
   final body = TextEditingController();
   final search = TextEditingController();
+  final folder = TextEditingController();
+  final notes = TextEditingController();
+  final parameterValues = <String, String>{};
+  ScriptDetails _savedDetails = const ScriptDetails();
+  String? folderFilter;
+  int _parameterGeneration = 0;
   final _editorKey = GlobalKey();
   String? selected;
   String _savedName = '', _savedBody = '';
@@ -54,7 +65,11 @@ class ScriptsPanelState extends State<ScriptsPanel> {
   bool editorOpen = false, busy = false, _switching = false;
   TerminalSession? targetSession;
   _ScriptMessage? _status;
-  bool get _dirty => name.text != _savedName || body.text != _savedBody;
+  bool get _dirty =>
+      name.text != _savedName ||
+      body.text != _savedBody ||
+      folder.text != _savedDetails.folder ||
+      notes.text != _savedDetails.notes;
 
   @override
   void initState() {
@@ -92,6 +107,8 @@ class ScriptsPanelState extends State<ScriptsPanel> {
     name.dispose();
     body.dispose();
     search.dispose();
+    folder.dispose();
+    notes.dispose();
     super.dispose();
   }
 
@@ -101,6 +118,12 @@ class ScriptsPanelState extends State<ScriptsPanel> {
     _savedBody = key == null ? '' : widget.repository.snippets[key] ?? '';
     name.text = _savedName;
     body.text = _savedBody;
+    _savedDetails =
+        widget.repository.scriptDetails[key] ?? const ScriptDetails();
+    folder.text = key == null ? folderFilter ?? '' : _savedDetails.folder;
+    notes.text = _savedDetails.notes;
+    parameterValues.clear();
+    _parameterGeneration++;
     _authority = widget.repository.epoch;
     editorOpen = true;
     targetSession = null;
@@ -156,8 +179,23 @@ class ScriptsPanelState extends State<ScriptsPanel> {
     final original = selected;
     final baseline = _savedBody;
     final content = body.text;
+    final baselineDetails = jsonEncode(_savedDetails.toJson());
+    late final ScriptDetails details;
+    try {
+      details = ScriptDetails.fromJson({
+        'folder': folder.text.trim(),
+        'notes': notes.text,
+      });
+    } on FormatException {
+      setState(() => _status = _ScriptMessage.invalidDetails);
+      return;
+    }
     final key = remove ? original : name.text.trim();
-    if (key == null || key.isEmpty || utf8.encode(content).length > 65536) {
+    if (key == null ||
+        key.isEmpty ||
+        key.length > 256 ||
+        key.contains(RegExp(r'[\x00-\x1f\x7f]')) ||
+        utf8.encode(content).length > 65536) {
       setState(() => _status = _ScriptMessage.invalidName);
       return;
     }
@@ -176,7 +214,13 @@ class ScriptsPanelState extends State<ScriptsPanel> {
       }
       if (!mounted) return;
       await repo.update((draft) {
-        if (original != null && draft.snippets[original] != baseline) {
+        if (original != null &&
+            (draft.snippets[original] != baseline ||
+                jsonEncode(
+                      (draft.scriptDetails[original] ?? const ScriptDetails())
+                          .toJson(),
+                    ) !=
+                    baselineDetails)) {
           throw _ScriptMessage.changed;
         }
         if (!remove && key != original && draft.snippets.containsKey(key)) {
@@ -184,8 +228,12 @@ class ScriptsPanelState extends State<ScriptsPanel> {
         }
         if (remove || (original != null && key != original)) {
           draft.snippets.remove(original);
+          draft.scriptDetails.remove(original);
         }
-        if (!remove) draft.snippets[key] = content;
+        if (!remove) {
+          draft.snippets[key] = content;
+          draft.scriptDetails[key] = details;
+        }
       }, authority: _authority);
       if (!mounted) return;
       setState(() {
@@ -200,6 +248,8 @@ class ScriptsPanelState extends State<ScriptsPanel> {
           name.text = key;
           _savedName = key;
           _savedBody = content;
+          _savedDetails = details;
+          folder.text = details.folder;
         }
         _status = remove ? _ScriptMessage.deleted : _ScriptMessage.saved;
       });
@@ -231,12 +281,18 @@ class ScriptsPanelState extends State<ScriptsPanel> {
       setState(() => _status = _ScriptMessage.targetUnavailable);
       return;
     }
-    target.terminal.paste(body.text);
+    if (ScriptLibrary.parameters(body.text)
+        .any((key) => (parameterValues[key] ?? '').isEmpty)) {
+      setState(() => _status = _ScriptMessage.missingParameters);
+      return;
+    }
+    target.terminal.paste(ScriptLibrary.render(body.text, parameterValues));
     setState(() => _status = _ScriptMessage.pasted);
   }
 
   String _messageText(AppLocalizations l10n) => switch (_status!) {
     _ScriptMessage.invalidName => l10n.toolsScriptsInvalidName,
+    _ScriptMessage.invalidDetails => l10n.scriptDetailsInvalid,
     _ScriptMessage.deleted => l10n.toolsScriptsDeleted,
     _ScriptMessage.saved => l10n.toolsScriptsSaved,
     _ScriptMessage.saveFailed => l10n.toolsScriptsSaveFailed,
@@ -245,6 +301,9 @@ class ScriptsPanelState extends State<ScriptsPanel> {
     _ScriptMessage.selectTarget => l10n.toolsScriptsSelectTarget,
     _ScriptMessage.targetUnavailable => l10n.toolsScriptsTargetUnavailable,
     _ScriptMessage.pasted => l10n.toolsScriptsPasted,
+    _ScriptMessage.invalidImport => l10n.scriptImportInvalid,
+    _ScriptMessage.imported => l10n.scriptImported,
+    _ScriptMessage.missingParameters => l10n.scriptParametersRequired,
   };
 
   Widget _message(BuildContext context) => Padding(
@@ -294,88 +353,135 @@ class ScriptsPanelState extends State<ScriptsPanel> {
           ),
           const Divider(height: 1),
           Expanded(
-            child: ListView(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
-              children: [
-                TextField(
-                  key: const Key('script-name'),
-                  controller: name,
-                  enabled: !busy,
-                  decoration: InputDecoration(
-                    labelText: l10n.toolsScriptsNameLabel,
-                    hintText: l10n.toolsScriptsNameHint,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    key: const Key('script-name'),
+                    controller: name,
+                    enabled: !busy,
+                    decoration: InputDecoration(
+                      labelText: l10n.toolsScriptsNameLabel,
+                      hintText: l10n.toolsScriptsNameHint,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  key: const Key('script-body'),
-                  controller: body,
-                  enabled: !busy,
-                  minLines: 6,
-                  maxLines: 12,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontFamily: SalpTokens.monoFontFamily,
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('script-folder'),
+                    controller: folder,
+                    enabled: !busy,
+                    decoration: InputDecoration(labelText: l10n.scriptFolder),
                   ),
-                  decoration: InputDecoration(
-                    labelText: l10n.toolsScriptsContent,
-                    alignLabelWithHint: true,
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('script-notes'),
+                    controller: notes,
+                    enabled: !busy,
+                    minLines: 1,
+                    maxLines: 4,
+                    decoration: InputDecoration(labelText: l10n.scriptNotes),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  l10n.toolsScriptsPreviewNote,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
+                  const SizedBox(height: 16),
+                  TextField(
+                    key: const Key('script-body'),
+                    controller: body,
+                    enabled: !busy,
+                    onChanged: (_) => setState(() {}),
+                    minLines: 6,
+                    maxLines: 12,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontFamily: SalpTokens.monoFontFamily,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: l10n.toolsScriptsContent,
+                      alignLabelWithHint: true,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  l10n.toolsScriptsTargetTitle,
-                  style: theme.textTheme.titleSmall,
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<TerminalSession>(
-                  key: ValueKey(targetSession),
-                  initialValue: targetSession,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: l10n.toolsScriptsTargetTitle,
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.toolsScriptsPreviewNote,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
-                  items: [
-                    for (final target in widget.targets)
-                      DropdownMenuItem(
-                        value: target.session,
-                        child: Text(
-                          target.session.connected
-                              ? target.label
-                              : l10n.toolsScriptsTargetDisconnected(
-                                  target.label,
-                                ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.scriptParametersHint,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  for (final parameter in ScriptLibrary.parameters(body.text))
+                    Padding(
+                      key: ValueKey('script-parameter-$parameter'),
+                      padding: const EdgeInsets.only(top: 8),
+                      child: TextFormField(
+                        key: ValueKey('$_parameterGeneration-$parameter'),
+                        initialValue: parameterValues[parameter] ?? '',
+                        enabled: !busy,
+                        decoration: InputDecoration(labelText: parameter),
+                        onChanged: (value) =>
+                            setState(() => parameterValues[parameter] = value),
                       ),
-                  ],
-                  onChanged: busy
-                      ? null
-                      : (value) => setState(() => targetSession = value),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  l10n.toolsScriptsTargetNote,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
+                    ),
+                  const SizedBox(height: 12),
+                  Text(l10n.scriptPreview, style: theme.textTheme.titleSmall),
+                  SelectableText(
+                    ScriptLibrary.render(body.text, parameterValues),
+                    key: const Key('script-preview'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontFamily: SalpTokens.monoFontFamily,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  key: const Key('script-paste'),
-                  onPressed: busy ? null : insert,
-                  icon: const Icon(Icons.content_paste, size: 18),
-                  label: Text(l10n.toolsScriptsPaste),
-                ),
-                if (_status != null) _message(context),
-              ],
+                  const SizedBox(height: 24),
+                  Text(
+                    l10n.toolsScriptsTargetTitle,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<TerminalSession>(
+                    key: ValueKey(targetSession),
+                    initialValue: targetSession,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: l10n.toolsScriptsTargetTitle,
+                    ),
+                    items: [
+                      for (final target in widget.targets)
+                        DropdownMenuItem(
+                          value: target.session,
+                          child: Text(
+                            target.session.connected
+                                ? target.label
+                                : l10n.toolsScriptsTargetDisconnected(
+                                    target.label,
+                                  ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: busy
+                        ? null
+                        : (value) => setState(() => targetSession = value),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.toolsScriptsTargetNote,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    key: const Key('script-paste'),
+                    onPressed: busy ? null : insert,
+                    icon: const Icon(Icons.content_paste, size: 18),
+                    label: Text(l10n.toolsScriptsPaste),
+                  ),
+                  if (_status != null) _message(context),
+                ],
+              ),
             ),
           ),
           const Divider(height: 1),
@@ -407,15 +513,63 @@ class ScriptsPanelState extends State<ScriptsPanel> {
     );
   }
 
+  Future<void> _transfer({required bool importing}) async {
+    if (busy || widget.repository.locked) return;
+    final authority = widget.repository.epoch;
+    final text = await showDialog<String>(
+      context: context,
+      builder: (context) => _ScriptTransferDialog(
+        importing: importing,
+        initial: importing
+            ? ''
+            : ScriptLibrary.encode(
+                widget.repository.snippets,
+                widget.repository.scriptDetails,
+              ),
+      ),
+    );
+    if (!importing || text == null || !mounted) return;
+    setState(() => busy = true);
+    try {
+      final entries = ScriptLibrary.decode(text);
+      await widget.repository.update((draft) {
+        if (entries.keys.any(draft.snippets.containsKey)) {
+          throw _ScriptMessage.nameExists;
+        }
+        for (final entry in entries.entries) {
+          draft.snippets[entry.key] = entry.value.body;
+          draft.scriptDetails[entry.key] = entry.value.details;
+        }
+      }, authority: authority);
+      if (mounted) setState(() => _status = _ScriptMessage.imported);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _status = error is _ScriptMessage
+              ? error
+              : _ScriptMessage.invalidImport,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Widget _library(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final query = search.text.trim().toLowerCase();
     final entries =
-        widget.repository.snippets.entries
-            .where((entry) => entry.key.toLowerCase().contains(query))
-            .toList()
+        widget.repository.snippets.entries.where((entry) {
+            final details =
+                widget.repository.scriptDetails[entry.key] ??
+                const ScriptDetails();
+            return (folderFilter == null || details.folder == folderFilter) &&
+                '${entry.key} ${details.folder} ${details.notes}'
+                    .toLowerCase()
+                    .contains(query);
+          }).toList()
           ..sort((a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase()));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -424,11 +578,27 @@ class ScriptsPanelState extends State<ScriptsPanel> {
           padding: const EdgeInsets.all(12),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: FilledButton.tonalIcon(
-              key: const Key('script-new'),
-              onPressed: busy ? null : () => _open(),
-              icon: const Icon(Icons.add, size: 18),
-              label: Text(l10n.scriptNew),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  key: const Key('script-new'),
+                  onPressed: busy ? null : () => _open(),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(l10n.scriptNew),
+                ),
+                OutlinedButton(
+                  key: const Key('script-import'),
+                  onPressed: busy ? null : () => _transfer(importing: true),
+                  child: Text(l10n.scriptImport),
+                ),
+                TextButton(
+                  key: const Key('script-export'),
+                  onPressed: busy ? null : () => _transfer(importing: false),
+                  child: Text(l10n.scriptExport),
+                ),
+              ],
             ),
           ),
         ),
@@ -455,6 +625,36 @@ class ScriptsPanelState extends State<ScriptsPanel> {
                   prefixIcon: const Icon(Icons.search, size: 20),
                 ),
               ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                key: ValueKey('script-folders-$folderFilter'),
+                initialValue: folderFilter ?? '\u0000',
+                isExpanded: true,
+                decoration: InputDecoration(labelText: l10n.scriptFolder),
+                items: [
+                  DropdownMenuItem(
+                    value: '\u0000',
+                    child: Text(l10n.scriptAllFolders),
+                  ),
+                  for (final path in (<String>{
+                    '',
+                    ...widget.repository.scriptDetails.values.map(
+                      (d) => d.folder,
+                    ),
+                    ?folderFilter,
+                  }.toList()..sort()))
+                    DropdownMenuItem(
+                      value: path,
+                      child: Text(
+                        path.isEmpty ? l10n.scriptUnfiled : path,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (value) => setState(
+                  () => folderFilter = value == '\u0000' ? null : value,
+                ),
+              ),
               if (!editorOpen && _status != null) _message(context),
             ],
           ),
@@ -470,98 +670,34 @@ class ScriptsPanelState extends State<ScriptsPanel> {
                     ),
                   ),
                 )
-              : LayoutBuilder(
-                  builder: (context, constraints) {
-                    final columns = ((constraints.maxWidth - 32 + 12) / 300)
-                        .floor()
-                        .clamp(1, 12);
-                    final width =
-                        ((constraints.maxWidth - 32 - (columns - 1) * 12) /
-                                columns)
-                            .clamp(0.0, double.infinity);
-                    return ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                      children: [
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: [
-                            for (final entry in entries)
-                              SizedBox(
-                                width: width,
-                                child: Material(
-                                  color: colors.surfaceContainerLow,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      SalpTokens.radiusControl,
-                                    ),
-                                    side: BorderSide(
-                                      color: editorOpen && selected == entry.key
-                                          ? colors.primary
-                                          : colors.outlineVariant,
-                                    ),
-                                  ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: InkWell(
-                                    key: ValueKey('script-card-${entry.key}'),
-                                    onTap: busy ? null : () => _open(entry.key),
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(16),
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Icon(
-                                            Icons.code,
-                                            size: 20,
-                                            color: colors.primary,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  entry.key,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: theme
-                                                      .textTheme
-                                                      .titleSmall,
-                                                ),
-                                                const SizedBox(height: 8),
-                                                Text(
-                                                  entry.value.replaceAll(
-                                                    RegExp(r'[\r\n]+'),
-                                                    '  ',
-                                                  ),
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: theme
-                                                      .textTheme
-                                                      .bodySmall
-                                                      ?.copyWith(
-                                                        fontFamily: SalpTokens
-                                                            .monoFontFamily,
-                                                        color: colors
-                                                            .onSurfaceVariant,
-                                                      ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
+              : ListView.separated(
+                  itemCount: entries.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final entry = entries[index];
+                    final details =
+                        widget.repository.scriptDetails[entry.key] ??
+                        const ScriptDetails();
+                    return ListTile(
+                      key: ValueKey('script-card-${entry.key}'),
+                      selected: editorOpen && selected == entry.key,
+                      selectedTileColor: colors.primaryContainer,
+                      leading: const Icon(Icons.code, size: 20),
+                      title: Text(
+                        entry.key,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        [
+                          if (details.folder.isNotEmpty) details.folder,
+                          if (details.notes.isNotEmpty) details.notes,
+                          entry.value.replaceAll(RegExp(r'[\r\n]+'), '  '),
+                        ].join(' · '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: busy ? null : () => _open(entry.key),
                     );
                   },
                 ),
@@ -600,5 +736,61 @@ class ScriptsPanelState extends State<ScriptsPanel> {
         ],
       );
     },
+  );
+}
+
+class _ScriptTransferDialog extends StatefulWidget {
+  const _ScriptTransferDialog({required this.importing, required this.initial});
+  final bool importing;
+  final String initial;
+  @override
+  State<_ScriptTransferDialog> createState() => _ScriptTransferDialogState();
+}
+
+class _ScriptTransferDialogState extends State<_ScriptTransferDialog> {
+  late final controller = TextEditingController(text: widget.initial);
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(
+      widget.importing ? context.l10n.scriptImport : context.l10n.scriptExport,
+    ),
+    content: SizedBox(
+      width: 560,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(context.l10n.scriptTransferNote),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('script-transfer-json'),
+              controller: controller,
+              readOnly: !widget.importing,
+              minLines: 6,
+              maxLines: 12,
+              decoration: const InputDecoration(labelText: 'JSON'),
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(context.l10n.toolsClose),
+      ),
+      if (widget.importing)
+        FilledButton(
+          key: const Key('script-import-confirm'),
+          onPressed: () => Navigator.pop(context, controller.text),
+          child: Text(context.l10n.scriptImport),
+        ),
+    ],
   );
 }

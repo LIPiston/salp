@@ -1,3 +1,5 @@
+import 'shortcut_dispatch.dart';
+
 import 'dart:convert';
 
 import '../core/host_probe.dart';
@@ -26,6 +28,11 @@ import 'app_theme.dart';
 import 'dialogs.dart';
 import 'settings_page.dart';
 import 'host_library.dart';
+import 'fleet.dart';
+import 'host_exchange.dart';
+import 'task_center.dart';
+import 'alerts_center.dart';
+import 'remote_files.dart';
 import 'sftp_view.dart';
 import 'tunnel_dialog.dart';
 import 'import_dialog.dart';
@@ -64,6 +71,7 @@ class _Tab {
       localShell = false,
       terminal = null,
       files = null;
+  Map<String, dynamic>? restoredPane;
   final bool agent;
 
   /// True only for a shell started by `local()`. Serial devices, MCP agent
@@ -159,7 +167,7 @@ class Workbench extends StatefulWidget {
   State<Workbench> createState() => _WorkbenchState();
 }
 
-enum _View { library, session }
+enum _View { library, session, fleet }
 
 enum _NewConnectionAction { target, local, serial, quickSwitch }
 
@@ -247,6 +255,48 @@ class _WorkbenchState extends State<Workbench>
   bool _osLockObserved = false;
   bool _osLockCycleObserved = false;
   _View view = _View.library;
+  String? fleetHost;
+  bool wall = false;
+  FleetLayout get layout =>
+      FleetLayout.values
+          .where((v) => v.name == repo.workspaceLayout)
+          .firstOrNull ??
+      FleetLayout.classic;
+  void showFleet([Host? host]) {
+    if (repo.locked) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      fleetHost = host?.id;
+      wall = false;
+      settingsSelected = false;
+      view = _View.fleet;
+      _pendingSplit = null;
+    });
+  }
+
+  Future<void> changeLayout(FleetLayout next) async {
+    try {
+      await repo.update(
+        (draft) => draft.workspaceLayout = next.name,
+        authority: repo.epoch,
+      );
+    } catch (_) {
+      if (mounted && !repo.locked) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(context.l10n.fleetSaveError)));
+      }
+      return;
+    }
+    if (!mounted || repo.locked) return;
+    if (next == FleetLayout.host) {
+      showFleet();
+    } else if (next == FleetLayout.focus && tabs.isNotEmpty) {
+      selectTab(currentTab ?? tabs.first);
+    } else {
+      setState(() {});
+    }
+  }
+
   LibrarySection section = LibrarySection.hosts;
   final _libraryKey = GlobalKey<HostLibraryState>();
   late final AnimationController _sessionEntry;
@@ -415,6 +465,7 @@ class _WorkbenchState extends State<Workbench>
   void initState() {
     super.initState();
     widget.shutdown?.attach(_shutdownResources);
+    if (layout == FleetLayout.host) view = _View.fleet;
     _sessionEntry = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 240),
@@ -887,7 +938,7 @@ class _WorkbenchState extends State<Workbench>
   _Tab? get currentTab {
     if (tabs.isEmpty) return null;
     final focused = _focusedPane == null ? -1 : tabs.indexOf(_focusedPane!);
-    if (focused >= 0 && (focused == active || focused == split)) {
+    if (focused >= 0 && (_workspace?.contains(_focusedPane!) == true)) {
       return _focusedPane;
     }
     return tabs[active.clamp(0, tabs.length - 1)];
@@ -906,7 +957,7 @@ class _WorkbenchState extends State<Workbench>
   void focusPane(_Tab tab) {
     if (!_sessionsVisible || ModalRoute.of(context)?.isCurrent != true) return;
     final index = tabs.indexOf(tab);
-    if (index < 0 || (index != active && index != split)) return;
+    if (index < 0 || (_workspace?.contains(tab) != true)) return;
     if (_focusedPane != tab) {
       setState(() {
         _focusedPane = tab;
@@ -965,7 +1016,6 @@ class _WorkbenchState extends State<Workbench>
         group == null ||
         source == null ||
         identical(group, source) ||
-        group.divided ||
         source.divided) {
       return;
     }
@@ -982,21 +1032,20 @@ class _WorkbenchState extends State<Workbench>
     if (!group.divided) return;
     final focused = group.focused;
     setState(() {
-      final second = group.second!;
-      group.second = null;
-      group.focused = group.first;
-      final next = SessionWorkspace(Host.newId(), second);
+      final detached = group.panes.length == 2 ? group.second! : group.focused;
+      group.remove(detached);
+      final next = SessionWorkspace(Host.newId(), detached);
       workspaces.insert(workspaces.indexOf(group) + 1, next);
-      _workspace = identical(focused, second) ? next : group;
+      _workspace = identical(focused, detached) ? next : group;
       _focusedPane = focused;
     });
     requestPaneFocus(focused);
   }
 
-  Future<void> chooseSplit() async {
+  Future<void> chooseSplit({bool add = false}) async {
     final group = _workspace;
     if (group == null || repo.locked) return;
-    if (group.divided) {
+    if (group.divided && !add) {
       separateWorkspace(group);
       return;
     }
@@ -1059,7 +1108,7 @@ class _WorkbenchState extends State<Workbench>
 
   int get _currentTabIndex {
     if (settingsSelected) return _tabCount - 1;
-    if (view == _View.library) return 0;
+    if (view != _View.session) return 0;
     final index = _workspace == null ? -1 : workspaces.indexOf(_workspace!);
     return index < 0 ? 0 : 1 + index;
   }
@@ -1090,6 +1139,10 @@ class _WorkbenchState extends State<Workbench>
       }
       return;
     }
+    if (view == _View.fleet && (wall || fleetHost != null)) {
+      showFleet();
+      return;
+    }
     if (view == _View.library) {
       await _libraryKey.currentState?.back();
       return;
@@ -1101,42 +1154,25 @@ class _WorkbenchState extends State<Workbench>
     if (repo.locked || ModalRoute.of(context)?.isCurrent != true) {
       return KeyEventResult.ignored;
     }
+    final result = dispatchShortcuts(
+      owner: repo.appearance,
+      appearance: repo.appearance.value,
+      l10n: context.l10n,
+      event: event,
+      actions: {
+        'workspace-quick-switch-global': () => unawaited(quickSwitch()),
+        if (!_sessionsVisible)
+          'workspace-quick-switch': () => unawaited(quickSwitch()),
+        'workspace-tabs': () => cycleTabs(-1),
+        'workspace-tabs-next': () => cycleTabs(1),
+      },
+    );
+    if (result != KeyEventResult.ignored) return result;
     if (event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.escape &&
         !_sessionsVisible) {
       unawaited(navigateBack());
       return KeyEventResult.handled;
-    }
-    if (const SingleActivator(
-      LogicalKeyboardKey.keyK,
-      control: true,
-      shift: true,
-    ).accepts(event, HardwareKeyboard.instance)) {
-      unawaited(quickSwitch());
-      return KeyEventResult.handled;
-    }
-    // Keep Ctrl+K available to the shell; the existing Ctrl+Shift+K chord
-    // remains global. Library/settings also accept the familiar shorter chord.
-    if (!_sessionsVisible &&
-        const SingleActivator(
-          LogicalKeyboardKey.keyK,
-          control: true,
-          includeRepeats: false,
-        ).accepts(event, HardwareKeyboard.instance)) {
-      unawaited(quickSwitch());
-      return KeyEventResult.handled;
-    }
-    for (final entry in {
-      LogicalKeyboardKey.pageDown: 1,
-      LogicalKeyboardKey.pageUp: -1,
-    }.entries) {
-      if (SingleActivator(
-        entry.key,
-        control: true,
-      ).accepts(event, HardwareKeyboard.instance)) {
-        cycleTabs(entry.value);
-        return KeyEventResult.handled;
-      }
     }
     return KeyEventResult.ignored;
   }
@@ -1297,15 +1333,30 @@ class _WorkbenchState extends State<Workbench>
     }
   }
 
-  void openTab(_Tab tab) {
+  void openTab(_Tab tab, {_Tab? replacing}) {
     observeSuccess(tab);
+    if (replacing != null && tabs.contains(replacing)) {
+      final group = workspaceFor(replacing)!;
+      setState(() {
+        tabs[tabs.indexOf(replacing)] = tab;
+        group.replace(replacing, tab);
+        group.focus(tab);
+        _workspace = group;
+        _focusedPane = tab;
+      });
+      unawaited(replacing.close());
+      replacing.paneFocus.dispose();
+      requestPaneFocus(tab);
+      _watchAutoReconnect(tab);
+      return;
+    }
     setState(() {
       settingsSelected = false;
       view = _View.session;
       tabs.add(tab);
       final pending = _pendingSplit;
       _pendingSplit = null;
-      if (pending != null && workspaces.contains(pending) && !pending.divided) {
+      if (pending != null && workspaces.contains(pending)) {
         pending.attach(tab);
         pending.focus(tab);
         _workspace = pending;
@@ -1396,7 +1447,7 @@ class _WorkbenchState extends State<Workbench>
     }
   }
 
-  Future<void> terminal(Host host) async {
+  Future<void> terminal(Host host, {_Tab? replacing}) async {
     if (repo.locked) return;
     if (host.protocol == Protocol.vnc || host.protocol == Protocol.rdp) {
       final authority = repo.epoch;
@@ -1420,7 +1471,7 @@ class _WorkbenchState extends State<Workbench>
               ),
             )
           : VncSession(host);
-      openTab(_Tab.desktop(session));
+      openTab(_Tab.desktop(session), replacing: replacing);
       await session.open(
         repo,
         (h, a, f, p) => verifyHostDialog(context, h, a, f, p),
@@ -1430,7 +1481,7 @@ class _WorkbenchState extends State<Workbench>
     }
     final session = TerminalSession(host.label, host: host);
     session.configureHighlight(repo);
-    openTab(_Tab.terminal(session));
+    openTab(_Tab.terminal(session), replacing: replacing);
     startTerminal(session);
   }
 
@@ -1634,7 +1685,7 @@ class _WorkbenchState extends State<Workbench>
     }
   }
 
-  void files(Host host) {
+  void files(Host host, {_Tab? replacing}) {
     if (repo.locked) return;
     if (host.protocol != Protocol.ssh && host.protocol != Protocol.mosh) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1643,7 +1694,7 @@ class _WorkbenchState extends State<Workbench>
       return;
     }
     final session = SftpSession(host);
-    openTab(_Tab.files(session));
+    openTab(_Tab.files(session), replacing: replacing);
     unawaited(
       session.open(
         repo,
@@ -1734,14 +1785,14 @@ class _WorkbenchState extends State<Workbench>
     );
   }
 
-  void local() {
+  void local({_Tab? replacing}) {
     final label = localSessionTitle(
       context.l10n.workspaceLocalTerminal,
       ++_localSequence,
     );
     final session = TerminalSession(label);
     session.configureHighlight(repo);
-    openTab(_Tab.terminal(session, localShell: true));
+    openTab(_Tab.terminal(session, localShell: true), replacing: replacing);
     unawaited(session.openLocal());
   }
 
@@ -1807,7 +1858,7 @@ class _WorkbenchState extends State<Workbench>
         }
       }
       _focusedPane = _workspace?.focused;
-      if (tabs.isEmpty) view = _View.library;
+      if (tabs.isEmpty && view == _View.session) view = _View.library;
       _closingTabs.remove(tab);
     });
     if (focused == tab && currentTab != null) requestPaneFocus(currentTab!);
@@ -1924,6 +1975,8 @@ class _WorkbenchState extends State<Workbench>
       onSelected: (value) async {
         selectTab(tab);
         if (value == 'split') await chooseSplit();
+        if (value == 'add') await chooseSplit(add: true);
+        if (value == 'zoom') togglePaneZoom(tab);
         if (value == 'axis') {
           setState(
             () => splitAxis = splitAxis == Axis.horizontal
@@ -1934,6 +1987,16 @@ class _WorkbenchState extends State<Workbench>
         if (value == 'close') await close(tabs.indexOf(tab));
       },
       itemBuilder: (_) => [
+        PopupMenuItem(value: 'add', child: Text(l10n.workspaceAddPane)),
+        if (workspaceFor(tab)?.divided == true)
+          PopupMenuItem(
+            value: 'zoom',
+            child: Text(
+              workspaceFor(tab)?.zoomed == null
+                  ? l10n.workspaceZoomPane
+                  : l10n.workspaceRestorePanes,
+            ),
+          ),
         PopupMenuItem(
           value: 'split',
           child: Text(
@@ -1949,7 +2012,59 @@ class _WorkbenchState extends State<Workbench>
     );
   }
 
+  void togglePaneZoom(_Tab tab) {
+    final group = workspaceFor(tab);
+    if (group == null) return;
+    setState(() {
+      group.focus(tab);
+      group.toggleZoom();
+      _focusedPane = tab;
+    });
+    requestPaneFocus(tab);
+  }
+
   Widget tabView(_Tab tab) {
+    final restored = tab.restoredPane;
+    if (restored != null) {
+      final host = repo.hosts
+          .where((h) => h.id == restored['host'])
+          .firstOrNull;
+      return Column(
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(tab.title, overflow: TextOverflow.ellipsis)),
+              workspaceActions(tab),
+            ],
+          ),
+          Expanded(
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(context.l10n.workspaceLayoutDisconnected),
+                  TextButton(
+                    onPressed: restored['kind'] == 'local' || host != null
+                        ? () {
+                            if (repo.locked) return;
+                            if (restored['kind'] == 'local') {
+                              local(replacing: tab);
+                            } else if (restored['kind'] == 'files') {
+                              files(host!, replacing: tab);
+                            } else {
+                              unawaited(terminal(host!, replacing: tab));
+                            }
+                          }
+                        : null,
+                    child: Text(context.l10n.workspaceNewConnection),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     if (tab.desktop != null) {
       return VncView(
         key: ObjectKey(tab),
@@ -1961,6 +2076,10 @@ class _WorkbenchState extends State<Workbench>
       return SftpView(
         key: ObjectKey(tab),
         session: tab.files!,
+        siblingSessions: [
+          for (final t in tabs)
+            if (t.files != null) t.files!,
+        ],
         repository: repo,
         onReconnect: () => reconnectFiles(tab),
         workspaceActions: workspaceActions(tab),
@@ -2001,7 +2120,7 @@ class _WorkbenchState extends State<Workbench>
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final compact = constraints.maxWidth < 440;
-                  final tiny = constraints.maxWidth < 150;
+                  final tiny = constraints.maxWidth < 230;
                   return Row(
                     children: [
                       Icon(
@@ -2089,6 +2208,19 @@ class _WorkbenchState extends State<Workbench>
                         tooltip: l10n.workspaceSessionTools,
                         icon: const Icon(Icons.more_vert, size: 18),
                         itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'add-pane',
+                            child: Text(l10n.workspaceAddPane),
+                          ),
+                          if (group?.divided == true)
+                            PopupMenuItem(
+                              value: 'zoom-pane',
+                              child: Text(
+                                group?.zoomed == null
+                                    ? l10n.workspaceZoomPane
+                                    : l10n.workspaceRestorePanes,
+                              ),
+                            ),
                           if (tiny)
                             PopupMenuItem(
                               value: 'split',
@@ -2167,7 +2299,12 @@ class _WorkbenchState extends State<Workbench>
                             ),
                         ],
                         onSelected: (action) async {
-                          if (action == 'split') {
+                          if (action == 'add-pane') {
+                            focusPane(tab);
+                            await chooseSplit(add: true);
+                          } else if (action == 'zoom-pane') {
+                            togglePaneZoom(tab);
+                          } else if (action == 'split') {
                             await chooseSplit();
                           } else if (action == 'split-axis') {
                             setState(
@@ -2322,6 +2459,14 @@ class _WorkbenchState extends State<Workbench>
                       ),
                       if (showServerPanel)
                         ServerStatusPanel(
+                          onAlert: (message) {
+                            final host = session.host;
+                            if (host != null &&
+                                !repo.locked &&
+                                !session.closed) {
+                              unawaited(notifyServerAlert(repo, host, message));
+                            }
+                          },
                           session: session,
                           enabled:
                               _sessionsVisible && identical(_workspace, group),
@@ -2375,11 +2520,89 @@ class _WorkbenchState extends State<Workbench>
     );
   }
 
+  Future<void> saveWorkspaceLayouts() async {
+    if (repo.locked) return;
+    final layouts = workspaces
+        .map(
+          (group) => group.toJson((tab) {
+            if (tab.restoredPane != null) return tab.restoredPane!;
+            final host =
+                tab.terminal?.host ?? tab.files?.host ?? tab.desktop?.host;
+            return <String, dynamic>{
+              'kind': tab.localShell
+                  ? 'local'
+                  : tab.files != null
+                  ? 'files'
+                  : 'terminal',
+              'host': host?.id,
+              'title': tab.title,
+            };
+          }),
+        )
+        .toList();
+    try {
+      await repo.update(
+        (draft) => draft.workspaceLayouts = layouts,
+        authority: repo.epoch,
+      );
+      if (mounted) setState(() {});
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.workspaceLayoutFailed)),
+        );
+      }
+    }
+  }
+
+  void restoreWorkspaceLayouts() {
+    if (repo.locked) return;
+    final created = <_Tab>[];
+    try {
+      final restored = repo.workspaceLayouts.map((data) {
+        final group = SessionWorkspace.fromJson<_Tab>(data, (pane) {
+          if (!['local', 'terminal', 'files'].contains(pane['kind']) ||
+              pane['title'] is! String) {
+            throw const FormatException('Invalid pane');
+          }
+          final tab = _Tab.terminal(TerminalSession(pane['title'] as String))
+            ..restoredPane = pane;
+          created.add(tab);
+          return tab;
+        });
+        // A restored copy needs a fresh tab identity even in the same process.
+        final copy = SessionWorkspace<_Tab>(Host.newId(), group.first)
+          ..root = group.root;
+        copy.focused = group.focused;
+        copy.zoomed = group.zoomed;
+        return copy;
+      }).toList();
+      if (restored.isEmpty) return;
+      setState(() {
+        tabs.addAll(created);
+        workspaces.addAll(restored);
+        _workspace = restored.first;
+        _focusedPane = _workspace!.focused;
+        settingsSelected = false;
+        view = _View.session;
+      });
+      requestPaneFocus(_workspace!.focused);
+    } catch (_) {
+      for (final tab in created) {
+        unawaited(tab.close());
+        tab.paneFocus.dispose();
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.workspaceLayoutFailed)),
+      );
+    }
+  }
+
   Widget workspace() {
     final colors = Theme.of(context).colorScheme;
     final l10n = context.l10n;
-    final palette = SalpPalette.forPreset(
-      repo.appearance.value.preset,
+    final palette = SalpPalette.forAppearance(
+      repo.appearance.value,
       brightness: colors.brightness,
     );
     Widget page(bool visible, Widget child) => Offstage(
@@ -2394,168 +2617,331 @@ class _WorkbenchState extends State<Workbench>
         if (tab.terminal != null)
           ScriptTarget(label: tab.title, session: tab.terminal!),
     ];
+    final fleet = view == _View.fleet && !settingsSelected;
+    final board = fleet && wall;
+    final selected = repo.hosts.where((h) => h.id == fleetHost).firstOrNull;
+    final side =
+        !board &&
+        !settingsSelected &&
+        (fleet || layout == FleetLayout.host && _sessionsVisible) &&
+        MediaQuery.sizeOf(context).width >= 1050;
+    FleetModel buildModel() => FleetModel(repo, _probes, [
+      for (final t in tabs)
+        if (!t.agent)
+          (
+            hostId:
+                t.terminal?.host?.id ??
+                t.files?.host.id ??
+                t.desktop?.host.id ??
+                '',
+            title: t.title,
+            connected: t.connected,
+            select: () => selectTab(t),
+          ),
+    ], showFleet);
+    Widget workspaceMenu() => PopupMenuButton<Object>(
+      key: const Key('workspace-layout-menu'),
+      tooltip: l10n.fleetLayout,
+      icon: const Icon(Icons.view_sidebar_outlined, size: 18),
+      onSelected: (action) async {
+        if (repo.locked) return;
+        if (action == 'exchange') {
+          await showHostExchange(context, repo);
+          if (mounted && !repo.locked) setState(reconcileProbes);
+          return;
+        }
+        if (action == 'alerts') return showAlertsCenter(context, repo);
+        if (action == 'remote') return showRemoteFiles(context, repo);
+        if (action == 'tasks') {
+          await showTaskCenter(
+            context,
+            [
+              for (final t in tabs)
+                if (t.files != null) t.files!,
+            ],
+            (session) {
+              if (!mounted || repo.locked) return;
+              for (final tab in tabs) {
+                if (identical(tab.files, session)) {
+                  selectTab(tab);
+                  return;
+                }
+              }
+            },
+          );
+        }
+        if (action is FleetLayout) await changeLayout(action);
+        if (action == 'save') await saveWorkspaceLayouts();
+        if (action == 'restore') restoreWorkspaceLayouts();
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(value: 'tasks', child: Text(l10n.taskCenterTitle)),
+        PopupMenuItem(value: 'remote', child: Text(l10n.remoteFilesTitle)),
+        PopupMenuItem(value: 'exchange', child: Text(l10n.hostExchangeTitle)),
+        PopupMenuItem(value: 'alerts', child: Text(l10n.alertsTitle)),
+        const PopupMenuDivider(),
+        for (final v in FleetLayout.values)
+          CheckedPopupMenuItem<Object>(
+            value: v,
+            checked: v == layout,
+            child: Text(v.label(context)),
+          ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: 'save',
+          enabled: workspaces.isNotEmpty,
+          child: Text(l10n.workspaceSaveLayout),
+        ),
+        PopupMenuItem(
+          value: 'restore',
+          enabled: repo.workspaceLayouts.isNotEmpty,
+          child: Text(l10n.workspaceRestoreLayout),
+        ),
+      ],
+    );
+    final minimal = layout == FleetLayout.minimal;
+    final narrowStrip = MediaQuery.sizeOf(context).width < 600;
+    final focus = layout == FleetLayout.focus && _sessionsVisible;
     return Column(
       children: [
-        Container(
-          key: const Key('session-tab-strip'),
-          height: 44,
-          color: palette.tabStrip,
+        if (!board)
+          Container(
+            key: const Key('session-tab-strip'),
+            height: focus ? 40 : 44,
+            color: palette.tabStrip,
+            child: Row(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      if (focus)
+                        for (final group in workspaces) workspaceTab(group),
+                      libraryTab(),
+                      TextButton.icon(
+                        key: const Key('sftp-open-button'),
+                        onPressed: () => unawaited(chooseFilesHost()),
+                        style: tabButtonStyle(false),
+                        icon: const Icon(Icons.folder_outlined, size: 18),
+                        label: Text(l10n.workspaceSftpTitle),
+                      ),
+                      if (narrowStrip) workspaceMenu(),
+                      if (!focus)
+                        for (final group in workspaces) workspaceTab(group),
+                      if (settingsOpen) settingsTab(),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  key: const Key('fleet-open'),
+                  tooltip: l10n.fleetDashboard,
+                  isSelected: fleet,
+                  onPressed: () => showFleet(),
+                  icon: const Icon(Icons.dashboard_outlined, size: 18),
+                ),
+                if (!narrowStrip) workspaceMenu(),
+                PopupMenuButton<_NewConnectionAction>(
+                  key: const Key('new-connection-button'),
+                  tooltip: l10n.workspaceNewConnection,
+                  icon: const Icon(Icons.add),
+                  onSelected: newConnection,
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      key: const Key('new-connection-target'),
+                      value: _NewConnectionAction.target,
+                      child: _NewConnectionMenuItem(
+                        icon: Icons.link,
+                        label: l10n.workspaceNewConnection,
+                      ),
+                    ),
+                    if (!Platform.isAndroid)
+                      PopupMenuItem(
+                        key: const Key('new-connection-local'),
+                        value: _NewConnectionAction.local,
+                        child: _NewConnectionMenuItem(
+                          icon: Icons.terminal,
+                          label: l10n.workspaceLocalTerminal,
+                        ),
+                      ),
+                    if (!Platform.isAndroid)
+                      PopupMenuItem(
+                        key: const Key('new-connection-serial'),
+                        value: _NewConnectionAction.serial,
+                        child: _NewConnectionMenuItem(
+                          icon: Icons.usb,
+                          label: l10n.workspaceSerial,
+                        ),
+                      ),
+                    PopupMenuItem(
+                      key: const Key('new-connection-quick-switch'),
+                      value: _NewConnectionAction.quickSwitch,
+                      child: _NewConnectionMenuItem(
+                        icon: Icons.search,
+                        label: l10n.workspaceQuickSwitch,
+                      ),
+                    ),
+                  ],
+                ),
+                IconButton(
+                  key: const Key('settings-open-button'),
+                  tooltip: l10n.workspaceSettings,
+                  onPressed: settings,
+                  icon: const Icon(Icons.settings_outlined),
+                ),
+                IconButton(
+                  key: const Key('lock-open-button'),
+                  tooltip: repo.masterPassword == null
+                      ? l10n.workspaceLockUnavailable
+                      : l10n.workspaceLock,
+                  onPressed: repo.masterPassword == null ? null : () => lock(),
+                  icon: const Icon(Icons.lock_outline),
+                ),
+                const SizedBox(width: SalpTokens.space1),
+              ],
+            ),
+          ),
+        if (!board) Divider(height: 1, color: colors.outlineVariant),
+        Expanded(
           child: Row(
             children: [
+              SizedBox(
+                width: side ? 232 : 0,
+                child: side
+                    ? FleetTree(
+                        model: buildModel(),
+                        active: fleet
+                            ? fleetHost
+                            : currentTab?.terminal?.host?.id ??
+                                  currentTab?.files?.host.id,
+                        home: () => showFleet(),
+                      )
+                    : null,
+              ),
+              if (side)
+                const VerticalDivider(width: 1)
+              else
+                const SizedBox.shrink(),
               Expanded(
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  scrollDirection: Axis.horizontal,
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    libraryTab(),
-                    TextButton.icon(
-                      key: const Key('sftp-open-button'),
-                      onPressed: () => unawaited(chooseFilesHost()),
-                      style: tabButtonStyle(false),
-                      icon: const Icon(Icons.folder_outlined, size: 18),
-                      label: Text(l10n.workspaceSftpTitle),
+                    page(
+                      _libraryVisible,
+                      HostLibrary(
+                        key: _libraryKey,
+                        repository: repo,
+                        section: section,
+                        onSectionChanged: openLibrary,
+                        onConnect: terminal,
+                        onForwardingConnect: connectForwardingHost,
+                        menuBuilder: hostMenu,
+                        onSaved: (host) {
+                          reconcileProbes();
+                          restartProbe(host);
+                        },
+                        onImport: () => unawaited(importHosts()),
+                        onTarget: (target) => unawaited(openTarget(target)),
+                        onLocal: Platform.isAndroid ? null : local,
+                        onSerial: Platform.isAndroid
+                            ? null
+                            : () => unawaited(serial()),
+                        onOpenNavigation: () =>
+                            _scaffoldKey.currentState?.openDrawer(),
+                        sessions: [
+                          for (final tab in tabs)
+                            if (tab.terminal != null) tab.terminal!,
+                        ],
+                        scriptTargets: scriptTargets,
+                        probeBuilder: probeControl,
+                      ),
                     ),
-                    for (final group in workspaces) workspaceTab(group),
-                    if (settingsOpen) settingsTab(),
+                    for (final group in workspaces)
+                      KeyedSubtree(
+                        key: ObjectKey(group),
+                        child: page(
+                          _sessionsVisible && identical(_workspace, group),
+                          ClipRect(
+                            child: FadeTransition(
+                              key: const Key('session-entry'),
+                              opacity:
+                                  _sessionsVisible &&
+                                      identical(_workspace, group)
+                                  ? _sessionEntry
+                                  : const AlwaysStoppedAnimation(1.0),
+                              child: sessionWorkspace(group),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (fleet)
+                      ListenableBuilder(
+                        listenable: Listenable.merge([
+                          for (final t in tabs) t.listenable,
+                        ]),
+                        builder: (context, _) {
+                          final live = buildModel();
+                          return FleetDashboard(
+                            model: live,
+                            selected: selected,
+                            home: () => showFleet(),
+                            connect: terminal,
+                            files: files,
+                            menu: hostMenu,
+                            retry: restartProbe,
+                            wall: board,
+                            toggleWall: () => setState(() => wall = !wall),
+                            tree: side
+                                ? null
+                                : Builder(
+                                    builder: (ctx) => FleetTree(
+                                      model: FleetModel(
+                                        repo,
+                                        _probes,
+                                        live.sessions,
+                                        (h) {
+                                          Navigator.pop(ctx);
+                                          showFleet(h);
+                                        },
+                                      ),
+                                      active: fleetHost,
+                                      home: () {
+                                        Navigator.pop(ctx);
+                                        showFleet();
+                                      },
+                                    ),
+                                  ),
+                          );
+                        },
+                      ),
+                    if (settingsOpen)
+                      page(
+                        settingsSelected,
+                        SettingsPage(
+                          key: _settingsKey,
+                          repository: repo,
+                          initialSection: lastSettingsSection,
+                          initialDetail: _settingsOpenDetail,
+                          onSectionChanged: (value) =>
+                              lastSettingsSection = value,
+                          onClose: closeSettings,
+                          onChanged: settingsChanged,
+                          mcpServer: mcp,
+                          mcpStartupMessage: _mcpAutoStartMessage,
+                          onMcpStartupNoticeCleared: () {
+                            if (_mcpAutoStartMessage != null && mounted) {
+                              setState(() => _mcpAutoStartMessage = null);
+                            }
+                          },
+                        ),
+                      ),
                   ],
                 ),
               ),
-              PopupMenuButton<_NewConnectionAction>(
-                key: const Key('new-connection-button'),
-                tooltip: l10n.workspaceNewConnection,
-                icon: const Icon(Icons.add),
-                onSelected: newConnection,
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    key: const Key('new-connection-target'),
-                    value: _NewConnectionAction.target,
-                    child: _NewConnectionMenuItem(
-                      icon: Icons.link,
-                      label: l10n.workspaceNewConnection,
-                    ),
-                  ),
-                  if (!Platform.isAndroid)
-                    PopupMenuItem(
-                      key: const Key('new-connection-local'),
-                      value: _NewConnectionAction.local,
-                      child: _NewConnectionMenuItem(
-                        icon: Icons.terminal,
-                        label: l10n.workspaceLocalTerminal,
-                      ),
-                    ),
-                  if (!Platform.isAndroid)
-                    PopupMenuItem(
-                      key: const Key('new-connection-serial'),
-                      value: _NewConnectionAction.serial,
-                      child: _NewConnectionMenuItem(
-                        icon: Icons.usb,
-                        label: l10n.workspaceSerial,
-                      ),
-                    ),
-                  PopupMenuItem(
-                    key: const Key('new-connection-quick-switch'),
-                    value: _NewConnectionAction.quickSwitch,
-                    child: _NewConnectionMenuItem(
-                      icon: Icons.search,
-                      label: l10n.workspaceQuickSwitch,
-                    ),
-                  ),
-                ],
-              ),
-              IconButton(
-                key: const Key('settings-open-button'),
-                tooltip: l10n.workspaceSettings,
-                onPressed: settings,
-                icon: const Icon(Icons.settings_outlined),
-              ),
-              IconButton(
-                key: const Key('lock-open-button'),
-                tooltip: repo.masterPassword == null
-                    ? l10n.workspaceLockUnavailable
-                    : l10n.workspaceLock,
-                onPressed: repo.masterPassword == null ? null : () => lock(),
-                icon: const Icon(Icons.lock_outline),
-              ),
-              const SizedBox(width: SalpTokens.space1),
             ],
           ),
         ),
-        Divider(height: 1, color: colors.outlineVariant),
-        Expanded(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              page(
-                _libraryVisible,
-                HostLibrary(
-                  key: _libraryKey,
-                  repository: repo,
-                  section: section,
-                  onSectionChanged: openLibrary,
-                  onConnect: terminal,
-                  onForwardingConnect: connectForwardingHost,
-                  menuBuilder: hostMenu,
-                  onSaved: (host) {
-                    reconcileProbes();
-                    restartProbe(host);
-                  },
-                  onImport: () => unawaited(importHosts()),
-                  onTarget: (target) => unawaited(openTarget(target)),
-                  onLocal: Platform.isAndroid ? null : local,
-                  onSerial: Platform.isAndroid
-                      ? null
-                      : () => unawaited(serial()),
-                  onOpenNavigation: () =>
-                      _scaffoldKey.currentState?.openDrawer(),
-                  sessions: [
-                    for (final tab in tabs)
-                      if (tab.terminal != null) tab.terminal!,
-                  ],
-                  scriptTargets: scriptTargets,
-                  probeBuilder: probeControl,
-                ),
-              ),
-              for (final group in workspaces)
-                KeyedSubtree(
-                  key: ObjectKey(group),
-                  child: page(
-                    _sessionsVisible && identical(_workspace, group),
-                    ClipRect(
-                      child: FadeTransition(
-                        key: const Key('session-entry'),
-                        opacity:
-                            _sessionsVisible && identical(_workspace, group)
-                            ? _sessionEntry
-                            : const AlwaysStoppedAnimation(1.0),
-                        child: sessionWorkspace(group),
-                      ),
-                    ),
-                  ),
-                ),
-              if (settingsOpen)
-                page(
-                  settingsSelected,
-                  SettingsPage(
-                    key: _settingsKey,
-                    repository: repo,
-                    initialSection: lastSettingsSection,
-                    initialDetail: _settingsOpenDetail,
-                    onSectionChanged: (value) => lastSettingsSection = value,
-                    onClose: closeSettings,
-                    onChanged: settingsChanged,
-                    mcpServer: mcp,
-                    mcpStartupMessage: _mcpAutoStartMessage,
-                    onMcpStartupNoticeCleared: () {
-                      if (_mcpAutoStartMessage != null && mounted) {
-                        setState(() => _mcpAutoStartMessage = null);
-                      }
-                    },
-                  ),
-                ),
-            ],
-          ),
-        ),
-        statusBar(),
+        if (!board && !minimal && !focus) statusBar(),
       ],
     );
   }
@@ -2720,14 +3106,24 @@ class _WorkbenchState extends State<Workbench>
   }
 
   Widget sessionWorkspace(SessionWorkspace<_Tab> group) {
-    if (group.divided && MediaQuery.sizeOf(context).width >= 760) {
+    Widget render(WorkspaceNode<_Tab> node) {
+      if (node is WorkspaceLeaf<_Tab>) {
+        return sessionPane(node.pane, divided: group.divided);
+      }
+      final branch = node as WorkspaceSplit<_Tab>;
       return SplitPane(
-        axis: group.axis,
-        ratio: group.ratio,
-        onRatioChanged: (value) => group.ratio = value,
-        first: sessionPane(group.first, divided: true),
-        second: sessionPane(group.second!, divided: true),
+        key: ObjectKey(branch),
+        axis: branch.axis,
+        ratio: branch.ratio,
+        onRatioChanged: (value) => branch.ratio = value,
+        first: render(branch.first),
+        second: render(branch.second),
       );
+    }
+
+    if (group.zoomed != null) return sessionPane(group.zoomed!);
+    if (group.divided && MediaQuery.sizeOf(context).width >= 760) {
+      return render(group.root);
     }
     return sessionPane(group.focused);
   }

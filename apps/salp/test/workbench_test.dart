@@ -374,6 +374,7 @@ void main() {
             .text,
         'uptime',
       );
+      await tester.ensureVisible(find.widgetWithText(FilledButton, '粘贴到所选会话'));
       await tester.tap(find.widgetWithText(FilledButton, '粘贴到所选会话'));
       await tester.pumpAndSettle();
       expect(find.text('请选择已连接的终端会话'), findsOneWidget);

@@ -1,4 +1,8 @@
+import 'dart:convert';
+
+import 'shortcut_bindings.dart';
 import 'background.dart';
+import 'custom_theme.dart';
 import 'shell_history.dart';
 
 import 'package:flutter/foundation.dart';
@@ -8,7 +12,12 @@ enum AppearancePreset {
   graphiteTeal('graphite-teal'),
   termiusBlueGray('termius-blue-gray'),
   nocturneAmber('nocturne-amber'),
-  slateAzure('slate-azure');
+  slateAzure('slate-azure'),
+  dracula('dracula'),
+  nord('nord'),
+  catppuccin('catppuccin'),
+  tokyoNight('tokyo-night'),
+  gruvbox('gruvbox');
 
   const AppearancePreset(this.id);
   final String id;
@@ -39,6 +48,7 @@ class AppearanceSettings {
   const AppearanceSettings({
     this.preset = AppearancePreset.carbonOrange,
     this.themeMode = AppearanceThemeMode.dark,
+    this.customTheme,
     this.background = const BackgroundSettings(),
     this.language = systemLanguage,
     this.uiFontFamily,
@@ -55,6 +65,8 @@ class AppearanceSettings {
     this.bellSound = false,
     this.brightBold = false,
     this.terminalEmulation = 'xterm-256color',
+    this.shortcuts = const {},
+    this.shortcutPrefixMode = false,
   });
 
   static const systemLanguage = 'system';
@@ -69,6 +81,7 @@ class AppearanceSettings {
 
   final AppearancePreset preset;
   final AppearanceThemeMode themeMode;
+  final CustomTheme? customTheme;
   final BackgroundSettings background;
 
   /// UI locale preference: `system`, `zh`, or `en`. Stored inside the local
@@ -93,6 +106,8 @@ class AppearanceSettings {
   final bool bellSound;
   final bool brightBold;
   final String terminalEmulation;
+  final Map<String, dynamic> shortcuts;
+  final bool shortcutPrefixMode;
 
   factory AppearanceSettings.fromJson(Object? json) {
     if (json is! Map) return const AppearanceSettings();
@@ -102,6 +117,7 @@ class AppearanceSettings {
         (mode) => mode.name == json['themeMode'],
         orElse: () => AppearanceThemeMode.dark,
       ),
+      customTheme: _customTheme(json['customTheme']),
       background: BackgroundSettings.fromJson(json['background']),
       language: _language(json['language']),
       uiFontFamily: _family(json['uiFontFamily']),
@@ -129,11 +145,16 @@ class AppearanceSettings {
       bellSound: json['bellSound'] == true,
       brightBold: json['brightBold'] == true,
       terminalEmulation: _emulation(json['terminalEmulation']),
+      shortcuts: json['shortcuts'] is Map
+          ? Map<String, dynamic>.from(json['shortcuts'] as Map)
+          : const {},
+      shortcutPrefixMode: json['shortcutPrefixMode'] == true,
     );
   }
 
   Map<String, dynamic> toJson() => {
     'preset': preset.id,
+    'customTheme': customTheme?.toJson(),
     'themeMode': themeMode.name,
     'background': background.toJson(),
     'language': language,
@@ -151,11 +172,15 @@ class AppearanceSettings {
     'bellSound': bellSound,
     'brightBold': brightBold,
     'terminalEmulation': terminalEmulation,
+    'shortcuts': shortcuts,
+    'shortcutPrefixMode': shortcutPrefixMode,
   };
 
   AppearanceSettings copyWith({
     AppearancePreset? preset,
     AppearanceThemeMode? themeMode,
+    CustomTheme? customTheme,
+    bool clearCustomTheme = false,
     BackgroundSettings? background,
     String? language,
     String? uiFontFamily,
@@ -174,9 +199,12 @@ class AppearanceSettings {
     bool? bellSound,
     bool? brightBold,
     String? terminalEmulation,
+    Map<String, dynamic>? shortcuts,
+    bool? shortcutPrefixMode,
   }) => AppearanceSettings(
     preset: preset ?? this.preset,
     themeMode: themeMode ?? this.themeMode,
+    customTheme: clearCustomTheme ? null : (customTheme ?? this.customTheme),
     background: background ?? this.background,
     language: language ?? this.language,
     uiFontFamily: clearUiFontFamily
@@ -197,7 +225,18 @@ class AppearanceSettings {
     bellSound: bellSound ?? this.bellSound,
     brightBold: brightBold ?? this.brightBold,
     terminalEmulation: terminalEmulation ?? this.terminalEmulation,
+    shortcuts: shortcuts ?? this.shortcuts,
+    shortcutPrefixMode: shortcutPrefixMode ?? this.shortcutPrefixMode,
   );
+
+  static CustomTheme? _customTheme(Object? value) {
+    if (value == null) return null;
+    try {
+      return CustomTheme.fromJson(value);
+    } on FormatException {
+      return null;
+    }
+  }
 
   static TerminalAutocomplete _autocomplete(Object? value) =>
       value == TerminalAutocomplete.shellHistory.name
@@ -239,6 +278,7 @@ class AppearanceSettings {
   bool operator ==(Object other) =>
       other is AppearanceSettings &&
       other.preset == preset &&
+      other.customTheme == customTheme &&
       other.themeMode == themeMode &&
       other.background == background &&
       other.language == language &&
@@ -255,11 +295,14 @@ class AppearanceSettings {
       other.rightClickPaste == rightClickPaste &&
       other.bellSound == bellSound &&
       other.brightBold == brightBold &&
-      other.terminalEmulation == terminalEmulation;
+      other.terminalEmulation == terminalEmulation &&
+      other.shortcutPrefixMode == shortcutPrefixMode &&
+      other._shortcutIdentity == _shortcutIdentity;
 
   @override
   int get hashCode => Object.hash(
     preset,
+    customTheme,
     themeMode,
     background,
     language,
@@ -277,7 +320,16 @@ class AppearanceSettings {
     bellSound,
     brightBold,
     terminalEmulation,
+    Object.hash(shortcutPrefixMode, _shortcutIdentity),
   );
+
+  String get _shortcutIdentity {
+    final ids = shortcuts.keys.toList()..sort();
+    return jsonEncode({
+      for (final id in ids)
+        id: ShortcutBinding.fromJson(shortcuts[id]).identity,
+    });
+  }
 
   static bool _listEquals(List<String> a, List<String> b) {
     if (a.length != b.length) return false;

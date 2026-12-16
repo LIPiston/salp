@@ -6130,4 +6130,869 @@ class AppLocalizationsEn extends AppLocalizations {
   String storageImportNyaDuplicateRecords(int count) {
     return '$count NyaTerm credential records had duplicate IDs; the first entry was used';
   }
+
+  @override
+  String get fleetDashboard => 'Dashboard';
+
+  @override
+  String get fleetOnline => 'Online';
+
+  @override
+  String get fleetIdle => 'Unknown';
+
+  @override
+  String get fleetPaused => 'Paused';
+
+  @override
+  String get fleetTree => 'Host tree';
+
+  @override
+  String get fleetDisplay => 'Wall display';
+
+  @override
+  String get fleetLayout => 'Workspace layout';
+
+  @override
+  String get fleetClassic => 'Classic';
+
+  @override
+  String get fleetFocus => 'Terminal first';
+
+  @override
+  String get fleetMinimal => 'Minimal';
+
+  @override
+  String get fleetHost => 'Host first';
+
+  @override
+  String get fleetOverview => 'Overview';
+
+  @override
+  String get fleetSessions => 'Sessions';
+
+  @override
+  String get fleetNoSamples => 'No current sample';
+
+  @override
+  String get fleetActivity => 'Last connected';
+
+  @override
+  String get fleetMetrics => 'Monitoring';
+
+  @override
+  String get fleetReset => 'Show all';
+
+  @override
+  String get fleetSaveError => 'Could not save layout';
+
+  @override
+  String get fleetTools => 'Host tools';
+
+  @override
+  String get fleetNext => 'Next group';
+
+  @override
+  String get fleetPrevious => 'Previous group';
+
+  @override
+  String get scriptFolder => 'Folder (use / for subfolders)';
+
+  @override
+  String get scriptNotes => 'Notes';
+
+  @override
+  String get scriptAllFolders => 'All folders';
+
+  @override
+  String get scriptUnfiled => 'Unfiled';
+
+  @override
+  String get scriptImport => 'Import JSON';
+
+  @override
+  String get scriptExport => 'Export JSON';
+
+  @override
+  String get scriptImportInvalid =>
+      'Import failed. Check JSON, field limits and vault availability. Nothing was imported.';
+
+  @override
+  String get scriptImported => 'Scripts imported';
+
+  @override
+  String get scriptParametersRequired => 'Fill every parameter before pasting.';
+
+  @override
+  String get scriptParametersHint =>
+      'Define parameters by surrounding a name with two opening and two closing braces. Values are inserted literally; add shell quoting in the script when needed. Values are not saved.';
+
+  @override
+  String get scriptPreview => 'Paste preview';
+
+  @override
+  String get scriptTransferNote =>
+      'Local JSON includes script text, folders and notes in plain text. Copy the export to a local file, or paste it here to import. Existing names are never overwritten.';
+
+  @override
+  String get scriptDetailsInvalid =>
+      'Use a folder path up to 256 characters, without empty, dot or parent segments. Notes allow up to 8192 characters.';
+
+  @override
+  String get auxServerHistory => 'CPU history · last 5 min';
+
+  @override
+  String get auxServerDisk => 'Disk';
+
+  @override
+  String get auxServerIo => 'Disk I/O';
+
+  @override
+  String get auxServerTemperature => 'Temperature';
+
+  @override
+  String get auxServerAlerts => 'Alerts';
+
+  @override
+  String get auxServerAlertTriggered => 'A server metric crossed its threshold';
+
+  @override
+  String get auxServerAlertClear => 'All metrics are below thresholds';
+
+  @override
+  String get auxServerAlertThresholds => 'Alert thresholds';
+
+  @override
+  String get auxServerAlertHistory => 'Recent alerts';
+
+  @override
+  String get auxServerCpuThreshold => 'CPU';
+
+  @override
+  String get auxServerMemoryThreshold => 'Memory';
+
+  @override
+  String get auxServerTemperatureThreshold => 'Temperature';
+
+  @override
+  String get auxServerNotify => 'Notify me';
+
+  @override
+  String get workspaceAddPane => 'Add split pane';
+
+  @override
+  String get workspaceZoomPane => 'Zoom pane';
+
+  @override
+  String get workspaceRestorePanes => 'Restore panes';
+
+  @override
+  String get workspaceLayouts => 'Workspace layouts';
+
+  @override
+  String get workspaceSaveLayout => 'Save current layouts';
+
+  @override
+  String get workspaceRestoreLayout => 'Restore saved layouts';
+
+  @override
+  String get workspaceLayoutDisconnected => 'Restored layout · disconnected';
+
+  @override
+  String get workspaceLayoutFailed =>
+      'Unable to save or restore workspace layouts';
+
+  @override
+  String get containerTitle => 'Containers';
+
+  @override
+  String get containerOwnership =>
+      'Uses remote account permissions. When set, io.salp.owner must match the remote UID.';
+
+  @override
+  String get containerLogs => 'Logs (last 100 lines)';
+
+  @override
+  String get containerDetails => 'Logs / statistics';
+
+  @override
+  String get containerRefresh => 'Refresh';
+
+  @override
+  String get containerEmpty => 'No containers in this runtime.';
+
+  @override
+  String get containerStart => 'Start';
+
+  @override
+  String get containerStop => 'Stop';
+
+  @override
+  String get containerRestart => 'Restart';
+
+  @override
+  String get containerCancel => 'Cancel';
+
+  @override
+  String get containerConfirm => 'Confirm';
+
+  @override
+  String containerConfirmAction(String action, String name) {
+    return '$action container $name?';
+  }
+
+  @override
+  String containerCommandFailed(String detail) {
+    return 'Container command failed: $detail';
+  }
+
+  @override
+  String get containerMemory => 'Memory';
+
+  @override
+  String get containerNoSamples => 'Refresh details to collect statistics.';
+
+  @override
+  String get containerNoLogs => 'No log output.';
+
+  @override
+  String get containerSamples => 'Recent samples (up to 30)';
+
+  @override
+  String get filesEditorOpen => 'Edit / preview';
+
+  @override
+  String get filesEditorSave => 'Save';
+
+  @override
+  String get filesEditorSaved => 'Saved to remote';
+
+  @override
+  String get filesEditorReady => 'UTF-8 · Ctrl/⌘+S to save';
+
+  @override
+  String get filesEditorPreview => 'Read-only preview';
+
+  @override
+  String get filesEditorEmpty => 'Empty file';
+
+  @override
+  String get filesEditorUnsaved => 'Unsaved changes';
+
+  @override
+  String get filesEditorDiscardPrompt =>
+      'Discard your changes and close this file?';
+
+  @override
+  String get filesEditorDiscard => 'Discard changes';
+
+  @override
+  String get filesEditorConflict =>
+      'The remote file changed. Your edits are kept. Reload discards your edits; overwrite replaces the detected remote version.';
+
+  @override
+  String get filesEditorReload => 'Reload remote';
+
+  @override
+  String get filesEditorOverwrite => 'Overwrite remote';
+
+  @override
+  String get filesEditorSaveFailed =>
+      'Save failed. Your edits are kept. Check the connection, permissions, size limit and server atomic rename support before retrying.';
+
+  @override
+  String get filesEditorReloadFailed =>
+      'Could not reload a UTF-8 text file. Your edits are kept.';
+
+  @override
+  String get filesEditorUnsupported =>
+      'This is not a supported UTF-8 text or image file. Download it to open externally.';
+
+  @override
+  String get filesEditorImageFailed => 'Unable to decode this image.';
+
+  @override
+  String get filesEditorRegularOnly =>
+      'Only regular files can be edited or previewed. Symbolic links are not followed.';
+
+  @override
+  String get filesEditorReadChanged =>
+      'The remote file changed while being read. Open it again.';
+
+  @override
+  String get themePresetDracula => 'Dracula';
+
+  @override
+  String get themePresetNord => 'Nord';
+
+  @override
+  String get themePresetCatppuccin => 'Catppuccin';
+
+  @override
+  String get themePresetTokyoNight => 'Tokyo Night';
+
+  @override
+  String get themePresetGruvbox => 'Gruvbox';
+
+  @override
+  String get themeImport => 'Import theme JSON';
+
+  @override
+  String get themeExport => 'Export theme JSON';
+
+  @override
+  String get themeImportFailed => 'Could not import theme JSON';
+
+  @override
+  String get themeExportFailed => 'Could not export theme JSON';
+
+  @override
+  String themeCustomActive(String name) {
+    return 'Custom theme: $name';
+  }
+
+  @override
+  String get hostBulkSelect => 'Select hosts';
+
+  @override
+  String get hostBulkSelectVisible => 'Select visible';
+
+  @override
+  String hostBulkTitle(int count) {
+    return 'Edit $count hosts';
+  }
+
+  @override
+  String get hostBulkHelp =>
+      'Enable fields to change. Group moves also resolve inherited values. Review every selected host before saving.';
+
+  @override
+  String get hostBulkReview => 'Review changes';
+
+  @override
+  String get hostBulkReplaceTags => 'Replace tags (empty clears all)';
+
+  @override
+  String get hostBulkAddTags => 'Add tags';
+
+  @override
+  String get hostBulkRemoveTags => 'Remove tags';
+
+  @override
+  String get hostDefaultsTitle => 'Group defaults';
+
+  @override
+  String get hostDefaultsGlobal => 'Global defaults';
+
+  @override
+  String get hostDefaultsInherited => 'Inherited';
+
+  @override
+  String get hostDefaultsUseInherited => 'Use inherited value';
+
+  @override
+  String get hostDefaultsHelp =>
+      'Unchecked fields inherit from the parent, then global defaults. Changes also update hosts using inherited values; explicit overrides are preserved.';
+
+  @override
+  String get hostDefaultsInvalid =>
+      'Invalid connection defaults. Check username, port and protocol.';
+
+  @override
+  String get hostDefaultsOverride => 'Host override';
+
+  @override
+  String get hostBulkChanged =>
+      'Hosts or defaults changed. Close this form and reopen it to review the latest values.';
+
+  @override
+  String get shortcutNextTab => 'Next tab';
+
+  @override
+  String get shortcutRecord => 'Record shortcut';
+
+  @override
+  String get shortcutRecordHint =>
+      'Press a shortcut. Enter saves; Esc cancels.';
+
+  @override
+  String get shortcutConflict => 'Conflicts with';
+
+  @override
+  String get shortcutUnsafe =>
+      'Use a modifier for typing keys. Ctrl+B is reserved for prefix mode.';
+
+  @override
+  String get shortcutCancel => 'Cancel';
+
+  @override
+  String get shortcutSave => 'Save';
+
+  @override
+  String get shortcutRestore => 'Restore default';
+
+  @override
+  String get shortcutRestoreAll => 'Restore all defaults';
+
+  @override
+  String get shortcutPrefix => 'Prefix key mode';
+
+  @override
+  String get shortcutPrefixHint =>
+      'Press Ctrl+B, then the shortcut within 2 seconds. Esc cancels.';
+
+  @override
+  String get shortcutPreviousTab => 'Previous tab';
+
+  @override
+  String get hostExchangeTitle => 'Host configuration JSON';
+
+  @override
+  String get hostExchangeScope =>
+      'Exports connection fields, groups, tags and jump routes only. Credentials, key references, probes and preferences are excluded. Import creates new entries; configure authentication separately. Unknown fields are rejected.';
+
+  @override
+  String get hostExchangeOpen => 'Open JSON file';
+
+  @override
+  String get hostExchangeExport => 'Export JSON file';
+
+  @override
+  String get hostExchangeJson => 'Paste Salp host JSON';
+
+  @override
+  String get hostExchangePreview => 'Validate and preview';
+
+  @override
+  String get hostExchangeApply => 'Apply as new entries';
+
+  @override
+  String get hostExchangeInvalid =>
+      'Invalid Salp host JSON. Check version 1, required fields, ports, groups, tags and jump references. Remove unsupported or secret fields.';
+
+  @override
+  String get hostExchangeFailed =>
+      'Operation failed. Check the file and vault access, then try again.';
+
+  @override
+  String get hostExchangeExported => 'Host configuration exported.';
+
+  @override
+  String get hostExchangeApplied =>
+      'New entries saved. Configure authentication before connecting.';
+
+  @override
+  String hostExchangeCount(int hosts, int groups) {
+    return 'Preview: $hosts hosts, $groups groups';
+  }
+
+  @override
+  String hostExchangeJumps(int count) {
+    return 'Jump references: $count';
+  }
+
+  @override
+  String get filesTransferToSession => 'Copy to another session';
+
+  @override
+  String filesTransferConfirm(int count) {
+    return 'Copy $count selected file(s) to the current directory of the session selected below. Source files are kept.';
+  }
+
+  @override
+  String get filesTransferNoSessions =>
+      'Open another SFTP session to choose a destination.';
+
+  @override
+  String get filesTransferContextChanged =>
+      'The session or directory changed. Select the destination again or reopen this dialog.';
+
+  @override
+  String get filesTransferStart => 'Confirm copy';
+
+  @override
+  String get filesTransferRegularOnly =>
+      'Only regular files can be copied between sessions.';
+
+  @override
+  String get alertsTitle => 'Server alerts';
+
+  @override
+  String get alertsIntro =>
+      'Enable servers and delivery channels, then save. Threshold alerts use your existing server limits. History is local and keeps the latest 100 alerts.';
+
+  @override
+  String get alertsDesktop => 'Desktop notifications';
+
+  @override
+  String get alertsDesktopHelp =>
+      'Requires system notification permission and an available desktop notifier.';
+
+  @override
+  String get alertsWebhook => 'Webhook';
+
+  @override
+  String get alertsWebhookHelp =>
+      'When enabled, sends the server name, ID, alert message and time to your HTTPS endpoint.';
+
+  @override
+  String get alertsWebhookUrl => 'HTTPS webhook URL (stored encrypted)';
+
+  @override
+  String get alertsInvalidWebhook =>
+      'Enter an HTTPS URL without embedded credentials or a fragment.';
+
+  @override
+  String get alertsCooldown => 'Minimum interval per server';
+
+  @override
+  String alertsSeconds(int seconds) {
+    return '$seconds seconds';
+  }
+
+  @override
+  String get alertsServers => 'Enabled servers';
+
+  @override
+  String get alertsNoServers => 'Add a server to enable threshold alerts.';
+
+  @override
+  String get alertsHistory => 'Delivery history';
+
+  @override
+  String get alertsClearHistory => 'Clear history';
+
+  @override
+  String get alertsEmptyHistory => 'No alerts yet.';
+
+  @override
+  String get alertsDisabled => 'Off';
+
+  @override
+  String get alertsPending => 'Sending';
+
+  @override
+  String get alertsSent => 'Sent';
+
+  @override
+  String get alertsFailed => 'Failed or interrupted';
+
+  @override
+  String get alertsSaveFailed =>
+      'Could not save. Unlock the vault and reopen Alerts.';
+
+  @override
+  String get alertsSaved => 'Saved';
+
+  @override
+  String get alertsClose => 'Close';
+
+  @override
+  String get alertsSave => 'Save';
+
+  @override
+  String get auxMacroMode => 'Terminal macro';
+
+  @override
+  String get auxMacroSnippetMode => 'Plain snippet';
+
+  @override
+  String get auxMacroNotice =>
+      'Compose locally here. Only this input is recorded after you start. Live terminals are never recorded. Editing keys are replayed; timing is not stored.';
+
+  @override
+  String get auxMacroStart => 'Start recording';
+
+  @override
+  String get auxMacroStop => 'Stop recording';
+
+  @override
+  String get auxMacroRecording => 'Recording local composition';
+
+  @override
+  String get auxMacroIdle => 'Recording stopped';
+
+  @override
+  String get auxMacroComposer => 'Local composition input';
+
+  @override
+  String get auxMacroAdd => 'Append text';
+
+  @override
+  String get auxMacroClear => 'Clear macro';
+
+  @override
+  String get auxMacroPreview => 'Recorded input preview';
+
+  @override
+  String get auxMacroEmpty => 'No input composed yet';
+
+  @override
+  String get auxMacroPlay => 'Preview playback…';
+
+  @override
+  String get auxMacroConfirmTitle => 'Confirm terminal macro playback';
+
+  @override
+  String get auxMacroConfirmNote =>
+      'This sends the input below, including editing keys, to the current session. Enter can execute commands. Check the terminal cursor and prompt before confirming. No Enter is appended.';
+
+  @override
+  String get auxMacroConfirm => 'Send macro';
+
+  @override
+  String get auxMacroLimit =>
+      'Macro input is limited to 64 KiB. Stop recording and clear or shorten it.';
+
+  @override
+  String get auxMacroEnter => 'Enter';
+
+  @override
+  String get auxMacroTab => 'Tab';
+
+  @override
+  String get auxMacroBackspace => 'Backspace';
+
+  @override
+  String get auxMacroLeft => 'Left';
+
+  @override
+  String get auxMacroRight => 'Right';
+
+  @override
+  String get remoteFilesTitle => 'Remote files';
+
+  @override
+  String get remoteFilesConnectHint =>
+      'Browse FTP, WebDAV or SMB independently of terminal sessions. Requires curl for FTP/WebDAV, or smbclient on POSIX for SMB. Credentials are kept only for this connection.';
+
+  @override
+  String get remoteFilesProtocol => 'Protocol';
+
+  @override
+  String get remoteFilesEndpoint => 'Server URL (no credentials)';
+
+  @override
+  String get remoteFilesUsername => 'Username';
+
+  @override
+  String get remoteFilesPassword => 'Password';
+
+  @override
+  String get remoteFilesConnect => 'Connect';
+
+  @override
+  String get remoteFilesDisconnect => 'Disconnect';
+
+  @override
+  String get remoteFilesUp => 'Parent';
+
+  @override
+  String get remoteFilesRefresh => 'Refresh';
+
+  @override
+  String get remoteFilesUpload => 'Upload';
+
+  @override
+  String get remoteFilesDownload => 'Download';
+
+  @override
+  String get remoteFilesNewFolder => 'New folder';
+
+  @override
+  String get remoteFilesRename => 'Rename';
+
+  @override
+  String get remoteFilesDelete => 'Delete';
+
+  @override
+  String get remoteFilesCancel => 'Cancel';
+
+  @override
+  String get remoteFilesConfirm => 'Confirm';
+
+  @override
+  String get remoteFilesName => 'Name';
+
+  @override
+  String get remoteFilesEmpty => 'This folder is empty.';
+
+  @override
+  String get remoteFilesFolder => 'Folder';
+
+  @override
+  String get remoteFilesFile => 'File';
+
+  @override
+  String get remoteFilesOpen => 'Open folder';
+
+  @override
+  String get remoteFilesInvalidConnection =>
+      'Enter a valid server URL with no embedded credentials, query or fragment. SMB requires a share and the default port. Usernames cannot contain colons; credentials cannot contain control characters.';
+
+  @override
+  String get remoteFilesInvalidName =>
+      'Use a single name without slashes, quotes, semicolons, wildcards or control characters.';
+
+  @override
+  String get remoteFilesInvalidListing =>
+      'The server did not return a supported directory listing (FTP requires MLSD).';
+
+  @override
+  String get remoteFilesNameExists =>
+      'That name already exists in this folder.';
+
+  @override
+  String get remoteFilesOperationFailed =>
+      'The operation failed. Check the connection, permissions and local file, then retry.';
+
+  @override
+  String get remoteFilesPartialDelete =>
+      'Some items could not be deleted. Refresh the folder before retrying.';
+
+  @override
+  String remoteFilesBytes(int size) {
+    return '$size bytes';
+  }
+
+  @override
+  String remoteFilesTransferred(String name) {
+    return 'Transfer completed: $name';
+  }
+
+  @override
+  String remoteFilesDeletePrompt(String name) {
+    return 'Delete “$name” from the remote server? WebDAV may also delete all folder contents. FTP and SMB only delete empty folders. This cannot be undone.';
+  }
+
+  @override
+  String remoteFilesUploadPrompt(String name) {
+    return 'Upload “$name”? An existing remote file with this name may be overwritten.';
+  }
+
+  @override
+  String remoteFilesOverwritePrompt(String name) {
+    return 'Replace the existing local file “$name”?';
+  }
+
+  @override
+  String remoteFilesToolMissing(String tool) {
+    return 'Cannot run $tool. Install this client locally and ensure it is on PATH.';
+  }
+
+  @override
+  String remoteFilesCommandFailed(String tool, int code) {
+    return '$tool failed (exit $code). Check authentication, permissions and server support.';
+  }
+
+  @override
+  String get filesTrash => 'Folder trash';
+
+  @override
+  String get filesMoveToTrash => 'Move to trash';
+
+  @override
+  String get filesTrashConfirm => 'Move this item to recoverable trash?';
+
+  @override
+  String get filesTrashHint =>
+      'Items stay in .salp-trash in this remote folder. Restore here or choose a new name. Moves must be supported by the server; failures never delete the source.';
+
+  @override
+  String get filesTrashEmpty => 'This folder’s trash is empty.';
+
+  @override
+  String get filesTrashRestore => 'Restore';
+
+  @override
+  String get filesTrashRestoreAs => 'Restore as…';
+
+  @override
+  String get filesTrashConflict =>
+      'That name already exists. Use Restore as… to choose another name.';
+
+  @override
+  String get filesTrashUnsafe =>
+      'Trash requires private directories, without symbolic links. The trash folder itself cannot be moved to trash.';
+
+  @override
+  String get filesTrashFailed =>
+      'Trash operation failed. Refresh to check the remote state; no permanent deletion was attempted.';
+
+  @override
+  String get filesDeletePermanently => 'Delete permanently';
+
+  @override
+  String get mediaPreviewEmpty => 'This file is empty.';
+
+  @override
+  String get mediaPreviewTooLarge =>
+      'Media preview is limited to 32 MiB. Use a local application for larger files.';
+
+  @override
+  String get mediaPreviewUnsupported =>
+      'This file type does not support media preview.';
+
+  @override
+  String get mediaPreviewUnavailable =>
+      'Preview tools are unavailable. Linux requires /usr/bin/pdftoppm for PDF and /usr/bin/ffplay for media. macOS uses Quick Look. This preview is unavailable on other platforms.';
+
+  @override
+  String get mediaPreviewFailed =>
+      'Could not preview this file or page. The format may be invalid, or this PDF page may not exist.';
+
+  @override
+  String get mediaPreviewLoading => 'Preparing preview';
+
+  @override
+  String get mediaPreviewNativeHint =>
+      'Open in a native preview window. Audio plays through the system output. Closing this dialog stops playback and removes the temporary file.';
+
+  @override
+  String get mediaPreviewPrevious => 'Previous page';
+
+  @override
+  String get mediaPreviewNext => 'Next page';
+
+  @override
+  String mediaPreviewPage(int page) {
+    return 'Page $page';
+  }
+
+  @override
+  String get mediaPreviewStop => 'Stop';
+
+  @override
+  String get mediaPreviewOpen => 'Open preview';
+
+  @override
+  String get taskCenterTitle => 'Tasks center';
+
+  @override
+  String get taskCenterSearch => 'Filter by file or session';
+
+  @override
+  String get taskCenterAll => 'All';
+
+  @override
+  String get taskCenterEmpty => 'No transfers in open sessions.';
+
+  @override
+  String get taskCenterNoMatches => 'No transfers match the filters.';
+
+  @override
+  String get taskCenterActiveProgress => 'Active transfers';
+
+  @override
+  String get taskCenterJump => 'Go to session';
+
+  @override
+  String get taskCenterCancelling => 'Cancelling…';
+
+  @override
+  String get taskCenterCancelTitle => 'Cancel transfer?';
+
+  @override
+  String taskCenterCancelBody(String name, String session) {
+    return 'Cancel “$name” in session “$session”?';
+  }
 }

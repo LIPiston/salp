@@ -360,9 +360,7 @@ void main() {
       matching: find.widgetWithIcon(IconButton, Icons.arrow_back),
     );
     expect(back, findsOneWidget);
-    final title = find
-        .descendant(of: panel, matching: find.text('外观'))
-        .first;
+    final title = find.descendant(of: panel, matching: find.text('外观')).first;
     final gap = tester.getRect(title).left - tester.getRect(back).right;
     expect(gap, closeTo(4, 0.5), reason: 'back button to title spacing');
     expect(close.hitTestable(), findsOneWidget, reason: 'detail page X');
@@ -456,6 +454,9 @@ void main() {
       'Keep my draft',
     );
     await tester.runAsync(() async {
+      await tester.ensureVisible(
+        find.byKey(const Key('ui-font-size-increase')),
+      );
       await tester.tap(find.byKey(const Key('ui-font-size-increase')));
       for (
         var i = 0;
@@ -497,6 +498,7 @@ void main() {
       await openSection(tester, 'appearance');
       final field = find.byKey(const Key('ui-font-family'));
       await tester.enterText(field, 'Submitted Font');
+      await tester.ensureVisible(find.byKey(const Key('ui-font-family-apply')));
       await tester.runAsync(
         () => tester.tap(find.byKey(const Key('ui-font-family-apply'))),
       );
@@ -632,6 +634,9 @@ void main() {
       final field = find.byKey(Key('$prefix-font-family'));
       await tester.enterText(field, 'Unsaved Font');
       await tester.runAsync(() async {
+        await tester.ensureVisible(
+          find.byKey(Key('$prefix-font-family-apply')),
+        );
         await tester.tap(find.byKey(Key('$prefix-font-family-apply')));
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
@@ -692,6 +697,9 @@ void main() {
       );
 
       await tester.runAsync(() async {
+        await tester.ensureVisible(
+          find.byKey(const Key('ui-font-size-increase')),
+        );
         await tester.tap(find.byKey(const Key('ui-font-size-increase')));
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
@@ -700,6 +708,9 @@ void main() {
 
       await openSection(tester, 'terminal');
       await tester.runAsync(() async {
+        await tester.ensureVisible(
+          find.byKey(const Key('terminal-font-size-increase')),
+        );
         await tester.tap(find.byKey(const Key('terminal-font-size-increase')));
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
@@ -842,6 +853,9 @@ void main() {
         'Missing Fixture Sans',
       );
       await tester.runAsync(() async {
+        await tester.ensureVisible(
+          find.byKey(const Key('ui-font-family-apply')),
+        );
         await tester.tap(find.byKey(const Key('ui-font-family-apply')));
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });

@@ -278,4 +278,48 @@ void main() {
       expect(syncReload.hosts.single.toJson()['group'], legacy['group']);
     },
   );
+  test(
+    'bulk host patches commit together and group defaults inherit by depth',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('salp-host-bulk-');
+      addTearDown(() => dir.delete(recursive: true));
+      final repo = Repository(dir, Uint8List(32));
+      repo.hosts.addAll([
+        Host(id: 'one', name: 'One', address: 'one.test', group: 'team/prod'),
+        Host(id: 'two', name: 'Two', address: 'two.test', group: 'team/prod'),
+      ]);
+      await repo.save();
+
+      await repo.setHostGroupDefaults('team', {
+        'username': 'operator',
+      }, repo.epoch);
+      await repo.setHostGroupDefaults('team/prod', {'port': 2202}, repo.epoch);
+      await repo.bulkEditHosts(
+        ['one', 'two'],
+        tags: ['reviewed'],
+        group: 'team/prod',
+        authority: repo.epoch,
+      );
+      expect(repo.host('one').tags, ['reviewed']);
+      expect(repo.host('two').tags, ['reviewed']);
+      expect(repo.inheritedHostDefaults('team/prod'), {
+        'username': 'operator',
+        'port': 2202,
+        'protocol': 'ssh',
+      });
+      final reopened = Repository(dir, repo.key);
+      await reopened.load();
+      expect(reopened.hostGroupDefaults, repo.hostGroupDefaults);
+      expect(reopened.host('one').tags, ['reviewed']);
+      await expectLater(
+        repo.bulkEditHosts(
+          ['one', 'missing'],
+          name: 'Partial',
+          authority: repo.epoch,
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect(repo.host('one').name, 'One');
+    },
+  );
 }

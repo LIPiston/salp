@@ -9,6 +9,10 @@ MemTotal:  8388608 kB
 MemAvailable:  2097152 kB
  eth0: ${step * 100} 0 0 0 0 0 0 0 ${step * 200} 0 0 0 0 0 0 0
   lo: 99999 0 0 0 0 0 0 0 99999 0 0 0 0 0 0 0
+SALP_DISK 1000000000 250000000
+SALP_IO ${step * 1024} ${step * 2048}
+SALP_GPU 42
+SALP_TEMP 55.5
 ''';
 
 const processOutput = '''PID %CPU %MEM   RSS COMMAND COMMAND
@@ -68,6 +72,14 @@ class FakeRunner {
           stderr: '',
           exitCode: 0,
         );
+      }
+      if (command == "id -u && docker ps -a --no-trunc --format '{{json .}}'") {
+        return dockerResult ??
+            const ProbeCommandResult(
+              stdout: '1000\n$dockerOutput',
+              stderr: '',
+              exitCode: 0,
+            );
       }
       if (command == kProbeDockerCommand) {
         return dockerResult ??

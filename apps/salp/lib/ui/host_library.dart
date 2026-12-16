@@ -13,6 +13,7 @@ import 'dialogs.dart';
 import 'forwarding_page.dart';
 import 'host_overview.dart';
 import 'host_group_dialog.dart';
+import 'host_bulk_dialog.dart';
 import 'key_inventory.dart';
 import 'known_hosts_page.dart';
 import 'logs_dialog.dart';
@@ -562,6 +563,10 @@ class HostLibraryState extends State<HostLibrary> {
       key: _overviewKey,
       hosts: repo.hosts,
       groupPaths: repo.hostGroups,
+      onBulkEdit: (ids) => showHostBulkDialog(context, repo, ids),
+      onDefaults: (group) async {
+        await showHostDefaultsDialog(context, repo, group);
+      },
       onCreateGroup: (parent) => _manageGroup(parent: parent),
       onEditGroup: (path) => _manageGroup(path: path),
       selectedId: _selectedHostId,

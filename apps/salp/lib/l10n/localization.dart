@@ -38,6 +38,10 @@ extension AppLocalizationsBuildContext on BuildContext {
 /// Core code can keep the object instead of eagerly stringifying it, so the
 /// message follows a later language change. The callback must only close over
 /// non-sensitive values; the exception adds no fields of its own.
+extension ResolveException on LocalizedException {
+  String resolve(AppLocalizations strings) => _message(strings);
+}
+
 class LocalizedException implements Exception {
   const LocalizedException(this._message);
 
@@ -51,11 +55,8 @@ class LocalizedException implements Exception {
 /// keep working while the message follows the active language.
 class LocalizedFormatException extends FormatException
     implements LocalizedException {
-  const LocalizedFormatException(
-    this._message, {
-    String? source,
-    int? offset,
-  }) : super('', source, offset);
+  const LocalizedFormatException(this._message, {String? source, int? offset})
+    : super('', source, offset);
 
   @override
   final String Function(AppLocalizations) _message;

@@ -44,7 +44,10 @@ void main() {
       DateTime.utc(2026).add(const Duration(seconds: 2)),
     );
     expect(ServerMetrics.between(withUptime, second)!.uptimeSeconds, 90065);
-    expect(ServerMetrics.formatUptime(90065), appStrings.transportUptimeDays(1, 1));
+    expect(
+      ServerMetrics.formatUptime(90065),
+      appStrings.transportUptimeDays(1, 1),
+    );
 
     final old = ServerSample.parse(
       sample(100, 100, 100, 200),
@@ -64,4 +67,42 @@ void main() {
     );
     expect(malformed.uptimeSeconds, isNull);
   });
+
+  test(
+    'optional disk, I/O, GPU and temperature fields degrade independently',
+    () {
+      final first = ServerSample.parse(
+        sample(
+          100,
+          100,
+          100,
+          200,
+          extra: 'SALP_DISK 1000 400\nSALP_IO 100 200\nSALP_GPU 40\nSALP_TEMP 50.5\n',
+        ),
+        DateTime.utc(2026),
+      );
+      final second = ServerSample.parse(
+        sample(
+          130,
+          170,
+          300,
+          600,
+          extra: 'SALP_DISK 1000 300\nSALP_IO 300 600\nSALP_GPU 65\nSALP_TEMP 72.0\n',
+        ),
+        DateTime.utc(2026).add(const Duration(seconds: 2)),
+      );
+      final metrics = ServerMetrics.between(first, second)!;
+      expect(metrics.diskUsed, 700);
+      expect(metrics.diskTotal, 1000);
+      expect(metrics.readRate, 100);
+      expect(metrics.writeRate, 200);
+      expect(metrics.gpuPercent, 65);
+      expect(metrics.temperatureC, 72);
+      final unavailable = ServerSample.parse(
+        sample(130, 170, 300, 600),
+        DateTime.utc(2026).add(const Duration(seconds: 2)),
+      );
+      expect(ServerMetrics.between(first, unavailable)!.gpuPercent, isNull);
+    },
+  );
 }

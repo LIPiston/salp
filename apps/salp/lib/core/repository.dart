@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'appearance.dart';
+import 'alert_settings.dart';
 import 'duplicate_launch.dart';
 import 'forwarding_rule.dart';
 import 'file_association.dart';
@@ -23,6 +24,7 @@ import 'master_password.dart';
 import 'mcp_mode.dart';
 import 'session_log.dart';
 import 'serial_profile.dart';
+import 'script_library.dart';
 import 'sensitive_authentication.dart';
 import 'vault_cipher.dart';
 import '../l10n/localization.dart';
@@ -33,13 +35,20 @@ class Repository {
   final Directory directory;
   final Uint8List key;
   final hosts = <Host>[];
+  String workspaceLayout = 'classic';
   final hostGroups = <String>{};
+
+  /// Connection defaults keyed by full group path; '' is the global scope.
+  /// Host inheritedFields distinguish resolved values from explicit overrides.
+  final hostGroupDefaults = <String, Map<String, dynamic>>{};
   final recentConnections = <RecentConnection>[];
   final revision = ValueNotifier(0);
   final credentials = <String, Credential>{};
   final knownHosts = <String, String>{};
   final knownHostKeys = <String, String>{};
   final snippets = <String, String>{};
+  // Library annotations stay local; legacy snippet sync remains text-compatible.
+  final scriptDetails = <String, ScriptDetails>{};
   final serialProfiles = <String, Map<String, dynamic>>{};
   // Listener ports are device-local. Save configuration, never running state;
   // like serial profiles these records are not uploaded by syncEntries().
@@ -67,6 +76,9 @@ class Repository {
     {'pattern': 'ERROR', 'color': 0xffe98686},
     {'pattern': 'WARN', 'color': 0xffe1c480},
   ];
+  // Encrypted, device-local notification preferences and history; never synced.
+  AlertSettings alertSettings = const AlertSettings();
+  final alertHistory = <AlertRecord>[];
   LogPolicy logPolicy = LogPolicy();
   bool startupAuthentication = false;
   // Close-to-tray is a desktop window preference. It stays local and is not
@@ -76,6 +88,8 @@ class Repository {
   // meaningful while launchOnStartup is true.
   bool launchOnStartup = false;
   bool silentStartup = false;
+  // Explicitly saved layouts stay in the local vault, outside syncEntries().
+  List<Map<String, dynamic>> workspaceLayouts = [];
   // Repeated-launch handling is also a local desktop window preference.
   bool duplicateLaunchRemember = false;
   DuplicateLaunchChoice? duplicateLaunchChoice;
@@ -206,18 +220,37 @@ class Repository {
       utf8.decode(VaultCipher().open(bytes, key)),
     ) as Map<String, dynamic>;
     _restore(data);
+    // Interrupted deliveries are not retried after restarting the application.
+    for (var i = 0; i < alertHistory.length; i++) {
+      final record = alertHistory[i];
+      alertHistory[i] = record.completed(
+        record.desktop == AlertDelivery.pending
+            ? AlertDelivery.failed
+            : record.desktop,
+        record.webhook == AlertDelivery.pending
+            ? AlertDelivery.failed
+            : record.webhook,
+      );
+    }
   }
 
   Map<String, dynamic> _snapshot() => {
     'version': 1,
     'logPolicy': logPolicy.toJson(),
+    'alertSettings': alertSettings.toJson(),
+    'alertHistory': alertHistory.map((entry) => entry.toJson()).toList(),
     'hosts': hosts.map((h) => h.toJson()).toList(),
+    'workspaceLayout': workspaceLayout,
     'hostGroups': hostGroups.toList()..sort(),
+    'hostGroupDefaults': hostGroupDefaults,
     'recentConnections': recentConnections.map((r) => r.toJson()).toList(),
     'credentials': credentials.map((k, v) => MapEntry(k, v.toJson())),
     'knownHosts': knownHosts,
     'knownHostKeys': knownHostKeys,
     'snippets': snippets,
+    'scriptDetails': scriptDetails.map(
+      (key, value) => MapEntry(key, value.toJson()),
+    ),
     'serialProfiles': serialProfiles,
     'forwardingRules': forwardingRules.map((rule) => rule.toJson()).toList(),
     'sshKeys': sshKeys.map((key) => key.toJson()).toList(),
@@ -229,6 +262,7 @@ class Repository {
     'closeToTray': closeToTray,
     'launchOnStartup': launchOnStartup,
     'silentStartup': silentStartup,
+    'workspaceLayouts': workspaceLayouts,
     'duplicateLaunchRemember': duplicateLaunchRemember,
     'duplicateLaunchChoice': duplicateLaunchChoice?.name,
     'mcpAutoStart': mcpAutoStart,
@@ -251,6 +285,7 @@ class Repository {
   };
 
   void _restore(Map<String, dynamic> data) {
+    workspaceLayout = data['workspaceLayout'] as String? ?? 'classic';
     final groups = List<String>.from(data['hostGroups'] as List? ?? []);
     for (final path in groups) {
       HostGroups.validatePath(path);
@@ -258,6 +293,18 @@ class Repository {
     hostGroups
       ..clear()
       ..addAll(groups);
+    hostGroupDefaults
+      ..clear()
+      ..addAll(
+        (data['hostGroupDefaults'] as Map? ?? {}).map((key, value) {
+          final path = key as String;
+          if (path.isNotEmpty) HostGroups.validatePath(path);
+          if (value is! Map) {
+            throw const FormatException('Invalid group defaults');
+          }
+          return MapEntry(path, Map<String, dynamic>.from(value));
+        }),
+      );
     hosts
       ..clear()
       ..addAll(
@@ -292,6 +339,14 @@ class Repository {
     snippets
       ..clear()
       ..addAll(Map<String, String>.from(data['snippets'] as Map? ?? {}));
+    scriptDetails
+      ..clear()
+      ..addAll(
+        (data['scriptDetails'] as Map? ?? {}).map(
+          (key, value) =>
+              MapEntry(key as String, ScriptDetails.fromJson(value as Map)),
+        ),
+      );
     serialProfiles
       ..clear()
       ..addAll(
@@ -349,10 +404,22 @@ class Repository {
     logPolicy = LogPolicy.fromJson(
       Map<String, dynamic>.from(data['logPolicy'] as Map? ?? {}),
     );
+    alertSettings = AlertSettings.restore(data['alertSettings']);
+    alertHistory
+      ..clear()
+      ..addAll(
+        (data['alertHistory'] is List ? data['alertHistory'] as List : const [])
+            .map(AlertRecord.restore)
+            .whereType<AlertRecord>()
+            .take(100),
+      );
     startupAuthentication = data['startupAuthentication'] == true;
     closeToTray = data['closeToTray'] == true;
     launchOnStartup = data['launchOnStartup'] == true;
     silentStartup = launchOnStartup && data['silentStartup'] == true;
+    workspaceLayouts = (data['workspaceLayouts'] as List? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
     duplicateLaunchRemember = data['duplicateLaunchRemember'] == true;
     duplicateLaunchChoice = duplicateLaunchRemember
         ? duplicateLaunchChoiceFromStorage(data['duplicateLaunchChoice'])
@@ -448,6 +515,7 @@ class Repository {
         jsonDecode(jsonEncode(_snapshot())) as Map<String, dynamic>,
       );
       change(draft);
+      draft._resolveHostDefaults();
       _validateKeyReferences(
         draft.hosts,
         draft.credentials,
@@ -907,6 +975,138 @@ class Repository {
     draft.hostGroups.addAll(HostGroups.ancestors(path));
   }, authority: authority);
 
+  /// Apply a reviewed field patch to a stable set of host ids in one vault
+  /// transaction. Null values mean "leave unchanged".
+  Future<void> bulkEditHosts(
+    Iterable<String> ids, {
+    String? name,
+    String? username,
+    int? port,
+    Protocol? protocol,
+    String? group,
+    List<String>? tags,
+    List<String> addTags = const [],
+    List<String> removeTags = const [],
+    Map<String, Map<String, dynamic>>? expected,
+    Map<String, Map<String, dynamic>>? expectedDefaults,
+    required int authority,
+  }) => update((draft) {
+    if (expectedDefaults != null &&
+        jsonEncode(expectedDefaults) != jsonEncode(draft.hostGroupDefaults)) {
+      throw LocalizedStateError((l10n) => l10n.hostBulkChanged);
+    }
+    final selected = ids.toSet();
+    if (selected.isEmpty ||
+        selected.length != ids.length ||
+        selected.any((id) => !draft.hosts.any((host) => host.id == id))) {
+      throw LocalizedStateError((l10n) => l10n.hostBulkChanged);
+    }
+    if (group != null && group.isNotEmpty) HostGroups.validatePath(group);
+    final removed = Host.normalizeTags(removeTags)
+        .map((tag) => tag.toLowerCase())
+        .toSet();
+    for (var i = 0; i < draft.hosts.length; i++) {
+      final host = draft.hosts[i];
+      if (!selected.contains(host.id)) continue;
+      if (expected != null &&
+          jsonEncode(expected[host.id]) != jsonEncode(host.toJson())) {
+        throw LocalizedStateError((l10n) => l10n.hostBulkChanged);
+      }
+      final updated = Host.fromJson({
+        ...host.toJson(),
+        'name': ?name,
+        'username': ?username,
+        'port': ?port,
+        if (protocol != null) 'protocol': protocol.name,
+        'group': ?group,
+        'tags': [
+          ...(tags ?? host.tags).where(
+            (tag) => !removed.contains(tag.toLowerCase()),
+          ),
+          ...addTags,
+        ],
+        'inheritedFields': host.inheritedFields
+            .where(
+              (field) =>
+                  !(field == 'username' && username != null) &&
+                  !(field == 'port' && port != null) &&
+                  !(field == 'protocol' && protocol != null),
+            )
+            .toList(),
+      });
+      updated.validate();
+      draft.hosts[i] = updated;
+    }
+  }, authority: authority);
+
+  Map<String, dynamic> inheritedHostDefaults(String group) {
+    final result = <String, dynamic>{
+      'username': 'root',
+      'port': 22,
+      'protocol': 'ssh',
+    };
+    result.addAll(hostGroupDefaults[''] ?? const {});
+    if (group.isNotEmpty) {
+      for (final path in HostGroups.ancestors(group)) {
+        result.addAll(hostGroupDefaults[path] ?? const {});
+      }
+    }
+    return result;
+  }
+
+  void _resolveHostDefaults() {
+    for (var i = 0; i < hosts.length; i++) {
+      final host = hosts[i];
+      if (host.inheritedFields.isEmpty) continue;
+      final defaults = inheritedHostDefaults(host.group);
+      final resolved = Host.fromJson({
+        ...host.toJson(),
+        for (final field in host.inheritedFields) field: defaults[field],
+      });
+      resolved.validate();
+      hosts[i] = resolved;
+    }
+  }
+
+  Future<void> setHostGroupDefaults(
+    String group,
+    Map<String, dynamic> defaults,
+    int authority, {
+    Map<String, Map<String, dynamic>>? expectedDefaults,
+  }) => update((draft) {
+    if (expectedDefaults != null &&
+        jsonEncode(expectedDefaults) != jsonEncode(draft.hostGroupDefaults)) {
+      throw LocalizedStateError((l10n) => l10n.hostBulkChanged);
+    }
+    if (group.isNotEmpty) {
+      HostGroups.validatePath(group);
+      if (!HostGroups(
+        draft.hosts,
+        paths: draft.hostGroups,
+      ).paths.contains(group)) {
+        throw LocalizedStateError((l10n) => l10n.hostBulkChanged);
+      }
+    }
+    const allowed = {'username', 'port', 'protocol'};
+    if (defaults.keys.any((key) => !allowed.contains(key)) ||
+        (defaults.containsKey('port') &&
+            (defaults['port'] is! int ||
+                defaults['port'] < 1 ||
+                defaults['port'] > 65535)) ||
+        (defaults.containsKey('username') &&
+            (defaults['username'] is! String ||
+                (defaults['username'] as String).trim().isEmpty)) ||
+        (defaults.containsKey('protocol') &&
+            !Protocol.values.any((p) => p.name == defaults['protocol']))) {
+      throw LocalizedFormatException((l10n) => l10n.hostDefaultsInvalid);
+    }
+    if (defaults.isEmpty) {
+      draft.hostGroupDefaults.remove(group);
+    } else {
+      draft.hostGroupDefaults[group] = Map<String, dynamic>.from(defaults);
+    }
+  }, authority: authority);
+
   /// Publishes the renamed/moved subtree and its hosts in one vault transaction.
   Future<void> relocateHostGroup(
     String source,
@@ -936,6 +1136,13 @@ class Repository {
     for (final path in descendants) {
       draft.hostGroups.addAll(HostGroups.ancestors(moved(path)));
     }
+    final movedDefaults = <String, Map<String, dynamic>>{};
+    for (final path in draft.hostGroupDefaults.keys.toList()) {
+      if (HostGroups.includes(source, path)) {
+        movedDefaults[moved(path)] = draft.hostGroupDefaults.remove(path)!;
+      }
+    }
+    draft.hostGroupDefaults.addAll(movedDefaults);
     for (var i = 0; i < draft.hosts.length; i++) {
       final host = draft.hosts[i];
       if (HostGroups.includes(source, host.group)) {

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:salp/l10n/localization.dart';
 import 'package:salp/core/connection.dart';
 import 'package:salp/core/repository.dart';
+import 'package:salp/core/script_library.dart';
 import 'package:salp/ui/scripts_panel.dart';
 
 import 'key_library_ui_test.dart' show pumpCommitted;
@@ -75,6 +76,181 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets(
+    'folders and notes save with rename; parameter preview only pastes explicitly',
+    (tester) async {
+      final repo = await savedPanel(tester);
+      final first = TerminalSession('A')..connected = true;
+      final second = TerminalSession('B')..connected = true;
+      final pastes = <String>[];
+      first.terminal.onOutput = (value) => pastes.add('A:$value');
+      second.terminal.onOutput = (value) => pastes.add('B:$value');
+      await tester.pumpWidget(
+        panel(repo, [
+          ScriptTarget(label: 'A', session: first),
+          ScriptTarget(label: 'B', session: second),
+        ]),
+      );
+      await tester.enterText(
+        find.byKey(const Key('script-folder')),
+        'ops/linux',
+      );
+      await tester.enterText(find.byKey(const Key('script-notes')), '维护说明');
+      await tester.enterText(
+        find.byKey(const Key('script-body')),
+        'echo {{host}}',
+      );
+      await tester.enterText(find.byKey(const Key('script-name')), 'renamed');
+      await tester.tap(find.byKey(const Key('script-save')));
+      await pumpCommitted(tester, () => repo.snippets.containsKey('renamed'));
+      expect(repo.scriptDetails['renamed']!.notes, '维护说明');
+      expect(repo.scriptDetails.containsKey('ops/a'), isFalse);
+      final reopened = Repository(repo.directory, Uint8List(32));
+      await tester.runAsync(reopened.load);
+      expect(reopened.scriptDetails['renamed']!.folder, 'ops/linux');
+      await tester.ensureVisible(
+        find.byType(DropdownButtonFormField<TerminalSession>),
+      );
+      await tester.tap(find.byType(DropdownButtonFormField<TerminalSession>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('A').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('script-paste')));
+      await tester.tap(find.byKey(const Key('script-paste')));
+      await tester.pumpAndSettle();
+      expect(pastes, isEmpty);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('script-parameter-host')),
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('script-parameter-host')),
+        'localhost',
+      );
+      await tester.pump();
+      expect(
+        tester
+            .widget<SelectableText>(find.byKey(const Key('script-preview')))
+            .data,
+        'echo localhost',
+      );
+      expect(pastes, isEmpty);
+      await tester.ensureVisible(find.byKey(const Key('script-paste')));
+      await tester.tap(find.byKey(const Key('script-paste')));
+      await tester.pumpAndSettle();
+      expect(pastes, ['A:echo localhost']);
+      expect(repo.snippets['renamed'], 'echo {{host}}');
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'local JSON import is atomic on conflicts and export includes annotations',
+    (tester) async {
+      final repo = await savedPanel(tester);
+      await tester.tap(find.byKey(const Key('script-editor-close')));
+      await tester.pumpAndSettle();
+      Future<void> importJson(String json) async {
+        await tester.tap(find.byKey(const Key('script-import')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('script-transfer-json')),
+          json,
+        );
+        await tester.tap(find.byKey(const Key('script-import-confirm')));
+        await pumpCommitted(
+          tester,
+          () =>
+              !tester.state<ScriptsPanelState>(find.byType(ScriptsPanel)).busy,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await importJson(
+        ScriptLibrary.encode({'new': 'pwd', 'ops/a': 'overwrite'}, {}),
+      );
+      expect(repo.snippets, {'ops/a': 'original script'});
+      await importJson(
+        ScriptLibrary.encode(
+          {'new': 'pwd'},
+          {'new': const ScriptDetails(folder: 'ops', notes: 'note')},
+        ),
+      );
+      expect(repo.snippets['new'], 'pwd');
+      await tester.tap(find.byKey(const Key('script-export')));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(
+        find.byKey(const Key('script-transfer-json')),
+      );
+      expect(field.readOnly, isTrue);
+      expect(
+        ScriptLibrary.decode(field.controller!.text)['new']!.details.notes,
+        'note',
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  for (final brightness in Brightness.values) {
+    for (final width in [390.0, 1280.0]) {
+      testWidgets(
+        'flat library supports $brightness at width $width with long text and empty search',
+        (tester) async {
+          tester.view.physicalSize = Size(width, 844);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          final repo = Repository(Directory.systemTemp, Uint8List(32));
+          final longName = List.filled(20, 'long-name').join();
+          repo.snippets[longName] = 'echo {{value}}';
+          repo.scriptDetails[longName] = ScriptDetails(
+            folder: 'ops/linux',
+            notes: List.filled(80, '说明 note ').join(),
+          );
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: ThemeData(brightness: brightness),
+              locale: const Locale('en'),
+              localizationsDelegates: salpLocalizationDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: ScriptsPanel(repository: repo, targets: const []),
+              ),
+            ),
+          );
+          await tester.enterText(
+            find.byKey(const Key('script-search')),
+            'missing',
+          );
+          await tester.pumpAndSettle();
+          expect(find.byKey(ValueKey('script-card-$longName')), findsNothing);
+          await tester.enterText(
+            find.byKey(const Key('script-search')),
+            'note',
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(ValueKey('script-card-$longName')));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('script-parameter-value')),
+          );
+          await tester.enterText(
+            find.byKey(const ValueKey('script-parameter-value')),
+            'local',
+          );
+          await tester.pumpAndSettle();
+          expect(
+            tester
+                .widget<SelectableText>(find.byKey(const Key('script-preview')))
+                .data,
+            'echo local',
+          );
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox());
+        },
+      );
+    }
+  }
 
   for (final failure in ['stale', 'write', 'lock', 'utf8']) {
     testWidgets('$failure save preserves the draft and last committed disk', (
@@ -299,9 +475,7 @@ void main() {
     await tester.ensureVisible(
       find.byType(DropdownButtonFormField<TerminalSession>),
     );
-    await tester.tap(
-      find.byWidgetPredicate((widget) => widget is DropdownButtonFormField),
-    );
+    await tester.tap(find.byType(DropdownButtonFormField<TerminalSession>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('会话 A').last);
     await tester.pumpAndSettle();
@@ -338,9 +512,7 @@ void main() {
       await tester.ensureVisible(
         find.byType(DropdownButtonFormField<TerminalSession>),
       );
-      await tester.tap(
-        find.byWidgetPredicate((widget) => widget is DropdownButtonFormField),
-      );
+      await tester.tap(find.byType(DropdownButtonFormField<TerminalSession>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('会话 A').last);
       await tester.pumpAndSettle();

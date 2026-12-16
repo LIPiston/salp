@@ -193,6 +193,7 @@ void main() {
     Directory('${repo.directory.path}/vault.salp').createSync();
     await tester.tap(find.byKey(const Key('settings-open-button')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('ui-font-size-increase')));
     await tester.tap(find.byKey(const Key('ui-font-size-increase')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('settings-tab-close')));
@@ -233,60 +234,70 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('embedded MCP keeps only the settings tab close on wide layouts', (
-    tester,
-  ) async {
-    await setup(tester);
-    await tester.tap(find.byKey(const Key('settings-open-button')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('settings-section-mcp')));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'embedded MCP keeps only the settings tab close on wide layouts',
+    (tester) async {
+      await setup(tester);
+      await tester.tap(find.byKey(const Key('settings-open-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings-section-mcp')));
+      await tester.pumpAndSettle();
 
+      expect(find.byType(McpDialog), findsOneWidget);
+      expect(find.byKey(const Key('mcp-service-switch')), findsOneWidget);
+      expect(find.text('管理 MCP 服务与客户端'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(McpDialog),
+          matching: find.text(appStrings.mcpClose),
+        ),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('settings-tab-close')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('settings-tab-close')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settings-tab')), findsNothing);
+      expect(find.byKey(const Key('settings-panel')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
-    expect(find.byType(McpDialog), findsOneWidget);
-    expect(find.byKey(const Key('mcp-service-switch')), findsOneWidget);
-    expect(find.text('管理 MCP 服务与客户端'), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byType(McpDialog),
-        matching: find.text(appStrings.mcpClose),
-      ),
-      findsNothing,
-    );
-    expect(find.byKey(const Key('settings-tab-close')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('settings-tab-close')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('settings-tab')), findsNothing);
-    expect(find.byKey(const Key('settings-panel')), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-  });
+  testWidgets(
+    'compact MCP entry opens embedded content without a category step',
+    (tester) async {
+      await setup(tester);
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings-open-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settings-panel')), findsOneWidget);
+      expect(
+        find.byKey(const Key('settings-section-appearance')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('settings-section-mcp')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('mcp-service-switch')), findsOneWidget);
+      await tester.tap(find.byTooltip('返回设置分类'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('settings-section-appearance')),
+        findsOneWidget,
+      );
 
-  testWidgets('compact MCP entry opens embedded content without a category step', (
-    tester,
-  ) async {
-    await setup(tester);
-    tester.view.physicalSize = const Size(390, 844);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('settings-open-button')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('settings-panel')), findsOneWidget);
-    expect(find.byKey(const Key('settings-section-appearance')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('settings-section-mcp')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('mcp-service-switch')), findsOneWidget);
-    await tester.tap(find.byTooltip('返回设置分类'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('settings-section-appearance')), findsOneWidget);
+      final dynamic state = tester.state(find.byType(Workbench));
+      state.mcpSettings();
+      await tester.pumpAndSettle();
 
-    final dynamic state = tester.state(find.byType(Workbench));
-    state.mcpSettings();
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('mcp-service-switch')), findsOneWidget);
-    expect(find.byKey(const Key('settings-section-appearance')), findsNothing);
-    expect(find.byType(Dialog), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-  });
+      expect(find.byKey(const Key('mcp-service-switch')), findsOneWidget);
+      expect(
+        find.byKey(const Key('settings-section-appearance')),
+        findsNothing,
+      );
+      expect(find.byType(Dialog), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('client management hides again after leaving the MCP section', (
     tester,

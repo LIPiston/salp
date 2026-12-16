@@ -10,9 +10,17 @@ class ServerSample {
     required this.transmitted,
     required this.at,
     this.uptimeSeconds,
+    this.diskTotal,
+    this.diskUsed,
+    this.ioReadBytes,
+    this.ioWriteBytes,
+    this.gpuPercent,
+    this.temperatureC,
   });
   final int total, idle, memoryTotal, memoryAvailable, received, transmitted;
   final int? uptimeSeconds;
+  final int? diskTotal, diskUsed, ioReadBytes, ioWriteBytes;
+  final double? gpuPercent, temperatureC;
   final DateTime at;
   factory ServerSample.parse(String text, DateTime at) {
     if (!text.startsWith('Linux\n')) {
@@ -28,9 +36,7 @@ class ServerSample {
         ) *
         1024;
     if (cpu == null) {
-      throw LocalizedFormatException(
-        (l10n) => l10n.transportSampleMissingCpu,
-      );
+      throw LocalizedFormatException((l10n) => l10n.transportSampleMissingCpu);
     }
     final values = cpu
         .group(1)!
@@ -39,9 +45,7 @@ class ServerSample {
         .map(int.parse)
         .toList();
     if (values.length < 4) {
-      throw LocalizedFormatException(
-        (l10n) => l10n.transportSampleInvalidCpu,
-      );
+      throw LocalizedFormatException((l10n) => l10n.transportSampleInvalidCpu);
     }
     // guest and guest_nice are already included in user/nice.
     final total = values.take(8).fold(0, (a, b) => a + b);
@@ -68,7 +72,36 @@ class ServerSample {
       transmitted: transmitted,
       at: at,
       uptimeSeconds: _parseUptime(text),
+      diskTotal: _parseInt(text, r'^SALP_DISK\s+(\d+)\s+(\d+)'),
+      diskUsed: _parseDiskUsed(text),
+      ioReadBytes: _parseInt(text, r'^SALP_IO\s+(\d+)\s+(\d+)'),
+      ioWriteBytes: _parseInt(text, r'^SALP_IO\s+\d+\s+(\d+)'),
+      gpuPercent: _parseDouble(text, r'^SALP_GPU\s+([\d.]+)'),
+      temperatureC: _parseDouble(text, r'^SALP_TEMP\s+([\d.]+)'),
     );
+  }
+
+  static int? _parseInt(String text, String pattern) {
+    final match = RegExp(pattern, multiLine: true).firstMatch(text);
+    return match == null ? null : int.tryParse(match.group(1)!);
+  }
+
+  static int? _parseDiskUsed(String text) {
+    final match = RegExp(
+      r'^SALP_DISK\s+(\d+)\s+(\d+)',
+      multiLine: true,
+    ).firstMatch(text);
+    if (match == null) return null;
+    final total = int.tryParse(match.group(1)!),
+        available = int.tryParse(match.group(2)!);
+    return total == null || available == null
+        ? null
+        : (total - available).clamp(0, total);
+  }
+
+  static double? _parseDouble(String text, String pattern) {
+    final match = RegExp(pattern, multiLine: true).firstMatch(text);
+    return match == null ? null : double.tryParse(match.group(1)!);
   }
 
   /// `/proc/uptime` is optional and may be absent in old samples. A malformed
@@ -94,10 +127,18 @@ class ServerMetrics {
     this.transmitRate,
     this.at, {
     this.uptimeSeconds,
+    this.diskUsed,
+    this.diskTotal,
+    this.readRate,
+    this.writeRate,
+    this.gpuPercent,
+    this.temperatureC,
   });
   final double cpu, receiveRate, transmitRate;
   final int memoryUsed, memoryTotal;
   final int? uptimeSeconds;
+  final int? diskUsed, diskTotal;
+  final double? readRate, writeRate, gpuPercent, temperatureC;
   final DateTime at;
   static ServerMetrics? between(ServerSample first, ServerSample second) {
     final ticks = second.total - first.total, idle = second.idle - first.idle;
@@ -120,8 +161,19 @@ class ServerMetrics {
       (second.transmitted - first.transmitted) / seconds,
       second.at,
       uptimeSeconds: second.uptimeSeconds,
+      diskUsed: second.diskUsed,
+      diskTotal: second.diskTotal,
+      readRate: _rate(first.ioReadBytes, second.ioReadBytes, seconds),
+      writeRate: _rate(first.ioWriteBytes, second.ioWriteBytes, seconds),
+      gpuPercent: second.gpuPercent,
+      temperatureC: second.temperatureC,
     );
   }
+
+  static double? _rate(int? first, int? second, double seconds) =>
+      first == null || second == null || second < first
+      ? null
+      : (second - first) / seconds;
 
   String get summary => appStrings.transportMetricsSummary(
     cpu.toStringAsFixed(0),

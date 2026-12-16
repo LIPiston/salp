@@ -1,4 +1,8 @@
+import 'package:flutter/services.dart';
+
+import 'shortcut_dispatch.dart';
 import '../core/system_fonts.dart';
+import '../core/shortcut_bindings.dart';
 import 'background_settings.dart';
 import 'font_picker.dart';
 
@@ -14,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
 
 import '../core/appearance.dart';
+import '../core/custom_theme.dart';
 import '../core/desktop_tray.dart';
 import '../core/repository.dart';
 import '../core/bounded_read.dart';
@@ -383,8 +388,82 @@ class SettingsPageState extends State<SettingsPage> {
   }
 
   void _selectPreset(AppearancePreset preset) {
-    if (_appearance.preset == preset) return;
-    unawaited(_saveAppearance(_appearance.copyWith(preset: preset)));
+    if (_appearance.preset == preset && _appearance.customTheme == null) return;
+    unawaited(
+      _saveAppearance(
+        _appearance.copyWith(preset: preset, clearCustomTheme: true),
+      ),
+    );
+  }
+
+  bool _themeFileBusy = false;
+
+  Future<void> _importTheme() async {
+    setState(() => _themeFileBusy = true);
+    try {
+      widget.repository.checkAuthority(authority);
+      final file = await PlatformFiles.pickFile();
+      if (file == null || !mounted) return;
+      final bytes = await readBounded(
+        file.readAsByteStream(),
+        maxBytes: 32 * 1024,
+        authorize: () => widget.repository.checkAuthority(authority),
+      );
+      if (!mounted) return;
+      final data = jsonDecode(utf8.decode(bytes));
+      // Accept the earlier preset-only export without silently mapping typos
+      // or a malformed custom palette to the legacy default.
+      if (data is Map &&
+          data['format'] == 'salp-theme-v1' &&
+          data.keys.every((key) => key == 'format' || key == 'preset') &&
+          AppearancePreset.values.any(
+            (preset) => preset.id == data['preset'],
+          )) {
+        await _saveAppearance(
+          _appearance.copyWith(
+            preset: AppearancePreset.fromId(data['preset']),
+            clearCustomTheme: true,
+          ),
+        );
+      } else {
+        final custom = CustomTheme.fromJson(data);
+        await _saveAppearance(_appearance.copyWith(customTheme: custom));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.themeImportFailed)));
+      }
+    } finally {
+      if (mounted) setState(() => _themeFileBusy = false);
+    }
+  }
+
+  Future<void> _exportTheme() async {
+    setState(() => _themeFileBusy = true);
+    try {
+      widget.repository.checkAuthority(authority);
+      final bytes = Uint8List.fromList(
+        utf8.encode(
+          const JsonEncoder.withIndent('  ')
+              .convert(SalpPalette.exportTheme(_appearance).toJson()),
+        ),
+      );
+      await PlatformFiles.saveFile(
+        fileName: 'salp-theme.json',
+        bytes: bytes,
+        mimeType: 'application/json',
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.themeExportFailed)));
+      }
+    } finally {
+      if (mounted) setState(() => _themeFileBusy = false);
+    }
   }
 
   void _setLanguage(String language) {
@@ -1173,14 +1252,46 @@ class SettingsPageState extends State<SettingsPage> {
                             l10n.themePresetNocturneAmber,
                           AppearancePreset.slateAzure =>
                             l10n.themePresetSlateAzure,
+                          AppearancePreset.dracula => l10n.themePresetDracula,
+                          AppearancePreset.nord => l10n.themePresetNord,
+                          AppearancePreset.catppuccin =>
+                            l10n.themePresetCatppuccin,
+                          AppearancePreset.tokyoNight =>
+                            l10n.themePresetTokyoNight,
+                          AppearancePreset.gruvbox => l10n.themePresetGruvbox,
                         }),
                         const SizedBox(height: 4),
                       ],
                     ),
                   ),
-                  selected: _appearance.preset == preset,
-                  onSelected: (_) => _selectPreset(preset),
+                  selected:
+                      _appearance.customTheme == null &&
+                      _appearance.preset == preset,
+                  onSelected: busy || _themeFileBusy
+                      ? null
+                      : (_) => _selectPreset(preset),
                 ),
+            ],
+          ),
+          if (_appearance.customTheme case final custom?)
+            Text(
+              l10n.themeCustomActive(custom.name),
+              key: const Key('theme-custom-active'),
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          Wrap(
+            spacing: 8,
+            children: [
+              OutlinedButton(
+                key: const Key('theme-import'),
+                onPressed: busy || _themeFileBusy ? null : _importTheme,
+                child: Text(l10n.themeImport),
+              ),
+              OutlinedButton(
+                key: const Key('theme-export'),
+                onPressed: busy || _themeFileBusy ? null : _exportTheme,
+                child: Text(l10n.themeExport),
+              ),
             ],
           ),
         ],
@@ -1357,6 +1468,10 @@ class SettingsPageState extends State<SettingsPage> {
                   key: const Key('terminal-font-preview'),
                   readOnly: true,
                   textStyle: salpTerminalStyle(_appearance),
+                  theme: salpTerminalTheme(
+                    _appearance,
+                    brightness: Theme.of(context).brightness,
+                  ),
                 ),
               ),
             ),
@@ -1616,6 +1731,13 @@ class SettingsPageState extends State<SettingsPage> {
       return false;
     }
     final rawQuery = shortcutSearch.text;
+    final custom = configuredShortcuts(_appearance).bindings[entry.id];
+    if (rawQuery.trim().isNotEmpty &&
+        custom != null &&
+        _shortcutSearchText(custom.chords.join())
+            .contains(_shortcutSearchText(rawQuery))) {
+      return true;
+    }
     final terms = rawQuery
         .toLowerCase()
         .split(RegExp(r'[^a-z0-9\u4e00-\u9fff]+'))
@@ -1647,7 +1769,167 @@ class SettingsPageState extends State<SettingsPage> {
     return terms.every((term) => text.contains(_shortcutSearchText(term)));
   }
 
+  Future<void> _recordShortcut(ShortcutCatalogEntry entry) async {
+    final l10n = context.l10n;
+    ShortcutBinding? candidate;
+    String? error;
+    final chosen = await showDialog<ShortcutBinding>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, update) {
+          return Focus(
+            autofocus: true,
+            onKeyEvent: (_, event) {
+              if (event is! KeyDownEvent) return KeyEventResult.handled;
+              if (event.logicalKey == LogicalKeyboardKey.escape) {
+                Navigator.pop(dialogContext);
+                return KeyEventResult.handled;
+              }
+              final keyboard = HardwareKeyboard.instance;
+              if (candidate != null &&
+                  !keyboard.isControlPressed &&
+                  !keyboard.isMetaPressed &&
+                  !keyboard.isAltPressed) {
+                if (event.logicalKey == LogicalKeyboardKey.tab) {
+                  return KeyEventResult.ignored;
+                }
+                if (event.logicalKey == LogicalKeyboardKey.enter &&
+                    error == null) {
+                  Navigator.pop(dialogContext, candidate);
+                  return KeyEventResult.handled;
+                }
+              }
+              final recorded = ShortcutBinding.record(event, keyboard);
+              if (recorded == null) return KeyEventResult.handled;
+              final contextual =
+                  entry.id.startsWith('terminal-search-') ||
+                  entry.id == 'files-open' ||
+                  entry.id == 'files-clear-filter';
+              final functionKey = RegExp(r'^F([1-9]|1[0-9]|2[0-4])$')
+                  .hasMatch(event.logicalKey.keyLabel);
+              final insertPaste =
+                  keyboard.isShiftPressed &&
+                  event.logicalKey == LogicalKeyboardKey.insert;
+              final unsafe =
+                  !keyboard.isControlPressed &&
+                  !keyboard.isMetaPressed &&
+                  !keyboard.isAltPressed &&
+                  !functionKey &&
+                  !insertPaste &&
+                  (!contextual || event.logicalKey.keyLabel.length == 1);
+              final reserved =
+                  recorded.identity ==
+                  const ShortcutBinding(['Ctrl', 'B']).identity;
+              final bindings = configuredShortcuts(_appearance);
+              final platform = Platform.isMacOS || Platform.isIOS
+                  ? ShortcutPlatformFilter.apple
+                  : ShortcutPlatformFilter.pc;
+              final conflicts = shortcutCatalog(l10n)
+                  .where(
+                    (other) =>
+                        other.id != entry.id &&
+                        (other.scope == entry.scope ||
+                            (other.scope == ShortcutScopeFilter.workspace &&
+                                other.id != 'workspace-quick-switch') ||
+                            (entry.scope == ShortcutScopeFilter.workspace &&
+                                entry.id != 'workspace-quick-switch')) &&
+                        bindings
+                            .alternatives(other.id, other.chords(platform))
+                            .any((b) => b.identity == recorded.identity),
+                  )
+                  .toList();
+              update(() {
+                candidate = recorded;
+                error = unsafe || reserved
+                    ? l10n.shortcutUnsafe
+                    : conflicts.isEmpty
+                    ? null
+                    : '${l10n.shortcutConflict}: ${conflicts.map((e) => e.action).join(', ')}';
+              });
+              return KeyEventResult.handled;
+            },
+            child: AlertDialog(
+              title: Text(entry.action),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.shortcutRecordHint),
+                  if (candidate != null) Text(candidate!.chords.join('+')),
+                  if (error != null)
+                    Text(
+                      error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(l10n.shortcutCancel),
+                ),
+                TextButton(
+                  key: const Key('shortcut-save'),
+                  onPressed: candidate == null || error != null
+                      ? null
+                      : () => Navigator.pop(dialogContext, candidate),
+                  child: Text(l10n.shortcutSave),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    final next = configuredShortcuts(_appearance).withBinding(entry.id, chosen);
+    await _saveAppearance(
+      _appearance.copyWith(
+        shortcuts: {
+          for (final e in next.bindings.entries) e.key: e.value.toJson(),
+        },
+      ),
+    );
+  }
+
+  Widget _shortcutEditor(AppLocalizations l10n, ShortcutCatalogEntry entry) {
+    if (entry.scope == ShortcutScopeFilter.library ||
+        entry.scope == ShortcutScopeFilter.palette) {
+      return _shortcutKeys(l10n, entry);
+    }
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        _shortcutKeys(l10n, entry),
+        IconButton(
+          key: ValueKey('shortcut-record-${entry.id}'),
+          tooltip: l10n.shortcutRecord,
+          icon: const Icon(Icons.fiber_manual_record, size: 16),
+          onPressed: () => _recordShortcut(entry),
+        ),
+        IconButton(
+          key: ValueKey('shortcut-restore-${entry.id}'),
+          tooltip: l10n.shortcutRestore,
+          icon: const Icon(Icons.restore, size: 18),
+          onPressed: !_appearance.shortcuts.containsKey(entry.id)
+              ? null
+              : () {
+                  final next = Map<String, dynamic>.of(_appearance.shortcuts)
+                    ..remove(entry.id);
+                  unawaited(
+                    _saveAppearance(_appearance.copyWith(shortcuts: next)),
+                  );
+                },
+        ),
+      ],
+    );
+  }
+
   Widget _shortcutKeys(AppLocalizations l10n, ShortcutCatalogEntry entry) {
+    final custom = configuredShortcuts(_appearance).bindings[entry.id];
+    if (custom != null) return _shortcutChord(custom.chords);
     final showPlatformLabels = _shortcutPlatform == ShortcutPlatformFilter.all;
     final platforms = _shortcutPlatform == ShortcutPlatformFilter.apple
         ? [ShortcutPlatformFilter.apple]
@@ -1718,6 +2000,31 @@ class SettingsPageState extends State<SettingsPage> {
         title: l10n.themeSectionShortcuts,
         description: l10n.themeShortcutPageDescription,
         children: [
+          SwitchListTile(
+            key: const Key('shortcuts-prefix'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.shortcutPrefix),
+            subtitle: Text(l10n.shortcutPrefixHint),
+            value: _appearance.shortcutPrefixMode,
+            onChanged: (value) => unawaited(
+              _saveAppearance(_appearance.copyWith(shortcutPrefixMode: value)),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              key: const Key('shortcuts-restore-all'),
+              onPressed: () => unawaited(
+                _saveAppearance(
+                  _appearance.copyWith(
+                    shortcuts: {},
+                    shortcutPrefixMode: false,
+                  ),
+                ),
+              ),
+              child: Text(l10n.shortcutRestoreAll),
+            ),
+          ),
           LayoutBuilder(
             builder: (context, constraints) {
               final stacked = constraints.maxWidth < 560;
@@ -1836,7 +2143,7 @@ class SettingsPageState extends State<SettingsPage> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final stacked = constraints.maxWidth < 560;
-              final keys = _shortcutKeys(l10n, entry);
+              final keys = _shortcutEditor(l10n, entry);
               final action = Text(
                 entry.action,
                 key: ValueKey('shortcut-action-${entry.id}'),

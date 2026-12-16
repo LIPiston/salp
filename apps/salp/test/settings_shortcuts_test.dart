@@ -21,7 +21,7 @@ void main() {
       expect(find.byKey(const Key('shortcut-terminal-paste')), findsNothing);
       await tester.enterText(search, 'cmd+c');
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('shortcuts-empty')), findsOneWidget);
+      expect(find.byKey(const Key('shortcut-terminal-copy')), findsOneWidget);
       await tester.enterText(search, 'cmd+shift+c');
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('shortcut-terminal-copy')), findsOneWidget);

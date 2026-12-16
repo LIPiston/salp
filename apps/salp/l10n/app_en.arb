@@ -3589,5 +3589,396 @@
         "type": "int"
       }
     }
+  },
+  "fleetDashboard": "Dashboard",
+  "fleetOnline": "Online",
+  "fleetIdle": "Unknown",
+  "fleetPaused": "Paused",
+  "fleetTree": "Host tree",
+  "fleetDisplay": "Wall display",
+  "fleetLayout": "Workspace layout",
+  "fleetClassic": "Classic",
+  "fleetFocus": "Terminal first",
+  "fleetMinimal": "Minimal",
+  "fleetHost": "Host first",
+  "fleetOverview": "Overview",
+  "fleetSessions": "Sessions",
+  "fleetNoSamples": "No current sample",
+  "fleetActivity": "Last connected",
+  "fleetMetrics": "Monitoring",
+  "fleetReset": "Show all",
+  "fleetSaveError": "Could not save layout",
+  "fleetTools": "Host tools",
+  "fleetNext": "Next group",
+  "fleetPrevious": "Previous group",
+  "scriptFolder": "Folder (use / for subfolders)",
+  "scriptNotes": "Notes",
+  "scriptAllFolders": "All folders",
+  "scriptUnfiled": "Unfiled",
+  "scriptImport": "Import JSON",
+  "scriptExport": "Export JSON",
+  "scriptImportInvalid": "Import failed. Check JSON, field limits and vault availability. Nothing was imported.",
+  "scriptImported": "Scripts imported",
+  "scriptParametersRequired": "Fill every parameter before pasting.",
+  "scriptParametersHint": "Define parameters by surrounding a name with two opening and two closing braces. Values are inserted literally; add shell quoting in the script when needed. Values are not saved.",
+  "scriptPreview": "Paste preview",
+  "scriptTransferNote": "Local JSON includes script text, folders and notes in plain text. Copy the export to a local file, or paste it here to import. Existing names are never overwritten.",
+  "scriptDetailsInvalid": "Use a folder path up to 256 characters, without empty, dot or parent segments. Notes allow up to 8192 characters.",
+  "auxServerHistory": "CPU history · last 5 min",
+  "auxServerDisk": "Disk",
+  "auxServerIo": "Disk I/O",
+  "auxServerTemperature": "Temperature",
+  "auxServerAlerts": "Alerts",
+  "auxServerAlertTriggered": "A server metric crossed its threshold",
+  "auxServerAlertClear": "All metrics are below thresholds",
+  "auxServerAlertThresholds": "Alert thresholds",
+  "auxServerAlertHistory": "Recent alerts",
+  "auxServerCpuThreshold": "CPU",
+  "auxServerMemoryThreshold": "Memory",
+  "auxServerTemperatureThreshold": "Temperature",
+  "auxServerNotify": "Notify me",
+  "workspaceAddPane": "Add split pane",
+  "workspaceZoomPane": "Zoom pane",
+  "workspaceRestorePanes": "Restore panes",
+  "workspaceLayouts": "Workspace layouts",
+  "workspaceSaveLayout": "Save current layouts",
+  "workspaceRestoreLayout": "Restore saved layouts",
+  "workspaceLayoutDisconnected": "Restored layout · disconnected",
+  "workspaceLayoutFailed": "Unable to save or restore workspace layouts",
+  "containerTitle": "Containers",
+  "containerOwnership": "Uses remote account permissions. When set, io.salp.owner must match the remote UID.",
+  "containerLogs": "Logs (last 100 lines)",
+  "containerDetails": "Logs / statistics",
+  "containerRefresh": "Refresh",
+  "containerEmpty": "No containers in this runtime.",
+  "containerStart": "Start",
+  "containerStop": "Stop",
+  "containerRestart": "Restart",
+  "containerCancel": "Cancel",
+  "containerConfirm": "Confirm",
+  "containerConfirmAction": "{action} container {name}?",
+  "@containerConfirmAction": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "containerCommandFailed": "Container command failed: {detail}",
+  "@containerCommandFailed": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "containerMemory": "Memory",
+  "containerNoSamples": "Refresh details to collect statistics.",
+  "containerNoLogs": "No log output.",
+  "containerSamples": "Recent samples (up to 30)",
+  "filesEditorOpen": "Edit / preview",
+  "filesEditorSave": "Save",
+  "filesEditorSaved": "Saved to remote",
+  "filesEditorReady": "UTF-8 · Ctrl/⌘+S to save",
+  "filesEditorPreview": "Read-only preview",
+  "filesEditorEmpty": "Empty file",
+  "filesEditorUnsaved": "Unsaved changes",
+  "filesEditorDiscardPrompt": "Discard your changes and close this file?",
+  "filesEditorDiscard": "Discard changes",
+  "filesEditorConflict": "The remote file changed. Your edits are kept. Reload discards your edits; overwrite replaces the detected remote version.",
+  "filesEditorReload": "Reload remote",
+  "filesEditorOverwrite": "Overwrite remote",
+  "filesEditorSaveFailed": "Save failed. Your edits are kept. Check the connection, permissions, size limit and server atomic rename support before retrying.",
+  "filesEditorReloadFailed": "Could not reload a UTF-8 text file. Your edits are kept.",
+  "filesEditorUnsupported": "This is not a supported UTF-8 text or image file. Download it to open externally.",
+  "filesEditorImageFailed": "Unable to decode this image.",
+  "filesEditorRegularOnly": "Only regular files can be edited or previewed. Symbolic links are not followed.",
+  "filesEditorReadChanged": "The remote file changed while being read. Open it again.",
+  "themePresetDracula": "Dracula",
+  "themePresetNord": "Nord",
+  "themePresetCatppuccin": "Catppuccin",
+  "themePresetTokyoNight": "Tokyo Night",
+  "themePresetGruvbox": "Gruvbox",
+  "themeImport": "Import theme JSON",
+  "themeExport": "Export theme JSON",
+  "themeImportFailed": "Could not import theme JSON",
+  "themeExportFailed": "Could not export theme JSON",
+  "themeCustomActive": "Custom theme: {name}",
+  "@themeCustomActive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hostBulkSelect": "Select hosts",
+  "hostBulkSelectVisible": "Select visible",
+  "hostBulkTitle": "Edit {count} hosts",
+  "hostBulkHelp": "Enable fields to change. Group moves also resolve inherited values. Review every selected host before saving.",
+  "hostBulkReview": "Review changes",
+  "hostBulkReplaceTags": "Replace tags (empty clears all)",
+  "hostBulkAddTags": "Add tags",
+  "hostBulkRemoveTags": "Remove tags",
+  "hostDefaultsTitle": "Group defaults",
+  "hostDefaultsGlobal": "Global defaults",
+  "hostDefaultsInherited": "Inherited",
+  "hostDefaultsUseInherited": "Use inherited value",
+  "hostDefaultsHelp": "Unchecked fields inherit from the parent, then global defaults. Changes also update hosts using inherited values; explicit overrides are preserved.",
+  "hostDefaultsInvalid": "Invalid connection defaults. Check username, port and protocol.",
+  "@hostBulkTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hostDefaultsOverride": "Host override",
+  "hostBulkChanged": "Hosts or defaults changed. Close this form and reopen it to review the latest values.",
+  "shortcutNextTab": "Next tab",
+  "shortcutRecord": "Record shortcut",
+  "shortcutRecordHint": "Press a shortcut. Enter saves; Esc cancels.",
+  "shortcutConflict": "Conflicts with",
+  "shortcutUnsafe": "Use a modifier for typing keys. Ctrl+B is reserved for prefix mode.",
+  "shortcutCancel": "Cancel",
+  "shortcutSave": "Save",
+  "shortcutRestore": "Restore default",
+  "shortcutRestoreAll": "Restore all defaults",
+  "shortcutPrefix": "Prefix key mode",
+  "shortcutPrefixHint": "Press Ctrl+B, then the shortcut within 2 seconds. Esc cancels.",
+  "shortcutPreviousTab": "Previous tab",
+  "hostExchangeTitle": "Host configuration JSON",
+  "hostExchangeScope": "Exports connection fields, groups, tags and jump routes only. Credentials, key references, probes and preferences are excluded. Import creates new entries; configure authentication separately. Unknown fields are rejected.",
+  "hostExchangeOpen": "Open JSON file",
+  "hostExchangeExport": "Export JSON file",
+  "hostExchangeJson": "Paste Salp host JSON",
+  "hostExchangePreview": "Validate and preview",
+  "hostExchangeApply": "Apply as new entries",
+  "hostExchangeInvalid": "Invalid Salp host JSON. Check version 1, required fields, ports, groups, tags and jump references. Remove unsupported or secret fields.",
+  "hostExchangeFailed": "Operation failed. Check the file and vault access, then try again.",
+  "hostExchangeExported": "Host configuration exported.",
+  "hostExchangeApplied": "New entries saved. Configure authentication before connecting.",
+  "hostExchangeCount": "Preview: {hosts} hosts, {groups} groups",
+  "hostExchangeJumps": "Jump references: {count}",
+  "@hostExchangeCount": {
+    "placeholders": {
+      "hosts": {
+        "type": "int"
+      },
+      "groups": {
+        "type": "int"
+      }
+    }
+  },
+  "@hostExchangeJumps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesTransferToSession": "Copy to another session",
+  "filesTransferConfirm": "Copy {count} selected file(s) to the current directory of the session selected below. Source files are kept.",
+  "@filesTransferConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesTransferNoSessions": "Open another SFTP session to choose a destination.",
+  "filesTransferContextChanged": "The session or directory changed. Select the destination again or reopen this dialog.",
+  "filesTransferStart": "Confirm copy",
+  "filesTransferRegularOnly": "Only regular files can be copied between sessions.",
+  "alertsTitle": "Server alerts",
+  "alertsIntro": "Enable servers and delivery channels, then save. Threshold alerts use your existing server limits. History is local and keeps the latest 100 alerts.",
+  "alertsDesktop": "Desktop notifications",
+  "alertsDesktopHelp": "Requires system notification permission and an available desktop notifier.",
+  "alertsWebhook": "Webhook",
+  "alertsWebhookHelp": "When enabled, sends the server name, ID, alert message and time to your HTTPS endpoint.",
+  "alertsWebhookUrl": "HTTPS webhook URL (stored encrypted)",
+  "alertsInvalidWebhook": "Enter an HTTPS URL without embedded credentials or a fragment.",
+  "alertsCooldown": "Minimum interval per server",
+  "alertsSeconds": "{seconds} seconds",
+  "alertsServers": "Enabled servers",
+  "alertsNoServers": "Add a server to enable threshold alerts.",
+  "alertsHistory": "Delivery history",
+  "alertsClearHistory": "Clear history",
+  "alertsEmptyHistory": "No alerts yet.",
+  "alertsDisabled": "Off",
+  "alertsPending": "Sending",
+  "alertsSent": "Sent",
+  "alertsFailed": "Failed or interrupted",
+  "alertsSaveFailed": "Could not save. Unlock the vault and reopen Alerts.",
+  "alertsSaved": "Saved",
+  "alertsClose": "Close",
+  "alertsSave": "Save",
+  "@alertsSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "auxMacroMode": "Terminal macro",
+  "auxMacroSnippetMode": "Plain snippet",
+  "auxMacroNotice": "Compose locally here. Only this input is recorded after you start. Live terminals are never recorded. Editing keys are replayed; timing is not stored.",
+  "auxMacroStart": "Start recording",
+  "auxMacroStop": "Stop recording",
+  "auxMacroRecording": "Recording local composition",
+  "auxMacroIdle": "Recording stopped",
+  "auxMacroComposer": "Local composition input",
+  "auxMacroAdd": "Append text",
+  "auxMacroClear": "Clear macro",
+  "auxMacroPreview": "Recorded input preview",
+  "auxMacroEmpty": "No input composed yet",
+  "auxMacroPlay": "Preview playback…",
+  "auxMacroConfirmTitle": "Confirm terminal macro playback",
+  "auxMacroConfirmNote": "This sends the input below, including editing keys, to the current session. Enter can execute commands. Check the terminal cursor and prompt before confirming. No Enter is appended.",
+  "auxMacroConfirm": "Send macro",
+  "auxMacroLimit": "Macro input is limited to 64 KiB. Stop recording and clear or shorten it.",
+  "auxMacroEnter": "Enter",
+  "auxMacroTab": "Tab",
+  "auxMacroBackspace": "Backspace",
+  "auxMacroLeft": "Left",
+  "auxMacroRight": "Right",
+  "remoteFilesTitle": "Remote files",
+  "remoteFilesConnectHint": "Browse FTP, WebDAV or SMB independently of terminal sessions. Requires curl for FTP/WebDAV, or smbclient on POSIX for SMB. Credentials are kept only for this connection.",
+  "remoteFilesProtocol": "Protocol",
+  "remoteFilesEndpoint": "Server URL (no credentials)",
+  "remoteFilesUsername": "Username",
+  "remoteFilesPassword": "Password",
+  "remoteFilesConnect": "Connect",
+  "remoteFilesDisconnect": "Disconnect",
+  "remoteFilesUp": "Parent",
+  "remoteFilesRefresh": "Refresh",
+  "remoteFilesUpload": "Upload",
+  "remoteFilesDownload": "Download",
+  "remoteFilesNewFolder": "New folder",
+  "remoteFilesRename": "Rename",
+  "remoteFilesDelete": "Delete",
+  "remoteFilesCancel": "Cancel",
+  "remoteFilesConfirm": "Confirm",
+  "remoteFilesName": "Name",
+  "remoteFilesEmpty": "This folder is empty.",
+  "remoteFilesFolder": "Folder",
+  "remoteFilesFile": "File",
+  "remoteFilesOpen": "Open folder",
+  "remoteFilesInvalidConnection": "Enter a valid server URL with no embedded credentials, query or fragment. SMB requires a share and the default port. Usernames cannot contain colons; credentials cannot contain control characters.",
+  "remoteFilesInvalidName": "Use a single name without slashes, quotes, semicolons, wildcards or control characters.",
+  "remoteFilesInvalidListing": "The server did not return a supported directory listing (FTP requires MLSD).",
+  "remoteFilesNameExists": "That name already exists in this folder.",
+  "remoteFilesOperationFailed": "The operation failed. Check the connection, permissions and local file, then retry.",
+  "remoteFilesPartialDelete": "Some items could not be deleted. Refresh the folder before retrying.",
+  "remoteFilesBytes": "{size} bytes",
+  "@remoteFilesBytes": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "remoteFilesTransferred": "Transfer completed: {name}",
+  "@remoteFilesTransferred": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteFilesDeletePrompt": "Delete “{name}” from the remote server? WebDAV may also delete all folder contents. FTP and SMB only delete empty folders. This cannot be undone.",
+  "@remoteFilesDeletePrompt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteFilesUploadPrompt": "Upload “{name}”? An existing remote file with this name may be overwritten.",
+  "@remoteFilesUploadPrompt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteFilesOverwritePrompt": "Replace the existing local file “{name}”?",
+  "@remoteFilesOverwritePrompt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteFilesToolMissing": "Cannot run {tool}. Install this client locally and ensure it is on PATH.",
+  "@remoteFilesToolMissing": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteFilesCommandFailed": "{tool} failed (exit {code}). Check authentication, permissions and server support.",
+  "@remoteFilesCommandFailed": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      },
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "filesTrash": "Folder trash",
+  "filesMoveToTrash": "Move to trash",
+  "filesTrashConfirm": "Move this item to recoverable trash?",
+  "filesTrashHint": "Items stay in .salp-trash in this remote folder. Restore here or choose a new name. Moves must be supported by the server; failures never delete the source.",
+  "filesTrashEmpty": "This folder’s trash is empty.",
+  "filesTrashRestore": "Restore",
+  "filesTrashRestoreAs": "Restore as…",
+  "filesTrashConflict": "That name already exists. Use Restore as… to choose another name.",
+  "filesTrashUnsafe": "Trash requires private directories, without symbolic links. The trash folder itself cannot be moved to trash.",
+  "filesTrashFailed": "Trash operation failed. Refresh to check the remote state; no permanent deletion was attempted.",
+  "filesDeletePermanently": "Delete permanently",
+  "mediaPreviewEmpty": "This file is empty.",
+  "mediaPreviewTooLarge": "Media preview is limited to 32 MiB. Use a local application for larger files.",
+  "mediaPreviewUnsupported": "This file type does not support media preview.",
+  "mediaPreviewUnavailable": "Preview tools are unavailable. Linux requires /usr/bin/pdftoppm for PDF and /usr/bin/ffplay for media. macOS uses Quick Look. This preview is unavailable on other platforms.",
+  "mediaPreviewFailed": "Could not preview this file or page. The format may be invalid, or this PDF page may not exist.",
+  "mediaPreviewLoading": "Preparing preview",
+  "mediaPreviewNativeHint": "Open in a native preview window. Audio plays through the system output. Closing this dialog stops playback and removes the temporary file.",
+  "mediaPreviewPrevious": "Previous page",
+  "mediaPreviewNext": "Next page",
+  "mediaPreviewPage": "Page {page}",
+  "mediaPreviewStop": "Stop",
+  "mediaPreviewOpen": "Open preview",
+  "@mediaPreviewPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "taskCenterTitle": "Tasks center",
+  "taskCenterSearch": "Filter by file or session",
+  "taskCenterAll": "All",
+  "taskCenterEmpty": "No transfers in open sessions.",
+  "taskCenterNoMatches": "No transfers match the filters.",
+  "taskCenterActiveProgress": "Active transfers",
+  "taskCenterJump": "Go to session",
+  "taskCenterCancelling": "Cancelling…",
+  "taskCenterCancelTitle": "Cancel transfer?",
+  "taskCenterCancelBody": "Cancel “{name}” in session “{session}”?",
+  "@taskCenterCancelBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "session": {
+        "type": "String"
+      }
+    }
   }
 }

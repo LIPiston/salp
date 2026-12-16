@@ -1,3 +1,5 @@
+import 'shortcut_dispatch.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -239,12 +241,32 @@ class TerminalPaneState extends State<TerminalPane> {
     }
   }
 
-  String get copyShortcut =>
-      Platform.isMacOS || Platform.isIOS ? '⌘C' : 'Ctrl+Shift+C';
-  String get pasteShortcut =>
-      Platform.isMacOS || Platform.isIOS ? '⌘V' : 'Ctrl+Shift+V';
-  String get selectShortcut =>
-      Platform.isMacOS || Platform.isIOS ? '⌘A' : 'Ctrl+Shift+A';
+  String _shortcutLabel(String id) {
+    final apple = Platform.isMacOS || Platform.isIOS;
+    final key = switch (id) {
+      'terminal-copy' => 'C',
+      'terminal-paste' => 'V',
+      _ => 'A',
+    };
+    final defaults = apple
+        ? [
+            ['Cmd', key],
+            ['Cmd', 'Shift', key],
+          ]
+        : [
+            ['Ctrl', 'Shift', key],
+          ];
+    final settings = widget.appearance.value;
+    final keys = configuredShortcuts(settings)
+        .alternatives(id, defaults)
+        .map((binding) => binding.chords.join('+'))
+        .join(' / ');
+    return settings.shortcutPrefixMode ? 'Ctrl+B → $keys' : keys;
+  }
+
+  String get copyShortcut => _shortcutLabel('terminal-copy');
+  String get pasteShortcut => _shortcutLabel('terminal-paste');
+  String get selectShortcut => _shortcutLabel('terminal-select-all');
 
   void _feedback(String message) {
     if (!mounted) return;
@@ -540,39 +562,21 @@ class TerminalPaneState extends State<TerminalPane> {
   KeyEventResult _key(KeyEvent event) {
     final workspace = widget.onWorkspaceKey(event);
     if (workspace != KeyEventResult.ignored) return workspace;
-    final apple = Platform.isMacOS || Platform.isIOS;
-    for (final entry in <LogicalKeyboardKey, VoidCallback>{
-      LogicalKeyboardKey.keyC: () => unawaited(copySelection()),
-      LogicalKeyboardKey.keyV: () => unawaited(pasteClipboard()),
-      LogicalKeyboardKey.keyA: selectAllOutput,
-    }.entries) {
-      if (SingleActivator(
-        entry.key,
-        control: !apple,
-        shift: !apple,
-        meta: apple,
-        includeRepeats: false,
-      ).accepts(event, HardwareKeyboard.instance)) {
-        entry.value();
-        return KeyEventResult.handled;
-      }
-    }
-    if (const SingleActivator(
-      LogicalKeyboardKey.insert,
-      shift: true,
-      includeRepeats: false,
-    ).accepts(event, HardwareKeyboard.instance)) {
-      unawaited(pasteClipboard());
-      return KeyEventResult.handled;
-    }
-    if (const SingleActivator(
-      LogicalKeyboardKey.keyF,
-      control: true,
-      shift: true,
-    ).accepts(event, HardwareKeyboard.instance)) {
-      toggleSearch();
-      return KeyEventResult.handled;
-    }
+    final result = dispatchShortcuts(
+      owner: widget.appearance,
+      appearance: widget.appearance.value,
+      l10n: context.l10n,
+      event: event,
+      actions: {
+        'terminal-copy': () => unawaited(copySelection()),
+        'terminal-paste': () => unawaited(pasteClipboard()),
+        'terminal-paste-insert': () => unawaited(pasteClipboard()),
+        'terminal-select-all': selectAllOutput,
+        'terminal-search': toggleSearch,
+        if (_searching) 'terminal-search-close': _closeSearch,
+      },
+    );
+    if (result != KeyEventResult.ignored) return result;
     if (const SingleActivator(
       LogicalKeyboardKey.space,
       control: true,
@@ -583,12 +587,6 @@ class TerminalPaneState extends State<TerminalPane> {
         return KeyEventResult.ignored;
       }
       unawaited(showHistorySuggestions());
-      return KeyEventResult.handled;
-    }
-    if (event is KeyDownEvent &&
-        _searching &&
-        event.logicalKey == LogicalKeyboardKey.escape) {
-      _closeSearch();
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -641,23 +639,25 @@ class TerminalPaneState extends State<TerminalPane> {
       controller: _query,
       focusNode: _searchFocus,
       onChanged: (_) => _find(),
-      onSubmitted: (_) {
-        _step(1);
-        _searchFocus.requestFocus();
-      },
+
       decoration: InputDecoration(
         hintText: l10n.auxTerminalSearchHint,
         prefixIcon: const Icon(Icons.search, size: 20),
         isDense: true,
       ),
     );
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): _closeSearch,
-        const SingleActivator(LogicalKeyboardKey.enter): () => _step(1),
-        const SingleActivator(LogicalKeyboardKey.enter, shift: true): () =>
-            _step(-1),
-      },
+    return Focus(
+      onKeyEvent: (_, event) => dispatchShortcuts(
+        owner: widget.appearance,
+        appearance: widget.appearance.value,
+        l10n: l10n,
+        event: event,
+        actions: {
+          'terminal-search-close': _closeSearch,
+          'terminal-search-next': () => _step(1),
+          'terminal-search-previous': () => _step(-1),
+        },
+      ),
       child: Container(
         color: colors.surfaceContainerLow,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -752,7 +752,10 @@ class TerminalPaneState extends State<TerminalPane> {
                         deleteDetection: Platform.isAndroid,
                         padding: const EdgeInsets.all(12),
                         textStyle: salpTerminalStyle(appearance),
-                        theme: salpTerminalTheme(appearance),
+                        theme: salpTerminalTheme(
+                          appearance,
+                          brightness: Theme.of(context).brightness,
+                        ),
                         backgroundOpacity: appearance.background.applies(true)
                             ? 0
                             : 1,

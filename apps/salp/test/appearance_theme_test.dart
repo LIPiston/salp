@@ -50,11 +50,36 @@ void main() {
           surface: const Color(0xff201d18),
           background: const Color(0xff171511),
         ),
+        AppearancePreset.dracula: (
+          primary: const Color(0xffbd93f9),
+          surface: const Color(0xff30323f),
+          background: const Color(0xff282a36),
+        ),
+        AppearancePreset.nord: (
+          primary: const Color(0xff88c0d0),
+          surface: const Color(0xff353c49),
+          background: const Color(0xff2e3440),
+        ),
+        AppearancePreset.catppuccin: (
+          primary: const Color(0xffcba6f7),
+          surface: const Color(0xff242436),
+          background: const Color(0xff1e1e2e),
+        ),
+        AppearancePreset.tokyoNight: (
+          primary: const Color(0xff7aa2f7),
+          surface: const Color(0xff20212e),
+          background: const Color(0xff1a1b26),
+        ),
+        AppearancePreset.gruvbox: (
+          primary: const Color(0xfffabd2f),
+          surface: const Color(0xff32302f),
+          background: const Color(0xff282828),
+        ),
       };
       expect(expected.keys.toSet(), AppearancePreset.values.toSet());
       expect(
         expected.values.map((value) => value.background).toSet(),
-        hasLength(5),
+        hasLength(10),
       );
       for (final entry in expected.entries) {
         final theme = salpTheme(
@@ -92,6 +117,11 @@ void main() {
       });
       expect(termius.preset, AppearancePreset.termiusBlueGray);
       expect(termius.toJson()['preset'], 'termius-blue-gray');
+      for (final preset in AppearancePreset.values) {
+        final restored = AppearanceSettings.fromJson({'preset': preset.id});
+        expect(restored.preset, preset);
+        expect(restored.toJson()['preset'], preset.id);
+      }
       expect(
         AppearanceSettings.fromJson(const <String, Object?>{}).preset,
         AppearancePreset.graphiteTeal,

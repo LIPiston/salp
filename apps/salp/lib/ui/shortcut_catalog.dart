@@ -67,16 +67,27 @@ List<ShortcutCatalogEntry> shortcutCatalog(AppLocalizations l10n) => [
     id: 'workspace-tabs',
     group: l10n.themeShortcutGroupWorkspace,
     scope: ShortcutScopeFilter.workspace,
-    action: l10n.themeShortcutActionTabs,
+    action: l10n.shortcutPreviousTab,
     pcChords: [
       ['Ctrl', 'PageUp'],
-      ['Ctrl', 'PageDown'],
     ],
     appleChords: [
       ['Ctrl', 'PageUp'],
       ['Ctrl', 'PageDown'],
     ],
     aliases: ['tab', '标签', 'previous next'],
+  ),
+  ShortcutCatalogEntry(
+    id: 'workspace-tabs-next',
+    group: l10n.themeShortcutGroupWorkspace,
+    scope: ShortcutScopeFilter.workspace,
+    action: l10n.shortcutNextTab,
+    pcChords: [
+      ['Ctrl', 'PageDown'],
+    ],
+    appleChords: [
+      ['Ctrl', 'PageDown'],
+    ],
   ),
   ShortcutCatalogEntry(
     id: 'terminal-copy',
@@ -87,6 +98,7 @@ List<ShortcutCatalogEntry> shortcutCatalog(AppLocalizations l10n) => [
       ['Ctrl', 'Shift', 'C'],
     ],
     appleChords: [
+      ['Cmd', 'C'],
       ['Cmd', 'Shift', 'C'],
     ],
     aliases: ['copy', '复制'],
@@ -100,6 +112,7 @@ List<ShortcutCatalogEntry> shortcutCatalog(AppLocalizations l10n) => [
       ['Ctrl', 'Shift', 'V'],
     ],
     appleChords: [
+      ['Cmd', 'V'],
       ['Cmd', 'Shift', 'V'],
     ],
     aliases: ['paste', '粘贴'],
@@ -113,6 +126,7 @@ List<ShortcutCatalogEntry> shortcutCatalog(AppLocalizations l10n) => [
       ['Ctrl', 'Shift', 'A'],
     ],
     appleChords: [
+      ['Cmd', 'A'],
       ['Cmd', 'Shift', 'A'],
     ],
     aliases: ['select all', '全选'],

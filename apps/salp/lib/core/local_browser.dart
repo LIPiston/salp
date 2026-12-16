@@ -1,3 +1,5 @@
+import 'media_preview.dart';
+
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -381,20 +383,33 @@ class LocalBrowser extends ChangeNotifier {
     };
   }
 
-  Future<Uint8List> preview(LocalEntry entry) async {
+  Future<Uint8List> preview(LocalEntry entry, {bool media = false}) async {
+    final limit = media ? mediaPreviewMaxBytes : 1048576;
     final check = captureAction();
     await verifyLocalTransferSource(entry.path);
     check();
     final file = File(entry.path);
     final length = await file.length();
     check();
-    if (length > 1048576) {
-      throw LocalizedStateError((l10n) => l10n.filesErrorPreviewLimit);
+    if (length > limit) {
+      throw LocalizedStateError(
+        (l10n) =>
+            media ? l10n.mediaPreviewTooLarge : l10n.filesErrorPreviewLimit,
+      );
     }
-    final bytes = await file.readAsBytes();
+    final handle = await file.open();
+    late final Uint8List bytes;
+    try {
+      bytes = await handle.read(limit + 1);
+    } finally {
+      await handle.close();
+    }
     check();
-    if (bytes.length > 1048576) {
-      throw LocalizedStateError((l10n) => l10n.filesErrorPreviewLimit);
+    if (bytes.length > limit) {
+      throw LocalizedStateError(
+        (l10n) =>
+            media ? l10n.mediaPreviewTooLarge : l10n.filesErrorPreviewLimit,
+      );
     }
     return bytes;
   }

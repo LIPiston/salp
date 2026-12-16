@@ -258,7 +258,10 @@ class _LogReplayViewState extends State<LogReplayView>
                             simulateScroll: false,
                             padding: const EdgeInsets.all(12),
                             textStyle: style,
-                            theme: salpTerminalTheme(widget.appearance),
+                            theme: salpTerminalTheme(
+                              widget.appearance,
+                              brightness: Theme.of(context).brightness,
+                            ),
                           ),
                         ),
                       ),

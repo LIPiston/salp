@@ -10372,6 +10372,1566 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} NyaTerm credential records had duplicate IDs; the first entry was used'**
   String storageImportNyaDuplicateRecords(int count);
+
+  /// No description provided for @fleetDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard'**
+  String get fleetDashboard;
+
+  /// No description provided for @fleetOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get fleetOnline;
+
+  /// No description provided for @fleetIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get fleetIdle;
+
+  /// No description provided for @fleetPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get fleetPaused;
+
+  /// No description provided for @fleetTree.
+  ///
+  /// In en, this message translates to:
+  /// **'Host tree'**
+  String get fleetTree;
+
+  /// No description provided for @fleetDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Wall display'**
+  String get fleetDisplay;
+
+  /// No description provided for @fleetLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace layout'**
+  String get fleetLayout;
+
+  /// No description provided for @fleetClassic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get fleetClassic;
+
+  /// No description provided for @fleetFocus.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal first'**
+  String get fleetFocus;
+
+  /// No description provided for @fleetMinimal.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimal'**
+  String get fleetMinimal;
+
+  /// No description provided for @fleetHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host first'**
+  String get fleetHost;
+
+  /// No description provided for @fleetOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get fleetOverview;
+
+  /// No description provided for @fleetSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions'**
+  String get fleetSessions;
+
+  /// No description provided for @fleetNoSamples.
+  ///
+  /// In en, this message translates to:
+  /// **'No current sample'**
+  String get fleetNoSamples;
+
+  /// No description provided for @fleetActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Last connected'**
+  String get fleetActivity;
+
+  /// No description provided for @fleetMetrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Monitoring'**
+  String get fleetMetrics;
+
+  /// No description provided for @fleetReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get fleetReset;
+
+  /// No description provided for @fleetSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save layout'**
+  String get fleetSaveError;
+
+  /// No description provided for @fleetTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Host tools'**
+  String get fleetTools;
+
+  /// No description provided for @fleetNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next group'**
+  String get fleetNext;
+
+  /// No description provided for @fleetPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous group'**
+  String get fleetPrevious;
+
+  /// No description provided for @scriptFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder (use / for subfolders)'**
+  String get scriptFolder;
+
+  /// No description provided for @scriptNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get scriptNotes;
+
+  /// No description provided for @scriptAllFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'All folders'**
+  String get scriptAllFolders;
+
+  /// No description provided for @scriptUnfiled.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfiled'**
+  String get scriptUnfiled;
+
+  /// No description provided for @scriptImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import JSON'**
+  String get scriptImport;
+
+  /// No description provided for @scriptExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export JSON'**
+  String get scriptExport;
+
+  /// No description provided for @scriptImportInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed. Check JSON, field limits and vault availability. Nothing was imported.'**
+  String get scriptImportInvalid;
+
+  /// No description provided for @scriptImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Scripts imported'**
+  String get scriptImported;
+
+  /// No description provided for @scriptParametersRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill every parameter before pasting.'**
+  String get scriptParametersRequired;
+
+  /// No description provided for @scriptParametersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Define parameters by surrounding a name with two opening and two closing braces. Values are inserted literally; add shell quoting in the script when needed. Values are not saved.'**
+  String get scriptParametersHint;
+
+  /// No description provided for @scriptPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste preview'**
+  String get scriptPreview;
+
+  /// No description provided for @scriptTransferNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Local JSON includes script text, folders and notes in plain text. Copy the export to a local file, or paste it here to import. Existing names are never overwritten.'**
+  String get scriptTransferNote;
+
+  /// No description provided for @scriptDetailsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a folder path up to 256 characters, without empty, dot or parent segments. Notes allow up to 8192 characters.'**
+  String get scriptDetailsInvalid;
+
+  /// No description provided for @auxServerHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU history · last 5 min'**
+  String get auxServerHistory;
+
+  /// No description provided for @auxServerDisk.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk'**
+  String get auxServerDisk;
+
+  /// No description provided for @auxServerIo.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk I/O'**
+  String get auxServerIo;
+
+  /// No description provided for @auxServerTemperature.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature'**
+  String get auxServerTemperature;
+
+  /// No description provided for @auxServerAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get auxServerAlerts;
+
+  /// No description provided for @auxServerAlertTriggered.
+  ///
+  /// In en, this message translates to:
+  /// **'A server metric crossed its threshold'**
+  String get auxServerAlertTriggered;
+
+  /// No description provided for @auxServerAlertClear.
+  ///
+  /// In en, this message translates to:
+  /// **'All metrics are below thresholds'**
+  String get auxServerAlertClear;
+
+  /// No description provided for @auxServerAlertThresholds.
+  ///
+  /// In en, this message translates to:
+  /// **'Alert thresholds'**
+  String get auxServerAlertThresholds;
+
+  /// No description provided for @auxServerAlertHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent alerts'**
+  String get auxServerAlertHistory;
+
+  /// No description provided for @auxServerCpuThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU'**
+  String get auxServerCpuThreshold;
+
+  /// No description provided for @auxServerMemoryThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get auxServerMemoryThreshold;
+
+  /// No description provided for @auxServerTemperatureThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature'**
+  String get auxServerTemperatureThreshold;
+
+  /// No description provided for @auxServerNotify.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify me'**
+  String get auxServerNotify;
+
+  /// No description provided for @workspaceAddPane.
+  ///
+  /// In en, this message translates to:
+  /// **'Add split pane'**
+  String get workspaceAddPane;
+
+  /// No description provided for @workspaceZoomPane.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom pane'**
+  String get workspaceZoomPane;
+
+  /// No description provided for @workspaceRestorePanes.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore panes'**
+  String get workspaceRestorePanes;
+
+  /// No description provided for @workspaceLayouts.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace layouts'**
+  String get workspaceLayouts;
+
+  /// No description provided for @workspaceSaveLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Save current layouts'**
+  String get workspaceSaveLayout;
+
+  /// No description provided for @workspaceRestoreLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore saved layouts'**
+  String get workspaceRestoreLayout;
+
+  /// No description provided for @workspaceLayoutDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored layout · disconnected'**
+  String get workspaceLayoutDisconnected;
+
+  /// No description provided for @workspaceLayoutFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to save or restore workspace layouts'**
+  String get workspaceLayoutFailed;
+
+  /// No description provided for @containerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Containers'**
+  String get containerTitle;
+
+  /// No description provided for @containerOwnership.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses remote account permissions. When set, io.salp.owner must match the remote UID.'**
+  String get containerOwnership;
+
+  /// No description provided for @containerLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs (last 100 lines)'**
+  String get containerLogs;
+
+  /// No description provided for @containerDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs / statistics'**
+  String get containerDetails;
+
+  /// No description provided for @containerRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get containerRefresh;
+
+  /// No description provided for @containerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No containers in this runtime.'**
+  String get containerEmpty;
+
+  /// No description provided for @containerStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get containerStart;
+
+  /// No description provided for @containerStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get containerStop;
+
+  /// No description provided for @containerRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get containerRestart;
+
+  /// No description provided for @containerCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get containerCancel;
+
+  /// No description provided for @containerConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get containerConfirm;
+
+  /// No description provided for @containerConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'{action} container {name}?'**
+  String containerConfirmAction(String action, String name);
+
+  /// No description provided for @containerCommandFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Container command failed: {detail}'**
+  String containerCommandFailed(String detail);
+
+  /// No description provided for @containerMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get containerMemory;
+
+  /// No description provided for @containerNoSamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh details to collect statistics.'**
+  String get containerNoSamples;
+
+  /// No description provided for @containerNoLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'No log output.'**
+  String get containerNoLogs;
+
+  /// No description provided for @containerSamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent samples (up to 30)'**
+  String get containerSamples;
+
+  /// No description provided for @filesEditorOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit / preview'**
+  String get filesEditorOpen;
+
+  /// No description provided for @filesEditorSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get filesEditorSave;
+
+  /// No description provided for @filesEditorSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to remote'**
+  String get filesEditorSaved;
+
+  /// No description provided for @filesEditorReady.
+  ///
+  /// In en, this message translates to:
+  /// **'UTF-8 · Ctrl/⌘+S to save'**
+  String get filesEditorReady;
+
+  /// No description provided for @filesEditorPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only preview'**
+  String get filesEditorPreview;
+
+  /// No description provided for @filesEditorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty file'**
+  String get filesEditorEmpty;
+
+  /// No description provided for @filesEditorUnsaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved changes'**
+  String get filesEditorUnsaved;
+
+  /// No description provided for @filesEditorDiscardPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard your changes and close this file?'**
+  String get filesEditorDiscardPrompt;
+
+  /// No description provided for @filesEditorDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes'**
+  String get filesEditorDiscard;
+
+  /// No description provided for @filesEditorConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The remote file changed. Your edits are kept. Reload discards your edits; overwrite replaces the detected remote version.'**
+  String get filesEditorConflict;
+
+  /// No description provided for @filesEditorReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload remote'**
+  String get filesEditorReload;
+
+  /// No description provided for @filesEditorOverwrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite remote'**
+  String get filesEditorOverwrite;
+
+  /// No description provided for @filesEditorSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed. Your edits are kept. Check the connection, permissions, size limit and server atomic rename support before retrying.'**
+  String get filesEditorSaveFailed;
+
+  /// No description provided for @filesEditorReloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reload a UTF-8 text file. Your edits are kept.'**
+  String get filesEditorReloadFailed;
+
+  /// No description provided for @filesEditorUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a supported UTF-8 text or image file. Download it to open externally.'**
+  String get filesEditorUnsupported;
+
+  /// No description provided for @filesEditorImageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to decode this image.'**
+  String get filesEditorImageFailed;
+
+  /// No description provided for @filesEditorRegularOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only regular files can be edited or previewed. Symbolic links are not followed.'**
+  String get filesEditorRegularOnly;
+
+  /// No description provided for @filesEditorReadChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The remote file changed while being read. Open it again.'**
+  String get filesEditorReadChanged;
+
+  /// No description provided for @themePresetDracula.
+  ///
+  /// In en, this message translates to:
+  /// **'Dracula'**
+  String get themePresetDracula;
+
+  /// No description provided for @themePresetNord.
+  ///
+  /// In en, this message translates to:
+  /// **'Nord'**
+  String get themePresetNord;
+
+  /// No description provided for @themePresetCatppuccin.
+  ///
+  /// In en, this message translates to:
+  /// **'Catppuccin'**
+  String get themePresetCatppuccin;
+
+  /// No description provided for @themePresetTokyoNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Tokyo Night'**
+  String get themePresetTokyoNight;
+
+  /// No description provided for @themePresetGruvbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Gruvbox'**
+  String get themePresetGruvbox;
+
+  /// No description provided for @themeImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import theme JSON'**
+  String get themeImport;
+
+  /// No description provided for @themeExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export theme JSON'**
+  String get themeExport;
+
+  /// No description provided for @themeImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not import theme JSON'**
+  String get themeImportFailed;
+
+  /// No description provided for @themeExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export theme JSON'**
+  String get themeExportFailed;
+
+  /// No description provided for @themeCustomActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom theme: {name}'**
+  String themeCustomActive(String name);
+
+  /// No description provided for @hostBulkSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select hosts'**
+  String get hostBulkSelect;
+
+  /// No description provided for @hostBulkSelectVisible.
+  ///
+  /// In en, this message translates to:
+  /// **'Select visible'**
+  String get hostBulkSelectVisible;
+
+  /// No description provided for @hostBulkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit {count} hosts'**
+  String hostBulkTitle(int count);
+
+  /// No description provided for @hostBulkHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable fields to change. Group moves also resolve inherited values. Review every selected host before saving.'**
+  String get hostBulkHelp;
+
+  /// No description provided for @hostBulkReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review changes'**
+  String get hostBulkReview;
+
+  /// No description provided for @hostBulkReplaceTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace tags (empty clears all)'**
+  String get hostBulkReplaceTags;
+
+  /// No description provided for @hostBulkAddTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Add tags'**
+  String get hostBulkAddTags;
+
+  /// No description provided for @hostBulkRemoveTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove tags'**
+  String get hostBulkRemoveTags;
+
+  /// No description provided for @hostDefaultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Group defaults'**
+  String get hostDefaultsTitle;
+
+  /// No description provided for @hostDefaultsGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Global defaults'**
+  String get hostDefaultsGlobal;
+
+  /// No description provided for @hostDefaultsInherited.
+  ///
+  /// In en, this message translates to:
+  /// **'Inherited'**
+  String get hostDefaultsInherited;
+
+  /// No description provided for @hostDefaultsUseInherited.
+  ///
+  /// In en, this message translates to:
+  /// **'Use inherited value'**
+  String get hostDefaultsUseInherited;
+
+  /// No description provided for @hostDefaultsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Unchecked fields inherit from the parent, then global defaults. Changes also update hosts using inherited values; explicit overrides are preserved.'**
+  String get hostDefaultsHelp;
+
+  /// No description provided for @hostDefaultsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid connection defaults. Check username, port and protocol.'**
+  String get hostDefaultsInvalid;
+
+  /// No description provided for @hostDefaultsOverride.
+  ///
+  /// In en, this message translates to:
+  /// **'Host override'**
+  String get hostDefaultsOverride;
+
+  /// No description provided for @hostBulkChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosts or defaults changed. Close this form and reopen it to review the latest values.'**
+  String get hostBulkChanged;
+
+  /// No description provided for @shortcutNextTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Next tab'**
+  String get shortcutNextTab;
+
+  /// No description provided for @shortcutRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Record shortcut'**
+  String get shortcutRecord;
+
+  /// No description provided for @shortcutRecordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Press a shortcut. Enter saves; Esc cancels.'**
+  String get shortcutRecordHint;
+
+  /// No description provided for @shortcutConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicts with'**
+  String get shortcutConflict;
+
+  /// No description provided for @shortcutUnsafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a modifier for typing keys. Ctrl+B is reserved for prefix mode.'**
+  String get shortcutUnsafe;
+
+  /// No description provided for @shortcutCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get shortcutCancel;
+
+  /// No description provided for @shortcutSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get shortcutSave;
+
+  /// No description provided for @shortcutRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default'**
+  String get shortcutRestore;
+
+  /// No description provided for @shortcutRestoreAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore all defaults'**
+  String get shortcutRestoreAll;
+
+  /// No description provided for @shortcutPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefix key mode'**
+  String get shortcutPrefix;
+
+  /// No description provided for @shortcutPrefixHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Press Ctrl+B, then the shortcut within 2 seconds. Esc cancels.'**
+  String get shortcutPrefixHint;
+
+  /// No description provided for @shortcutPreviousTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous tab'**
+  String get shortcutPreviousTab;
+
+  /// No description provided for @hostExchangeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Host configuration JSON'**
+  String get hostExchangeTitle;
+
+  /// No description provided for @hostExchangeScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Exports connection fields, groups, tags and jump routes only. Credentials, key references, probes and preferences are excluded. Import creates new entries; configure authentication separately. Unknown fields are rejected.'**
+  String get hostExchangeScope;
+
+  /// No description provided for @hostExchangeOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open JSON file'**
+  String get hostExchangeOpen;
+
+  /// No description provided for @hostExchangeExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export JSON file'**
+  String get hostExchangeExport;
+
+  /// No description provided for @hostExchangeJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste Salp host JSON'**
+  String get hostExchangeJson;
+
+  /// No description provided for @hostExchangePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Validate and preview'**
+  String get hostExchangePreview;
+
+  /// No description provided for @hostExchangeApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply as new entries'**
+  String get hostExchangeApply;
+
+  /// No description provided for @hostExchangeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid Salp host JSON. Check version 1, required fields, ports, groups, tags and jump references. Remove unsupported or secret fields.'**
+  String get hostExchangeInvalid;
+
+  /// No description provided for @hostExchangeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Operation failed. Check the file and vault access, then try again.'**
+  String get hostExchangeFailed;
+
+  /// No description provided for @hostExchangeExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Host configuration exported.'**
+  String get hostExchangeExported;
+
+  /// No description provided for @hostExchangeApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'New entries saved. Configure authentication before connecting.'**
+  String get hostExchangeApplied;
+
+  /// No description provided for @hostExchangeCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview: {hosts} hosts, {groups} groups'**
+  String hostExchangeCount(int hosts, int groups);
+
+  /// No description provided for @hostExchangeJumps.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump references: {count}'**
+  String hostExchangeJumps(int count);
+
+  /// No description provided for @filesTransferToSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy to another session'**
+  String get filesTransferToSession;
+
+  /// No description provided for @filesTransferConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy {count} selected file(s) to the current directory of the session selected below. Source files are kept.'**
+  String filesTransferConfirm(int count);
+
+  /// No description provided for @filesTransferNoSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Open another SFTP session to choose a destination.'**
+  String get filesTransferNoSessions;
+
+  /// No description provided for @filesTransferContextChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The session or directory changed. Select the destination again or reopen this dialog.'**
+  String get filesTransferContextChanged;
+
+  /// No description provided for @filesTransferStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm copy'**
+  String get filesTransferStart;
+
+  /// No description provided for @filesTransferRegularOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only regular files can be copied between sessions.'**
+  String get filesTransferRegularOnly;
+
+  /// No description provided for @alertsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Server alerts'**
+  String get alertsTitle;
+
+  /// No description provided for @alertsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable servers and delivery channels, then save. Threshold alerts use your existing server limits. History is local and keeps the latest 100 alerts.'**
+  String get alertsIntro;
+
+  /// No description provided for @alertsDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop notifications'**
+  String get alertsDesktop;
+
+  /// No description provided for @alertsDesktopHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires system notification permission and an available desktop notifier.'**
+  String get alertsDesktopHelp;
+
+  /// No description provided for @alertsWebhook.
+  ///
+  /// In en, this message translates to:
+  /// **'Webhook'**
+  String get alertsWebhook;
+
+  /// No description provided for @alertsWebhookHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'When enabled, sends the server name, ID, alert message and time to your HTTPS endpoint.'**
+  String get alertsWebhookHelp;
+
+  /// No description provided for @alertsWebhookUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTPS webhook URL (stored encrypted)'**
+  String get alertsWebhookUrl;
+
+  /// No description provided for @alertsInvalidWebhook.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an HTTPS URL without embedded credentials or a fragment.'**
+  String get alertsInvalidWebhook;
+
+  /// No description provided for @alertsCooldown.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum interval per server'**
+  String get alertsCooldown;
+
+  /// No description provided for @alertsSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} seconds'**
+  String alertsSeconds(int seconds);
+
+  /// No description provided for @alertsServers.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled servers'**
+  String get alertsServers;
+
+  /// No description provided for @alertsNoServers.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a server to enable threshold alerts.'**
+  String get alertsNoServers;
+
+  /// No description provided for @alertsHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery history'**
+  String get alertsHistory;
+
+  /// No description provided for @alertsClearHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear history'**
+  String get alertsClearHistory;
+
+  /// No description provided for @alertsEmptyHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No alerts yet.'**
+  String get alertsEmptyHistory;
+
+  /// No description provided for @alertsDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get alertsDisabled;
+
+  /// No description provided for @alertsPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending'**
+  String get alertsPending;
+
+  /// No description provided for @alertsSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get alertsSent;
+
+  /// No description provided for @alertsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed or interrupted'**
+  String get alertsFailed;
+
+  /// No description provided for @alertsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save. Unlock the vault and reopen Alerts.'**
+  String get alertsSaveFailed;
+
+  /// No description provided for @alertsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get alertsSaved;
+
+  /// No description provided for @alertsClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get alertsClose;
+
+  /// No description provided for @alertsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get alertsSave;
+
+  /// No description provided for @auxMacroMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal macro'**
+  String get auxMacroMode;
+
+  /// No description provided for @auxMacroSnippetMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain snippet'**
+  String get auxMacroSnippetMode;
+
+  /// No description provided for @auxMacroNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Compose locally here. Only this input is recorded after you start. Live terminals are never recorded. Editing keys are replayed; timing is not stored.'**
+  String get auxMacroNotice;
+
+  /// No description provided for @auxMacroStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start recording'**
+  String get auxMacroStart;
+
+  /// No description provided for @auxMacroStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop recording'**
+  String get auxMacroStop;
+
+  /// No description provided for @auxMacroRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording local composition'**
+  String get auxMacroRecording;
+
+  /// No description provided for @auxMacroIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording stopped'**
+  String get auxMacroIdle;
+
+  /// No description provided for @auxMacroComposer.
+  ///
+  /// In en, this message translates to:
+  /// **'Local composition input'**
+  String get auxMacroComposer;
+
+  /// No description provided for @auxMacroAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Append text'**
+  String get auxMacroAdd;
+
+  /// No description provided for @auxMacroClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear macro'**
+  String get auxMacroClear;
+
+  /// No description provided for @auxMacroPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded input preview'**
+  String get auxMacroPreview;
+
+  /// No description provided for @auxMacroEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No input composed yet'**
+  String get auxMacroEmpty;
+
+  /// No description provided for @auxMacroPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview playback…'**
+  String get auxMacroPlay;
+
+  /// No description provided for @auxMacroConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm terminal macro playback'**
+  String get auxMacroConfirmTitle;
+
+  /// No description provided for @auxMacroConfirmNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This sends the input below, including editing keys, to the current session. Enter can execute commands. Check the terminal cursor and prompt before confirming. No Enter is appended.'**
+  String get auxMacroConfirmNote;
+
+  /// No description provided for @auxMacroConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Send macro'**
+  String get auxMacroConfirm;
+
+  /// No description provided for @auxMacroLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Macro input is limited to 64 KiB. Stop recording and clear or shorten it.'**
+  String get auxMacroLimit;
+
+  /// No description provided for @auxMacroEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter'**
+  String get auxMacroEnter;
+
+  /// No description provided for @auxMacroTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Tab'**
+  String get auxMacroTab;
+
+  /// No description provided for @auxMacroBackspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Backspace'**
+  String get auxMacroBackspace;
+
+  /// No description provided for @auxMacroLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get auxMacroLeft;
+
+  /// No description provided for @auxMacroRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get auxMacroRight;
+
+  /// No description provided for @remoteFilesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote files'**
+  String get remoteFilesTitle;
+
+  /// No description provided for @remoteFilesConnectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse FTP, WebDAV or SMB independently of terminal sessions. Requires curl for FTP/WebDAV, or smbclient on POSIX for SMB. Credentials are kept only for this connection.'**
+  String get remoteFilesConnectHint;
+
+  /// No description provided for @remoteFilesProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get remoteFilesProtocol;
+
+  /// No description provided for @remoteFilesEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL (no credentials)'**
+  String get remoteFilesEndpoint;
+
+  /// No description provided for @remoteFilesUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get remoteFilesUsername;
+
+  /// No description provided for @remoteFilesPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get remoteFilesPassword;
+
+  /// No description provided for @remoteFilesConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get remoteFilesConnect;
+
+  /// No description provided for @remoteFilesDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get remoteFilesDisconnect;
+
+  /// No description provided for @remoteFilesUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent'**
+  String get remoteFilesUp;
+
+  /// No description provided for @remoteFilesRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get remoteFilesRefresh;
+
+  /// No description provided for @remoteFilesUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get remoteFilesUpload;
+
+  /// No description provided for @remoteFilesDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get remoteFilesDownload;
+
+  /// No description provided for @remoteFilesNewFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'New folder'**
+  String get remoteFilesNewFolder;
+
+  /// No description provided for @remoteFilesRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get remoteFilesRename;
+
+  /// No description provided for @remoteFilesDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get remoteFilesDelete;
+
+  /// No description provided for @remoteFilesCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get remoteFilesCancel;
+
+  /// No description provided for @remoteFilesConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get remoteFilesConfirm;
+
+  /// No description provided for @remoteFilesName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get remoteFilesName;
+
+  /// No description provided for @remoteFilesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder is empty.'**
+  String get remoteFilesEmpty;
+
+  /// No description provided for @remoteFilesFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get remoteFilesFolder;
+
+  /// No description provided for @remoteFilesFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get remoteFilesFile;
+
+  /// No description provided for @remoteFilesOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open folder'**
+  String get remoteFilesOpen;
+
+  /// No description provided for @remoteFilesInvalidConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid server URL with no embedded credentials, query or fragment. SMB requires a share and the default port. Usernames cannot contain colons; credentials cannot contain control characters.'**
+  String get remoteFilesInvalidConnection;
+
+  /// No description provided for @remoteFilesInvalidName.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a single name without slashes, quotes, semicolons, wildcards or control characters.'**
+  String get remoteFilesInvalidName;
+
+  /// No description provided for @remoteFilesInvalidListing.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not return a supported directory listing (FTP requires MLSD).'**
+  String get remoteFilesInvalidListing;
+
+  /// No description provided for @remoteFilesNameExists.
+  ///
+  /// In en, this message translates to:
+  /// **'That name already exists in this folder.'**
+  String get remoteFilesNameExists;
+
+  /// No description provided for @remoteFilesOperationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The operation failed. Check the connection, permissions and local file, then retry.'**
+  String get remoteFilesOperationFailed;
+
+  /// No description provided for @remoteFilesPartialDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Some items could not be deleted. Refresh the folder before retrying.'**
+  String get remoteFilesPartialDelete;
+
+  /// No description provided for @remoteFilesBytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} bytes'**
+  String remoteFilesBytes(int size);
+
+  /// No description provided for @remoteFilesTransferred.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer completed: {name}'**
+  String remoteFilesTransferred(String name);
+
+  /// No description provided for @remoteFilesDeletePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}” from the remote server? WebDAV may also delete all folder contents. FTP and SMB only delete empty folders. This cannot be undone.'**
+  String remoteFilesDeletePrompt(String name);
+
+  /// No description provided for @remoteFilesUploadPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload “{name}”? An existing remote file with this name may be overwritten.'**
+  String remoteFilesUploadPrompt(String name);
+
+  /// No description provided for @remoteFilesOverwritePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the existing local file “{name}”?'**
+  String remoteFilesOverwritePrompt(String name);
+
+  /// No description provided for @remoteFilesToolMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot run {tool}. Install this client locally and ensure it is on PATH.'**
+  String remoteFilesToolMissing(String tool);
+
+  /// No description provided for @remoteFilesCommandFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{tool} failed (exit {code}). Check authentication, permissions and server support.'**
+  String remoteFilesCommandFailed(String tool, int code);
+
+  /// No description provided for @filesTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder trash'**
+  String get filesTrash;
+
+  /// No description provided for @filesMoveToTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to trash'**
+  String get filesMoveToTrash;
+
+  /// No description provided for @filesTrashConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Move this item to recoverable trash?'**
+  String get filesTrashConfirm;
+
+  /// No description provided for @filesTrashHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Items stay in .salp-trash in this remote folder. Restore here or choose a new name. Moves must be supported by the server; failures never delete the source.'**
+  String get filesTrashHint;
+
+  /// No description provided for @filesTrashEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder’s trash is empty.'**
+  String get filesTrashEmpty;
+
+  /// No description provided for @filesTrashRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get filesTrashRestore;
+
+  /// No description provided for @filesTrashRestoreAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore as…'**
+  String get filesTrashRestoreAs;
+
+  /// No description provided for @filesTrashConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'That name already exists. Use Restore as… to choose another name.'**
+  String get filesTrashConflict;
+
+  /// No description provided for @filesTrashUnsafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash requires private directories, without symbolic links. The trash folder itself cannot be moved to trash.'**
+  String get filesTrashUnsafe;
+
+  /// No description provided for @filesTrashFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash operation failed. Refresh to check the remote state; no permanent deletion was attempted.'**
+  String get filesTrashFailed;
+
+  /// No description provided for @filesDeletePermanently.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently'**
+  String get filesDeletePermanently;
+
+  /// No description provided for @mediaPreviewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is empty.'**
+  String get mediaPreviewEmpty;
+
+  /// No description provided for @mediaPreviewTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Media preview is limited to 32 MiB. Use a local application for larger files.'**
+  String get mediaPreviewTooLarge;
+
+  /// No description provided for @mediaPreviewUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This file type does not support media preview.'**
+  String get mediaPreviewUnsupported;
+
+  /// No description provided for @mediaPreviewUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview tools are unavailable. Linux requires /usr/bin/pdftoppm for PDF and /usr/bin/ffplay for media. macOS uses Quick Look. This preview is unavailable on other platforms.'**
+  String get mediaPreviewUnavailable;
+
+  /// No description provided for @mediaPreviewFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not preview this file or page. The format may be invalid, or this PDF page may not exist.'**
+  String get mediaPreviewFailed;
+
+  /// No description provided for @mediaPreviewLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing preview'**
+  String get mediaPreviewLoading;
+
+  /// No description provided for @mediaPreviewNativeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in a native preview window. Audio plays through the system output. Closing this dialog stops playback and removes the temporary file.'**
+  String get mediaPreviewNativeHint;
+
+  /// No description provided for @mediaPreviewPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get mediaPreviewPrevious;
+
+  /// No description provided for @mediaPreviewNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get mediaPreviewNext;
+
+  /// No description provided for @mediaPreviewPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page}'**
+  String mediaPreviewPage(int page);
+
+  /// No description provided for @mediaPreviewStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get mediaPreviewStop;
+
+  /// No description provided for @mediaPreviewOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open preview'**
+  String get mediaPreviewOpen;
+
+  /// No description provided for @taskCenterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks center'**
+  String get taskCenterTitle;
+
+  /// No description provided for @taskCenterSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by file or session'**
+  String get taskCenterSearch;
+
+  /// No description provided for @taskCenterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get taskCenterAll;
+
+  /// No description provided for @taskCenterEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No transfers in open sessions.'**
+  String get taskCenterEmpty;
+
+  /// No description provided for @taskCenterNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No transfers match the filters.'**
+  String get taskCenterNoMatches;
+
+  /// No description provided for @taskCenterActiveProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Active transfers'**
+  String get taskCenterActiveProgress;
+
+  /// No description provided for @taskCenterJump.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to session'**
+  String get taskCenterJump;
+
+  /// No description provided for @taskCenterCancelling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling…'**
+  String get taskCenterCancelling;
+
+  /// No description provided for @taskCenterCancelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel transfer?'**
+  String get taskCenterCancelTitle;
+
+  /// No description provided for @taskCenterCancelBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel “{name}” in session “{session}”?'**
+  String taskCenterCancelBody(String name, String session);
 }
 
 class _AppLocalizationsDelegate

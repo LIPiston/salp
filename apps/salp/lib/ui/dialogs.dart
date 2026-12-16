@@ -301,6 +301,7 @@ class HostEditorState extends State<HostEditor> {
   late final List<TextEditingController> _fields;
   final fieldErrors = <TextEditingController, String>{};
   final fieldKeys = <TextEditingController, GlobalKey>{};
+  final inheritedFields = <String>{};
   Protocol protocol = Protocol.ssh;
   bool probeEnabled = false;
   int probeInterval = 300;
@@ -326,6 +327,7 @@ class HostEditorState extends State<HostEditor> {
     privateKey.text,
     passphrase.text,
     protocol.name,
+    (inheritedFields.toList()..sort()).join(','),
     '$useAgent',
     keyId,
     '$probeEnabled:$probeInterval',
@@ -357,6 +359,7 @@ class HostEditorState extends State<HostEditor> {
         : Host.newId();
     final host = widget.host;
     if (host != null) {
+      inheritedFields.addAll(host.inheritedFields);
       protocol = host.protocol;
       probeEnabled = host.probe.enabled;
       probeInterval = host.probe.intervalSeconds;
@@ -391,6 +394,11 @@ class HostEditorState extends State<HostEditor> {
       // require it instead of silently connecting as the local default.
       username.text = draft.username;
     }
+    if (host == null && widget.draft == null) {
+      inheritedFields.addAll(['username', 'port', 'protocol']);
+      _applyDefaults();
+    }
+    group.addListener(_applyDefaults);
     _fields = [
       name,
       address,
@@ -408,12 +416,42 @@ class HostEditorState extends State<HostEditor> {
     initialValues = values;
   }
 
+  void _applyDefaults() {
+    final defaults = widget.repository.inheritedHostDefaults(group.text.trim());
+    if (inheritedFields.contains('username')) {
+      username.text = defaults['username'] as String;
+    }
+    if (inheritedFields.contains('port')) port.text = '${defaults['port']}';
+    if (inheritedFields.contains('protocol')) {
+      protocol = Protocol.values.byName(defaults['protocol'] as String);
+    }
+  }
+
+  Widget inheritance(String key) => CheckboxListTile(
+    key: Key('host-inherit-$key'),
+    contentPadding: EdgeInsets.zero,
+    dense: true,
+    value: inheritedFields.contains(key),
+    title: Text(l10n.hostDefaultsUseInherited),
+    onChanged: saving
+        ? null
+        : (value) => setState(() {
+            if (value == true) {
+              inheritedFields.add(key);
+            } else {
+              inheritedFields.remove(key);
+            }
+            _applyDefaults();
+          }),
+  );
+
   void _fieldChanged() {
     if (mounted && !saving) setState(() {});
   }
 
   @override
   void dispose() {
+    group.removeListener(_applyDefaults);
     for (final c in _fields) {
       c.removeListener(_fieldChanged);
       c.dispose();
@@ -493,6 +531,7 @@ class HostEditorState extends State<HostEditor> {
         tags: hostTags,
         jumpIds: List.of(jumps),
         protocol: protocol,
+        inheritedFields: List.unmodifiable(inheritedFields),
         probe: HostProbeSettings(
           enabled:
               probeEnabled &&
@@ -512,7 +551,7 @@ class HostEditorState extends State<HostEditor> {
               : '',
         ),
       );
-      return host;
+      return widget.repository.host(hostId);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -654,6 +693,8 @@ class HostEditorState extends State<HostEditor> {
           autocorrect: false,
           keyboardType: c == port ? TextInputType.number : null,
           onChanged: (_) {
+            if (c == port) inheritedFields.remove('port');
+            if (c == username) inheritedFields.remove('username');
             if (fieldErrors.containsKey(c)) {
               setState(() => fieldErrors.remove(c));
             }
@@ -824,21 +865,34 @@ class HostEditorState extends State<HostEditor> {
                         port.text = '${defaultPort(p)}';
                         fieldErrors.remove(port);
                       }
+                      inheritedFields.remove('protocol');
+                      inheritedFields.remove('port');
                       protocol = p;
                       fieldErrors.remove(username);
                     });
                   }
                 },
         ),
+        inheritance('protocol'),
         const SizedBox(height: 12),
         pair(
           field(address, l10n.workspaceFieldAddress),
-          field(port, l10n.workspaceFieldPort),
+          Column(
+            children: [
+              field(port, l10n.workspaceFieldPort),
+              inheritance('port'),
+            ],
+          ),
           width: width,
           firstFlex: 3,
         ),
         pair(
-          field(username, l10n.workspaceFieldUsername),
+          Column(
+            children: [
+              field(username, l10n.workspaceFieldUsername),
+              inheritance('username'),
+            ],
+          ),
           field(group, l10n.workspaceFieldGroup),
           width: width,
         ),

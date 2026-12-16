@@ -15,12 +15,15 @@ class Host {
     this.group = '',
     List<String> tags = const [],
     this.protocol = Protocol.ssh,
+    List<String> inheritedFields = const [],
     this.jumpIds = const [],
     this.probe = const HostProbeSettings(),
-  }) : tags = normalizeTags(tags);
+  }) : tags = normalizeTags(tags),
+       inheritedFields = List.unmodifiable(inheritedFields);
   final String id, name, address, username, group;
   final int port;
   final Protocol protocol;
+  final List<String> inheritedFields;
   final List<String> jumpIds;
   final HostProbeSettings probe;
   final List<String> tags;
@@ -70,6 +73,7 @@ class Host {
     'group': group,
     'tags': tags,
     'protocol': protocol.name,
+    if (inheritedFields.isNotEmpty) 'inheritedFields': inheritedFields,
     'jumps': jumpIds,
     'probe': probe.toJson(),
   };
@@ -82,10 +86,18 @@ class Host {
     group: j['group'] as String? ?? '',
     tags: _decodeTags(j['tags']),
     protocol: Protocol.values.byName(j['protocol'] as String? ?? 'ssh'),
+    inheritedFields: List<String>.unmodifiable(
+      j['inheritedFields'] as List? ?? const [],
+    ),
     jumpIds: List<String>.from(j['jumps'] as List? ?? []),
     probe: HostProbeSettings.fromJson(j['probe']),
   );
   void validate() {
+    if (inheritedFields.any(
+      (field) => !const {'port', 'username', 'protocol'}.contains(field),
+    )) {
+      throw const FormatException('Invalid inherited fields');
+    }
     if (address.trim().isEmpty ||
         address.contains('\x00') ||
         port < 1 ||

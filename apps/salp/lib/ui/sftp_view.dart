@@ -1,3 +1,10 @@
+import '../core/media_preview.dart';
+import 'media_preview.dart';
+import '../core/shortcut_bindings.dart';
+import 'shortcut_catalog.dart';
+import 'shortcut_dispatch.dart';
+import '../core/appearance.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -15,11 +22,15 @@ import '../core/file_association.dart';
 import '../core/repository.dart';
 import '../core/sftp_session.dart';
 import '../core/sftp_browser.dart';
+import '../core/sftp_trash.dart';
 import '../core/sftp_browser_state.dart';
 import '../l10n/localization.dart';
 import 'app_theme.dart';
 import 'dialogs.dart';
 import 'file_associations_dialog.dart';
+import 'sftp_editor_dialog.dart';
+import 'sftp_transfer_dialog.dart';
+import 'sftp_trash_dialog.dart';
 
 class SftpView extends StatefulWidget {
   const SftpView({
@@ -28,8 +39,10 @@ class SftpView extends StatefulWidget {
     this.repository,
     this.onReconnect,
     this.workspaceActions,
+    this.siblingSessions = const [],
   });
   final SftpSession session;
+  final List<SftpSession> siblingSessions;
   final Repository? repository;
   final Widget? workspaceActions;
   final Future<void> Function()? onReconnect;
@@ -259,18 +272,26 @@ class _SftpViewState extends State<SftpView> {
         ModalRoute.of(context)?.isCurrent != true) {
       return KeyEventResult.ignored;
     }
-    bool accepts(
-      LogicalKeyboardKey key, {
-      bool control = false,
-      bool alt = false,
-    }) => SingleActivator(
-      key,
-      control: control,
-      alt: alt,
-      includeRepeats: false,
-    ).accepts(event, HardwareKeyboard.instance);
+    final appearance =
+        widget.repository?.appearance.value ?? const AppearanceSettings();
+    final prefix = ShortcutPrefix.of(widget.repository?.appearance ?? this);
+    if (prefix.prepare(event, appearance.shortcutPrefixMode)) {
+      return KeyEventResult.handled;
+    }
+    if (!prefix.eligible) return KeyEventResult.ignored;
+    final bindings = configuredShortcuts(appearance);
+    bool accepts(String id) {
+      final entry = shortcutCatalog(context.l10n).firstWhere((e) => e.id == id);
+      return bindings.matches(
+        id,
+        entry.pcChords,
+        event,
+        HardwareKeyboard.instance,
+      );
+    }
+
     final localPane = _pane == SftpPane.local;
-    if (accepts(LogicalKeyboardKey.keyF, control: true)) {
+    if (accepts('files-filter')) {
       if (localPane) {
         if (_localFilterVisible) {
           _focusFilter(true);
@@ -284,7 +305,7 @@ class _SftpViewState extends State<SftpView> {
       }
       return KeyEventResult.handled;
     }
-    if (accepts(LogicalKeyboardKey.escape)) {
+    if (accepts('files-clear-filter')) {
       if (localPane) {
         if (_localFilter.text.isNotEmpty) {
           _changeLocalView(_localFilter.clear);
@@ -308,8 +329,7 @@ class _SftpViewState extends State<SftpView> {
     // Text fields keep their own editing shortcuts; only the shortcuts above
     // intentionally apply while a filter is focused.
     if (_textInputActive) return KeyEventResult.ignored;
-    if (accepts(LogicalKeyboardKey.enter) ||
-        accepts(LogicalKeyboardKey.numpadEnter)) {
+    if (accepts('files-open')) {
       final focused = localPane ? _local.focused : _browser.focused;
       if (focused != null) {
         unawaited(act(_openFocused));
@@ -319,30 +339,28 @@ class _SftpViewState extends State<SftpView> {
     Future<void> Function()? action;
     if (localPane) {
       if (!_canLocalBrowse) return KeyEventResult.ignored;
-      if (accepts(LogicalKeyboardKey.keyL, control: true)) {
+      if (accepts('files-go-to')) {
         action = _goToLocal;
-      } else if (accepts(LogicalKeyboardKey.f5) ||
-          accepts(LogicalKeyboardKey.keyR, control: true)) {
+      } else if (accepts('files-refresh')) {
         action = _local.refresh;
-      } else if (accepts(LogicalKeyboardKey.arrowLeft, alt: true)) {
+      } else if (accepts('files-back')) {
         action = _local.goBack;
-      } else if (accepts(LogicalKeyboardKey.arrowRight, alt: true)) {
+      } else if (accepts('files-forward')) {
         action = _local.goForward;
-      } else if (accepts(LogicalKeyboardKey.arrowUp, alt: true)) {
+      } else if (accepts('files-parent')) {
         action = _local.parent;
       }
     } else {
       if (!_canBrowse) return KeyEventResult.ignored;
-      if (accepts(LogicalKeyboardKey.keyL, control: true)) {
+      if (accepts('files-go-to')) {
         action = _goTo;
-      } else if (accepts(LogicalKeyboardKey.f5) ||
-          accepts(LogicalKeyboardKey.keyR, control: true)) {
+      } else if (accepts('files-refresh')) {
         action = () => session.list(session.path);
-      } else if (accepts(LogicalKeyboardKey.arrowLeft, alt: true)) {
+      } else if (accepts('files-back')) {
         action = session.goBack;
-      } else if (accepts(LogicalKeyboardKey.arrowRight, alt: true)) {
+      } else if (accepts('files-forward')) {
         action = session.goForward;
-      } else if (accepts(LogicalKeyboardKey.arrowUp, alt: true)) {
+      } else if (accepts('files-parent')) {
         action = session.parent;
       }
     }
@@ -424,8 +442,21 @@ class _SftpViewState extends State<SftpView> {
     required VoidCallback toggle,
   }) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+    final appearance =
+        widget.repository?.appearance.value ?? const AppearanceSettings();
+    final prefix = ShortcutPrefix.of(widget.repository?.appearance ?? this);
+    if (prefix.prepare(event, appearance.shortcutPrefixMode)) {
+      return KeyEventResult.handled;
+    }
+    if (!prefix.eligible) return KeyEventResult.ignored;
+    if (configuredShortcuts(appearance).matches(
+      'files-open',
+      const [
+        ['Enter'],
+      ],
+      event,
+      HardwareKeyboard.instance,
+    )) {
       open();
       return KeyEventResult.handled;
     }
@@ -636,6 +667,22 @@ class _SftpViewState extends State<SftpView> {
     }
   }
 
+  Future<void> _transferSelection() async {
+    final check = session.captureAction();
+    final entries = _selectedFiles.toList();
+    if (entries.isEmpty) return;
+    final destination = await selectTransferDestination(
+      context,
+      session,
+      widget.siblingSessions,
+      entries.length,
+    );
+    if (destination == null || !mounted) return;
+    check();
+    if (!widget.siblingSessions.contains(destination)) return;
+    session.transferTo(destination, entries, conflict);
+  }
+
   Future<void> act(Future<void> Function() action) async {
     try {
       await action();
@@ -691,12 +738,37 @@ class _SftpViewState extends State<SftpView> {
   }
 
   Future<void> preview(SftpName entry) async {
-    final bytes = await session.preview(entry);
+    final name = remoteLabel(entry.filenameBytes);
+    if (mediaPreviewKind(name) != null) {
+      final bytes = await session.preview(entry, media: true);
+      if (mounted && !session.locked && !session.closed) {
+        await showMediaPreview(context, name, bytes);
+      }
+      return;
+    }
+    final file = session.editorFile(entry);
+    final snapshot = await file.read();
     if (!mounted) return;
-    await _showPreview(remoteLabel(entry.filenameBytes), bytes);
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => SftpEditorDialog(
+        title: remoteLabel(entry.filenameBytes),
+        file: file,
+        snapshot: snapshot,
+        session: session,
+      ),
+    );
   }
 
   Future<void> _previewLocal(LocalEntry entry) async {
+    if (mediaPreviewKind(entry.name) != null) {
+      final bytes = await _local.preview(entry, media: true);
+      if (mounted && !session.locked && !session.closed) {
+        await showMediaPreview(context, entry.name, bytes);
+      }
+      return;
+    }
     final bytes = await _local.preview(entry);
     if (!mounted) return;
     await _showPreview(entry.name, bytes);
@@ -1742,7 +1814,11 @@ class _SftpViewState extends State<SftpView> {
                           if (entry.isFile)
                             PopupMenuItem(
                               value: 'preview',
-                              child: Text(context.l10n.filesTextPreview),
+                              child: Text(
+                                mediaPreviewKind(entry.name) != null
+                                    ? context.l10n.mediaPreviewOpen
+                                    : context.l10n.filesTextPreview,
+                              ),
                             ),
                           if (entry.isFile)
                             PopupMenuItem(
@@ -1846,6 +1922,16 @@ class _SftpViewState extends State<SftpView> {
     final downloadSelected = !_canAct || _selectedFiles.isEmpty
         ? null
         : () => act(() => download(_selectedFiles));
+    final transfer = IconButton(
+      visualDensity: VisualDensity.compact,
+      key: const Key('sftp-transfer-to-session'),
+      tooltip: context.l10n.filesTransferToSession,
+      onPressed: !_canAct || _selectedFiles.isEmpty
+          ? null
+          : () => act(_transferSelection),
+      icon: const Icon(Icons.swap_horiz),
+      style: IconButton.styleFrom(minimumSize: Size.square(controlSize)),
+    );
     return Container(
       padding: EdgeInsets.fromLTRB(
         horizontalPadding,
@@ -1878,6 +1964,9 @@ class _SftpViewState extends State<SftpView> {
                     SizedBox(width: pathGap),
                     Expanded(child: path),
                     SizedBox(width: pathGap),
+                    if (widget.siblingSessions.length > 1 ||
+                        _selectedFiles.isNotEmpty)
+                      transfer,
                     refresh,
                     if (widget.workspaceActions != null)
                       widget.workspaceActions!,
@@ -1941,6 +2030,9 @@ class _SftpViewState extends State<SftpView> {
                 const SizedBox(width: SalpTokens.space2),
                 Expanded(child: path),
                 const SizedBox(width: SalpTokens.space2),
+                if (widget.siblingSessions.length > 1 ||
+                    _selectedFiles.isNotEmpty)
+                  transfer,
                 refresh,
                 const SizedBox(width: SalpTokens.space1),
                 _toolbarAction(
@@ -1980,6 +2072,16 @@ class _SftpViewState extends State<SftpView> {
     icon: const Icon(Icons.tune, size: 20),
     onSelected: (action) {
       switch (action) {
+        case 'trash':
+          act(() async {
+            final trash = sftpTrashFor(session);
+            await showDialog<void>(
+              context: context,
+              builder: (_) => SftpTrashDialog(trash: trash, session: session),
+            );
+            trash.check();
+            await session.list(session.path);
+          });
         case 'mkdir':
           createDirectory?.call();
         case 'upload':
@@ -2070,6 +2172,11 @@ class _SftpViewState extends State<SftpView> {
           child: Text(context.l10n.filesForward),
         ),
       ],
+      PopupMenuItem(
+        value: 'trash',
+        enabled: _canAct,
+        child: Text(context.l10n.filesTrash),
+      ),
       PopupMenuItem(
         value: 'home',
         enabled: _canBrowse,
@@ -2553,11 +2660,24 @@ class _SftpViewState extends State<SftpView> {
                           await session.rename(entry, name);
                         }
                       }
+                      if (action == 'trash' && context.mounted) {
+                        final trash = sftpTrashFor(session);
+                        if (await confirmDialog(
+                          context,
+                          context.l10n.filesTrashConfirm,
+                          label,
+                        )) {
+                          if (!mounted) return;
+                          check();
+                          await trash.trash(entry);
+                          await session.list(session.path);
+                        }
+                      }
                       if (action == 'delete' &&
                           context.mounted &&
                           await confirmDialog(
                             context,
-                            context.l10n.filesDeleteConfirmTitle,
+                            context.l10n.filesDeletePermanently,
                             label,
                           )) {
                         if (!mounted) return;
@@ -2573,7 +2693,14 @@ class _SftpViewState extends State<SftpView> {
                       if (canDownloadEntry(entry))
                         PopupMenuItem(
                           value: 'preview',
-                          child: Text(context.l10n.filesTextPreview),
+                          child: Text(
+                            mediaPreviewKind(
+                                      remoteLabel(entry.filenameBytes),
+                                    ) !=
+                                    null
+                                ? context.l10n.mediaPreviewOpen
+                                : context.l10n.filesEditorOpen,
+                          ),
                         ),
                       if (canDownloadEntry(entry))
                         PopupMenuItem(
@@ -2585,8 +2712,12 @@ class _SftpViewState extends State<SftpView> {
                         child: Text(context.l10n.filesRename),
                       ),
                       PopupMenuItem(
+                        value: 'trash',
+                        child: Text(context.l10n.filesMoveToTrash),
+                      ),
+                      PopupMenuItem(
                         value: 'delete',
-                        child: Text(context.l10n.filesDelete),
+                        child: Text(context.l10n.filesDeletePermanently),
                       ),
                     ],
                   ),

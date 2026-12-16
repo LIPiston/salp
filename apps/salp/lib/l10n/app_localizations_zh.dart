@@ -5647,4 +5647,834 @@ class AppLocalizationsZh extends AppLocalizations {
   String storageImportNyaDuplicateRecords(int count) {
     return '$count 个 NyaTerm 凭据记录 ID 重复，已使用第一条';
   }
+
+  @override
+  String get fleetDashboard => '仪表盘';
+
+  @override
+  String get fleetOnline => '在线';
+
+  @override
+  String get fleetIdle => '状态未知';
+
+  @override
+  String get fleetPaused => '已暂停';
+
+  @override
+  String get fleetTree => '主机树';
+
+  @override
+  String get fleetDisplay => '监控大屏';
+
+  @override
+  String get fleetLayout => '工作区布局';
+
+  @override
+  String get fleetClassic => '经典';
+
+  @override
+  String get fleetFocus => '终端优先';
+
+  @override
+  String get fleetMinimal => '极简';
+
+  @override
+  String get fleetHost => '主机优先';
+
+  @override
+  String get fleetOverview => '概览';
+
+  @override
+  String get fleetSessions => '会话';
+
+  @override
+  String get fleetNoSamples => '暂无有效采样';
+
+  @override
+  String get fleetActivity => '上次连接';
+
+  @override
+  String get fleetMetrics => '监控';
+
+  @override
+  String get fleetReset => '显示全部';
+
+  @override
+  String get fleetSaveError => '布局保存失败';
+
+  @override
+  String get fleetTools => '主机工具';
+
+  @override
+  String get fleetNext => '下一分组';
+
+  @override
+  String get fleetPrevious => '上一分组';
+
+  @override
+  String get scriptFolder => '文件夹（用 / 分隔子文件夹）';
+
+  @override
+  String get scriptNotes => '备注';
+
+  @override
+  String get scriptAllFolders => '全部文件夹';
+
+  @override
+  String get scriptUnfiled => '未分类';
+
+  @override
+  String get scriptImport => '导入 JSON';
+
+  @override
+  String get scriptExport => '导出 JSON';
+
+  @override
+  String get scriptImportInvalid => '导入失败。请检查 JSON、字段长度和仓库状态，未导入任何脚本。';
+
+  @override
+  String get scriptImported => '已导入脚本';
+
+  @override
+  String get scriptParametersRequired => '请填写所有参数后再粘贴。';
+
+  @override
+  String get scriptParametersHint =>
+      '参数名两侧各加两个花括号来定义参数。参数值按原文替换，请在脚本中按需添加 shell 引号。参数值不会保存。';
+
+  @override
+  String get scriptPreview => '粘贴预览';
+
+  @override
+  String get scriptTransferNote =>
+      '本地 JSON 包含明文脚本、文件夹和备注。可复制导出内容保存为本地文件，或在此粘贴导入。不会覆盖已有名称。';
+
+  @override
+  String get scriptDetailsInvalid =>
+      '文件夹路径最多 256 个字符，不能包含空段、点或上级路径段。备注最多 8192 个字符。';
+
+  @override
+  String get auxServerHistory => 'CPU 历史 · 最近 5 分钟';
+
+  @override
+  String get auxServerDisk => '磁盘';
+
+  @override
+  String get auxServerIo => '磁盘读写';
+
+  @override
+  String get auxServerTemperature => '温度';
+
+  @override
+  String get auxServerAlerts => '告警中心';
+
+  @override
+  String get auxServerAlertTriggered => '服务器指标已超过阈值';
+
+  @override
+  String get auxServerAlertClear => '所有指标均低于阈值';
+
+  @override
+  String get auxServerAlertThresholds => '告警阈值';
+
+  @override
+  String get auxServerAlertHistory => '近期告警';
+
+  @override
+  String get auxServerCpuThreshold => 'CPU';
+
+  @override
+  String get auxServerMemoryThreshold => '内存';
+
+  @override
+  String get auxServerTemperatureThreshold => '温度';
+
+  @override
+  String get auxServerNotify => '通知我';
+
+  @override
+  String get workspaceAddPane => '添加分屏窗格';
+
+  @override
+  String get workspaceZoomPane => '最大化窗格';
+
+  @override
+  String get workspaceRestorePanes => '还原窗格';
+
+  @override
+  String get workspaceLayouts => '工作区布局';
+
+  @override
+  String get workspaceSaveLayout => '保存当前布局';
+
+  @override
+  String get workspaceRestoreLayout => '恢复已保存布局';
+
+  @override
+  String get workspaceLayoutDisconnected => '布局已恢复 · 未连接';
+
+  @override
+  String get workspaceLayoutFailed => '无法保存或恢复工作区布局';
+
+  @override
+  String get containerTitle => '容器';
+
+  @override
+  String get containerOwnership =>
+      '使用远端账户的容器权限。若设置了 io.salp.owner，需与远端 UID 一致。';
+
+  @override
+  String get containerLogs => '日志（最近 100 行）';
+
+  @override
+  String get containerDetails => '日志 / 统计';
+
+  @override
+  String get containerRefresh => '刷新';
+
+  @override
+  String get containerEmpty => '此运行时中没有容器。';
+
+  @override
+  String get containerStart => '启动';
+
+  @override
+  String get containerStop => '停止';
+
+  @override
+  String get containerRestart => '重启';
+
+  @override
+  String get containerCancel => '取消';
+
+  @override
+  String get containerConfirm => '确认';
+
+  @override
+  String containerConfirmAction(String action, String name) {
+    return '确认$action容器 $name？';
+  }
+
+  @override
+  String containerCommandFailed(String detail) {
+    return '容器命令失败：$detail';
+  }
+
+  @override
+  String get containerMemory => '内存';
+
+  @override
+  String get containerNoSamples => '刷新详情以采集统计数据。';
+
+  @override
+  String get containerNoLogs => '暂无日志输出。';
+
+  @override
+  String get containerSamples => '最近采样（最多 30 次）';
+
+  @override
+  String get filesEditorOpen => '编辑 / 预览';
+
+  @override
+  String get filesEditorSave => '保存';
+
+  @override
+  String get filesEditorSaved => '已保存到远端';
+
+  @override
+  String get filesEditorReady => 'UTF-8 · Ctrl/⌘+S 保存';
+
+  @override
+  String get filesEditorPreview => '只读预览';
+
+  @override
+  String get filesEditorEmpty => '空文件';
+
+  @override
+  String get filesEditorUnsaved => '有未保存的更改';
+
+  @override
+  String get filesEditorDiscardPrompt => '放弃更改并关闭此文件？';
+
+  @override
+  String get filesEditorDiscard => '放弃更改';
+
+  @override
+  String get filesEditorConflict =>
+      '远端文件已更改，本地编辑已保留。重新加载会放弃本地编辑；覆盖将替换检测到的远端版本。';
+
+  @override
+  String get filesEditorReload => '重新加载远端';
+
+  @override
+  String get filesEditorOverwrite => '覆盖远端';
+
+  @override
+  String get filesEditorSaveFailed =>
+      '保存失败，本地编辑已保留。请检查连接、权限、大小限制及服务器原子重命名支持后重试。';
+
+  @override
+  String get filesEditorReloadFailed => '无法重新加载 UTF-8 文本文件，本地编辑已保留。';
+
+  @override
+  String get filesEditorUnsupported => '此文件不是支持的 UTF-8 文本或图片，请下载后使用外部应用打开。';
+
+  @override
+  String get filesEditorImageFailed => '无法解码此图片。';
+
+  @override
+  String get filesEditorRegularOnly => '仅支持编辑或预览普通文件，不跟随符号链接。';
+
+  @override
+  String get filesEditorReadChanged => '读取期间远端文件发生更改，请重新打开。';
+
+  @override
+  String get themePresetDracula => 'Dracula';
+
+  @override
+  String get themePresetNord => 'Nord';
+
+  @override
+  String get themePresetCatppuccin => 'Catppuccin';
+
+  @override
+  String get themePresetTokyoNight => 'Tokyo Night';
+
+  @override
+  String get themePresetGruvbox => 'Gruvbox';
+
+  @override
+  String get themeImport => '导入主题 JSON';
+
+  @override
+  String get themeExport => '导出主题 JSON';
+
+  @override
+  String get themeImportFailed => '无法导入主题 JSON';
+
+  @override
+  String get themeExportFailed => '无法导出主题 JSON';
+
+  @override
+  String themeCustomActive(String name) {
+    return '自定义主题：$name';
+  }
+
+  @override
+  String get hostBulkSelect => '多选主机';
+
+  @override
+  String get hostBulkSelectVisible => '选择当前可见主机';
+
+  @override
+  String hostBulkTitle(int count) {
+    return '编辑 $count 台主机';
+  }
+
+  @override
+  String get hostBulkHelp => '勾选要修改的字段。移动分组也会重新计算继承值。保存前请核对所有选中主机。';
+
+  @override
+  String get hostBulkReview => '复核变更';
+
+  @override
+  String get hostBulkReplaceTags => '替换标签（留空清除全部）';
+
+  @override
+  String get hostBulkAddTags => '添加标签';
+
+  @override
+  String get hostBulkRemoveTags => '移除标签';
+
+  @override
+  String get hostDefaultsTitle => '分组默认值';
+
+  @override
+  String get hostDefaultsGlobal => '全局默认值';
+
+  @override
+  String get hostDefaultsInherited => '继承';
+
+  @override
+  String get hostDefaultsUseInherited => '使用继承值';
+
+  @override
+  String get hostDefaultsHelp =>
+      '未勾选的字段继承父分组，再继承全局默认值。修改将同时更新使用继承值的主机，保留主机显式覆盖。';
+
+  @override
+  String get hostDefaultsInvalid => '连接默认值无效，请检查用户名、端口和协议。';
+
+  @override
+  String get hostDefaultsOverride => '主机覆盖';
+
+  @override
+  String get hostBulkChanged => '主机或默认值已变更，请关闭此表单并重新打开，复核最新值。';
+
+  @override
+  String get shortcutNextTab => '下一个标签';
+
+  @override
+  String get shortcutRecord => '录制快捷键';
+
+  @override
+  String get shortcutRecordHint => '请按快捷键，Enter 保存，Esc 取消。';
+
+  @override
+  String get shortcutConflict => '与以下操作冲突';
+
+  @override
+  String get shortcutUnsafe => '字符键须搭配修饰键。Ctrl+B 保留用于前缀模式。';
+
+  @override
+  String get shortcutCancel => '取消';
+
+  @override
+  String get shortcutSave => '保存';
+
+  @override
+  String get shortcutRestore => '恢复默认';
+
+  @override
+  String get shortcutRestoreAll => '恢复全部默认快捷键';
+
+  @override
+  String get shortcutPrefix => '前缀键模式';
+
+  @override
+  String get shortcutPrefixHint => '先按 Ctrl+B，再在 2 秒内按快捷键。Esc 取消。';
+
+  @override
+  String get shortcutPreviousTab => '上一个标签';
+
+  @override
+  String get hostExchangeTitle => '主机配置 JSON';
+
+  @override
+  String get hostExchangeScope =>
+      '仅导出连接字段、分组、标签和跳板路由，不含凭据、密钥引用、探测或偏好设置。导入将新建条目，请另行配置认证。未知字段将被拒绝。';
+
+  @override
+  String get hostExchangeOpen => '打开 JSON 文件';
+
+  @override
+  String get hostExchangeExport => '导出 JSON 文件';
+
+  @override
+  String get hostExchangeJson => '粘贴 Salp 主机 JSON';
+
+  @override
+  String get hostExchangePreview => '验证并预览';
+
+  @override
+  String get hostExchangeApply => '应用为新条目';
+
+  @override
+  String get hostExchangeInvalid =>
+      'Salp 主机 JSON 无效。请检查版本 1、必填字段、端口、分组、标签和跳板引用，并移除不支持或含密内容的字段。';
+
+  @override
+  String get hostExchangeFailed => '操作失败。请检查文件与保险库访问状态后重试。';
+
+  @override
+  String get hostExchangeExported => '主机配置已导出。';
+
+  @override
+  String get hostExchangeApplied => '新条目已保存，请在连接前配置认证。';
+
+  @override
+  String hostExchangeCount(int hosts, int groups) {
+    return '预览：$hosts 台主机，$groups 个分组';
+  }
+
+  @override
+  String hostExchangeJumps(int count) {
+    return '跳板引用：$count';
+  }
+
+  @override
+  String get filesTransferToSession => '复制到其他会话';
+
+  @override
+  String filesTransferConfirm(int count) {
+    return '将所选的 $count 个文件复制到下方会话的当前目录。源文件会保留。';
+  }
+
+  @override
+  String get filesTransferNoSessions => '请打开另一个 SFTP 会话以选择目标。';
+
+  @override
+  String get filesTransferContextChanged => '会话或目录已变更。请重新选择目标或重新打开此对话框。';
+
+  @override
+  String get filesTransferStart => '确认复制';
+
+  @override
+  String get filesTransferRegularOnly => '会话之间仅支持复制普通文件。';
+
+  @override
+  String get alertsTitle => '服务器告警';
+
+  @override
+  String get alertsIntro =>
+      '选择服务器和通知渠道后保存。阈值告警使用已有的服务器限制。历史仅保存在本机，最多保留最近 100 条。';
+
+  @override
+  String get alertsDesktop => '桌面通知';
+
+  @override
+  String get alertsDesktopHelp => '需要系统通知权限及可用的桌面通知程序。';
+
+  @override
+  String get alertsWebhook => 'Webhook';
+
+  @override
+  String get alertsWebhookHelp => '启用后将服务器名称、ID、告警内容和时间发送到你的 HTTPS 地址。';
+
+  @override
+  String get alertsWebhookUrl => 'HTTPS Webhook 地址（加密保存）';
+
+  @override
+  String get alertsInvalidWebhook => '请输入 HTTPS 地址，不得包含用户名密码或片段标识。';
+
+  @override
+  String get alertsCooldown => '每台服务器的最小通知间隔';
+
+  @override
+  String alertsSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String get alertsServers => '启用告警的服务器';
+
+  @override
+  String get alertsNoServers => '添加服务器后可启用阈值告警。';
+
+  @override
+  String get alertsHistory => '发送历史';
+
+  @override
+  String get alertsClearHistory => '清空历史';
+
+  @override
+  String get alertsEmptyHistory => '暂无告警。';
+
+  @override
+  String get alertsDisabled => '关闭';
+
+  @override
+  String get alertsPending => '发送中';
+
+  @override
+  String get alertsSent => '已发送';
+
+  @override
+  String get alertsFailed => '失败或中断';
+
+  @override
+  String get alertsSaveFailed => '保存失败。请解锁保险库并重新打开告警中心。';
+
+  @override
+  String get alertsSaved => '已保存';
+
+  @override
+  String get alertsClose => '关闭';
+
+  @override
+  String get alertsSave => '保存';
+
+  @override
+  String get auxMacroMode => '终端宏';
+
+  @override
+  String get auxMacroSnippetMode => '普通片段';
+
+  @override
+  String get auxMacroNotice => '在此本地编写。开始录制后仅记录此输入区，不会录制实时终端。播放包含编辑按键，不保存时间间隔。';
+
+  @override
+  String get auxMacroStart => '开始录制';
+
+  @override
+  String get auxMacroStop => '停止录制';
+
+  @override
+  String get auxMacroRecording => '正在录制本地输入';
+
+  @override
+  String get auxMacroIdle => '录制已停止';
+
+  @override
+  String get auxMacroComposer => '本地宏输入区';
+
+  @override
+  String get auxMacroAdd => '追加文本';
+
+  @override
+  String get auxMacroClear => '清空宏';
+
+  @override
+  String get auxMacroPreview => '宏输入预览';
+
+  @override
+  String get auxMacroEmpty => '尚未编写宏输入';
+
+  @override
+  String get auxMacroPlay => '预览播放…';
+
+  @override
+  String get auxMacroConfirmTitle => '确认播放终端宏';
+
+  @override
+  String get auxMacroConfirmNote =>
+      '将向当前会话发送以下输入（包含编辑按键）。回车可能执行命令。确认前请检查终端光标和提示符。不会自动追加回车。';
+
+  @override
+  String get auxMacroConfirm => '发送宏';
+
+  @override
+  String get auxMacroLimit => '宏输入最多 64 KiB。请停止录制，清空或缩短内容。';
+
+  @override
+  String get auxMacroEnter => '回车';
+
+  @override
+  String get auxMacroTab => '制表符';
+
+  @override
+  String get auxMacroBackspace => '退格';
+
+  @override
+  String get auxMacroLeft => '左移';
+
+  @override
+  String get auxMacroRight => '右移';
+
+  @override
+  String get remoteFilesTitle => '远程文件';
+
+  @override
+  String get remoteFilesConnectHint =>
+      '独立于终端会话浏览 FTP、WebDAV 或 SMB。FTP/WebDAV 需要 curl，SMB 需要 POSIX 系统上的 smbclient。凭据仅用于本次连接。';
+
+  @override
+  String get remoteFilesProtocol => '协议';
+
+  @override
+  String get remoteFilesEndpoint => '服务器 URL（不含凭据）';
+
+  @override
+  String get remoteFilesUsername => '用户名';
+
+  @override
+  String get remoteFilesPassword => '密码';
+
+  @override
+  String get remoteFilesConnect => '连接';
+
+  @override
+  String get remoteFilesDisconnect => '断开连接';
+
+  @override
+  String get remoteFilesUp => '上级目录';
+
+  @override
+  String get remoteFilesRefresh => '刷新';
+
+  @override
+  String get remoteFilesUpload => '上传';
+
+  @override
+  String get remoteFilesDownload => '下载';
+
+  @override
+  String get remoteFilesNewFolder => '新建文件夹';
+
+  @override
+  String get remoteFilesRename => '重命名';
+
+  @override
+  String get remoteFilesDelete => '删除';
+
+  @override
+  String get remoteFilesCancel => '取消';
+
+  @override
+  String get remoteFilesConfirm => '确认';
+
+  @override
+  String get remoteFilesName => '名称';
+
+  @override
+  String get remoteFilesEmpty => '此文件夹为空。';
+
+  @override
+  String get remoteFilesFolder => '文件夹';
+
+  @override
+  String get remoteFilesFile => '文件';
+
+  @override
+  String get remoteFilesOpen => '打开文件夹';
+
+  @override
+  String get remoteFilesInvalidConnection =>
+      '请输入有效服务器 URL，不得包含凭据、查询或片段。SMB 需要共享名并使用默认端口。用户名不得含冒号，凭据不得含控制字符。';
+
+  @override
+  String get remoteFilesInvalidName => '名称不得为空或包含路径分隔符、双引号、分号、通配符或控制字符。';
+
+  @override
+  String get remoteFilesInvalidListing => '服务器未返回支持的目录列表（FTP 需要 MLSD）。';
+
+  @override
+  String get remoteFilesNameExists => '此文件夹中已存在同名项目。';
+
+  @override
+  String get remoteFilesOperationFailed => '操作失败。请检查连接、权限和本地文件后重试。';
+
+  @override
+  String get remoteFilesPartialDelete => '部分项目未能删除。请刷新文件夹后重试。';
+
+  @override
+  String remoteFilesBytes(int size) {
+    return '$size 字节';
+  }
+
+  @override
+  String remoteFilesTransferred(String name) {
+    return '传输完成：$name';
+  }
+
+  @override
+  String remoteFilesDeletePrompt(String name) {
+    return '从远程服务器删除“$name”？WebDAV 可能同时删除文件夹内所有内容；FTP 和 SMB 仅删除空文件夹。此操作无法撤销。';
+  }
+
+  @override
+  String remoteFilesUploadPrompt(String name) {
+    return '上传“$name”？远程同名文件可能被覆盖。';
+  }
+
+  @override
+  String remoteFilesOverwritePrompt(String name) {
+    return '替换已有本地文件“$name”？';
+  }
+
+  @override
+  String remoteFilesToolMissing(String tool) {
+    return '无法运行 $tool。请在本机安装此客户端并确保其位于 PATH 中。';
+  }
+
+  @override
+  String remoteFilesCommandFailed(String tool, int code) {
+    return '$tool 执行失败（退出码 $code）。请检查身份验证、权限和服务器支持情况。';
+  }
+
+  @override
+  String get filesTrash => '当前目录回收站';
+
+  @override
+  String get filesMoveToTrash => '移到回收站';
+
+  @override
+  String get filesTrashConfirm => '将此项目移到可恢复的回收站？';
+
+  @override
+  String get filesTrashHint =>
+      '项目保存在此远端目录的 .salp-trash 中，可恢复到此处或另取名称。服务器必须支持移动；失败时不会删除源项目。';
+
+  @override
+  String get filesTrashEmpty => '此目录的回收站为空。';
+
+  @override
+  String get filesTrashRestore => '恢复';
+
+  @override
+  String get filesTrashRestoreAs => '恢复为…';
+
+  @override
+  String get filesTrashConflict => '该名称已存在，请使用“恢复为…”选择其他名称。';
+
+  @override
+  String get filesTrashUnsafe => '回收站必须使用私有目录且不能是符号链接。回收站目录本身不能移入回收站。';
+
+  @override
+  String get filesTrashFailed => '回收站操作失败。请刷新以确认远端状态；未尝试永久删除。';
+
+  @override
+  String get filesDeletePermanently => '永久删除';
+
+  @override
+  String get mediaPreviewEmpty => '文件为空。';
+
+  @override
+  String get mediaPreviewTooLarge => '媒体预览上限为 32 MiB。请使用本地应用打开更大的文件。';
+
+  @override
+  String get mediaPreviewUnsupported => '此文件类型不支持媒体预览。';
+
+  @override
+  String get mediaPreviewUnavailable =>
+      '预览工具不可用。Linux 的 PDF 预览需要 /usr/bin/pdftoppm，音视频需要 /usr/bin/ffplay；macOS 使用快速查看。其他平台暂不支持此预览。';
+
+  @override
+  String get mediaPreviewFailed => '无法预览此文件或页面。文件格式可能无效，或 PDF 页面不存在。';
+
+  @override
+  String get mediaPreviewLoading => '正在准备预览';
+
+  @override
+  String get mediaPreviewNativeHint =>
+      '在原生窗口中打开预览，音频通过系统输出播放。关闭此对话框将停止播放并删除临时文件。';
+
+  @override
+  String get mediaPreviewPrevious => '上一页';
+
+  @override
+  String get mediaPreviewNext => '下一页';
+
+  @override
+  String mediaPreviewPage(int page) {
+    return '第 $page 页';
+  }
+
+  @override
+  String get mediaPreviewStop => '停止';
+
+  @override
+  String get mediaPreviewOpen => '打开预览';
+
+  @override
+  String get taskCenterTitle => '任务中心';
+
+  @override
+  String get taskCenterSearch => '按文件或会话筛选';
+
+  @override
+  String get taskCenterAll => '全部';
+
+  @override
+  String get taskCenterEmpty => '打开的会话中暂无传输任务。';
+
+  @override
+  String get taskCenterNoMatches => '没有符合筛选条件的传输任务。';
+
+  @override
+  String get taskCenterActiveProgress => '进行中的传输';
+
+  @override
+  String get taskCenterJump => '跳转到会话';
+
+  @override
+  String get taskCenterCancelling => '正在取消…';
+
+  @override
+  String get taskCenterCancelTitle => '取消传输？';
+
+  @override
+  String taskCenterCancelBody(String name, String session) {
+    return '取消会话“$session”中的“$name”传输？';
+  }
 }

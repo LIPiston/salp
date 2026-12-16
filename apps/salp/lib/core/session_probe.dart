@@ -67,7 +67,11 @@ class DockerContainer {
 }
 
 const String kProbeMetricsCommand =
-    'uname -s; cat /proc/stat /proc/meminfo /proc/net/dev /proc/uptime';
+    "uname -s; cat /proc/stat /proc/meminfo /proc/net/dev /proc/uptime; "
+    "df -Pk / 2>/dev/null | awk 'NR==2 {printf \"SALP_DISK %.0f %.0f\\n\", \$2*1024, \$4*1024}'; "
+    "ls -1 /sys/block 2>/dev/null | awk 'FILENAME==ARGV[1] {d[\$1]=1;next} (\$3 in d) && \$3 !~ /^(dm-|md|loop|ram)/ {n++;r+=\$6*512; w+=\$10*512} END {if (n) printf \"SALP_IO %.0f %.0f\\n\",r,w}' /dev/stdin /proc/diskstats 2>/dev/null; "
+    "nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -1 | awk '{print \"SALP_GPU\",\$1}'; "
+    "for f in /sys/class/thermal/thermal_zone*/temp; do if [ -r \$f ]; then awk 'NR==1 {printf \"SALP_TEMP %.1f\\n\", \$1/1000}' \$f; break; fi; done";
 const String kProbeProcessCommand = 'ps -eo pid,pcpu,pmem,rss,comm,args';
 const String kProbeDockerCommand = "docker ps --no-trunc --format '{{json .}}'";
 
@@ -218,6 +222,7 @@ class SessionProbeController extends ChangeNotifier {
 
   ServerSample? _previous;
   ServerMetrics? metrics;
+  final List<ServerMetrics> history = <ServerMetrics>[];
   SessionProbePhase _phase = SessionProbePhase.waiting;
   Object? _statusOverride;
   bool running = false;
@@ -296,6 +301,7 @@ class SessionProbeController extends ChangeNotifier {
     _timer = null;
     _previous = null;
     metrics = null;
+    history.clear();
     running = true;
     _setPhase(SessionProbePhase.sampling);
     _notify();
@@ -327,6 +333,10 @@ class SessionProbeController extends ChangeNotifier {
       final previous = _previous;
       if (previous != null) {
         metrics = ServerMetrics.between(previous, sample);
+        if (metrics != null) {
+          history.add(metrics!);
+          if (history.length > 60) history.removeAt(0);
+        }
       }
       _previous = sample;
       _setPhase(
@@ -365,8 +375,11 @@ class SessionProbeController extends ChangeNotifier {
     _timer?.cancel();
     _timer = null;
     _previous = null;
-    final next = message ?? LocalizedException((l10n) => l10n.transportProbePaused);
-    if (running || _phase != SessionProbePhase.paused || _statusOverride != next) {
+    final next =
+        message ?? LocalizedException((l10n) => l10n.transportProbePaused);
+    if (running ||
+        _phase != SessionProbePhase.paused ||
+        _statusOverride != next) {
       running = false;
       _phase = SessionProbePhase.paused;
       _statusOverride = next;

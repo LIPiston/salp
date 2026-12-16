@@ -1,3 +1,5 @@
+import 'media_preview.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -14,8 +16,11 @@ import 'android_documents.dart';
 import '../l10n/localization.dart';
 import 'local_browser.dart';
 import 'sftp_browser_state.dart';
+import 'sftp_editor.dart';
 
 import 'package:flutter/services.dart';
+
+part 'sftp_session_transfer.dart';
 
 enum ConflictChoice { skip, keepBoth }
 
@@ -446,7 +451,20 @@ class SftpSession extends ChangeNotifier {
     await list(Uint8List.fromList(slash <= 0 ? [47] : path.sublist(0, slash)));
   }
 
-  Future<Uint8List> preview(SftpName entry) async {
+  SftpEditorFile editorFile(SftpName entry) {
+    final check = captureAction();
+    if (entry.attr.mode?.type != SftpFileType.regularFile) {
+      throw LocalizedStateError((l) => l.filesEditorRegularOnly);
+    }
+    return SftpEditorFile(
+      client!,
+      remoteChild(path, entry.filenameBytes),
+      check,
+    );
+  }
+
+  Future<Uint8List> preview(SftpName entry, {bool media = false}) async {
+    final limit = media ? mediaPreviewMaxBytes : 1048576;
     final check = captureAction();
     if (entry.attr.isSymbolicLink) {
       throw LocalizedStateError((l10n) => l10n.filesErrorPreviewSymlink);
@@ -454,13 +472,19 @@ class SftpSession extends ChangeNotifier {
     final file = await client!.open(remoteChild(path, entry.filenameBytes));
     try {
       check();
-      if (((await file.stat()).size ?? 0) > 1048576) {
-        throw LocalizedStateError((l10n) => l10n.filesErrorPreviewLimit);
+      if (((await file.stat()).size ?? 0) > limit) {
+        throw LocalizedStateError(
+          (l10n) =>
+              media ? l10n.mediaPreviewTooLarge : l10n.filesErrorPreviewLimit,
+        );
       }
       check();
-      final bytes = await file.readBytes(length: 1048577);
-      if (bytes.length > 1048576) {
-        throw LocalizedStateError((l10n) => l10n.filesErrorPreviewLimit);
+      final bytes = await file.readBytes(length: limit + 1);
+      if (bytes.length > limit) {
+        throw LocalizedStateError(
+          (l10n) =>
+              media ? l10n.mediaPreviewTooLarge : l10n.filesErrorPreviewLimit,
+        );
       }
       check();
       return bytes;
@@ -497,6 +521,8 @@ class SftpSession extends ChangeNotifier {
     check();
     await list(path);
   }
+
+  void _notifyTransferProgress() => notifyListeners();
 
   void enqueue(TransferJob job) {
     _guardDirectory();

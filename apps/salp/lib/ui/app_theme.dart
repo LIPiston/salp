@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
 
 import '../core/appearance.dart';
+import '../core/custom_theme.dart';
 
 /// Flat workbench surfaces, typography and control geometry.
 abstract final class SalpTokens {
@@ -41,6 +42,10 @@ abstract final class SalpTokens {
 
   /// Selected rows use a low-opacity primary container so text stays readable.
   static const double selectionAlpha = 0.35;
+
+  // xterm blends selection over glyphs as well as the background. A lighter
+  // overlay keeps Nord and Gruvbox selected text above 4.5:1 contrast.
+  static const double terminalSelectionAlpha = 0.30;
 
   // Carbon surfaces and the active workspace accent.
   static const Color seed = Color(0xfff59145);
@@ -117,6 +122,62 @@ class SalpPalette {
   /// Continuous workbench tab-strip backdrop.
   final Color tabStrip;
 
+  static SalpPalette forAppearance(
+    AppearanceSettings appearance, {
+    Brightness brightness = Brightness.dark,
+  }) {
+    final custom = appearance.customTheme;
+    if (custom == null) {
+      return forPreset(appearance.preset, brightness: brightness);
+    }
+    final colors = brightness == Brightness.dark ? custom.dark : custom.light;
+    return SalpPalette(
+      seed: Color(colors['seed']!),
+      background: Color(colors['background']!),
+      surface: Color(colors['surface']!),
+      surfaceRaised: Color(colors['surfaceRaised']!),
+      surfaceHigh: Color(colors['surfaceHigh']!),
+      surfaceHighest: Color(colors['surfaceHighest']!),
+      separator: Color(colors['separator']!),
+      outline: Color(colors['outline']!),
+      text: Color(colors['text']!),
+      textSecondary: Color(colors['textSecondary']!),
+      textTertiary: Color(colors['textTertiary']!),
+      accent: Color(colors['accent']!),
+      onAccent: Color(colors['onAccent']!),
+      accentContainer: Color(colors['accentContainer']!),
+      onAccentContainer: Color(colors['onAccentContainer']!),
+      focus: Color(colors['focus']!),
+      tabStrip: Color(colors['tabStrip']!),
+    );
+  }
+
+  Map<String, int> toColors() => {
+    'seed': seed.toARGB32(),
+    'background': background.toARGB32(),
+    'surface': surface.toARGB32(),
+    'surfaceRaised': surfaceRaised.toARGB32(),
+    'surfaceHigh': surfaceHigh.toARGB32(),
+    'surfaceHighest': surfaceHighest.toARGB32(),
+    'separator': separator.toARGB32(),
+    'outline': outline.toARGB32(),
+    'text': text.toARGB32(),
+    'textSecondary': textSecondary.toARGB32(),
+    'textTertiary': textTertiary.toARGB32(),
+    'accent': accent.toARGB32(),
+    'onAccent': onAccent.toARGB32(),
+    'accentContainer': accentContainer.toARGB32(),
+    'onAccentContainer': onAccentContainer.toARGB32(),
+    'focus': focus.toARGB32(),
+    'tabStrip': tabStrip.toARGB32(),
+  };
+
+  static CustomTheme exportTheme(AppearanceSettings appearance) => CustomTheme(
+    name: appearance.customTheme?.name ?? appearance.preset.id,
+    dark: forAppearance(appearance).toColors(),
+    light: forAppearance(appearance, brightness: Brightness.light).toColors(),
+  );
+
   static SalpPalette forPreset(
     AppearancePreset preset, {
     Brightness brightness = Brightness.dark,
@@ -127,6 +188,11 @@ class SalpPalette {
       AppearancePreset.termiusBlueGray => termiusBlueGray,
       AppearancePreset.nocturneAmber => nocturneAmber,
       AppearancePreset.slateAzure => slateAzure,
+      AppearancePreset.dracula => dracula,
+      AppearancePreset.nord => nord,
+      AppearancePreset.catppuccin => catppuccin,
+      AppearancePreset.tokyoNight => tokyoNight,
+      AppearancePreset.gruvbox => gruvbox,
     };
     if (brightness == Brightness.dark) return dark;
     if (preset == AppearancePreset.carbonOrange) {
@@ -278,6 +344,102 @@ class SalpPalette {
     focus: Color(0xffffe4a0),
     tabStrip: Color(0xff171511),
   );
+
+  static const dracula = SalpPalette(
+    seed: Color(0xffbd93f9),
+    background: Color(0xff282a36),
+    surface: Color(0xff30323f),
+    surfaceRaised: Color(0xff383a48),
+    surfaceHigh: Color(0xff44475a),
+    surfaceHighest: Color(0xff505267),
+    separator: Color(0xff6272a4),
+    outline: Color(0xffbdc0d0),
+    text: Color(0xfff8f8f2),
+    textSecondary: Color(0xffc6c7d1),
+    textTertiary: Color(0xffa9abb9),
+    accent: Color(0xffbd93f9),
+    onAccent: Color(0xff282a36),
+    accentContainer: Color(0xff55466f),
+    onAccentContainer: Color(0xffeadcff),
+    focus: Color(0xffff79c6),
+    tabStrip: Color(0xff21222c),
+  );
+  static const nord = SalpPalette(
+    seed: Color(0xff88c0d0),
+    background: Color(0xff2e3440),
+    surface: Color(0xff353c49),
+    surfaceRaised: Color(0xff3b4252),
+    surfaceHigh: Color(0xff434c5e),
+    surfaceHighest: Color(0xff4c566a),
+    separator: Color(0xff616e85),
+    outline: Color(0xffaeb9ca),
+    text: Color(0xffeceff4),
+    textSecondary: Color(0xffd8dee9),
+    textTertiary: Color(0xffb8c2d3),
+    accent: Color(0xff88c0d0),
+    onAccent: Color(0xff263238),
+    accentContainer: Color(0xff3c5964),
+    onAccentContainer: Color(0xffd8f4fb),
+    focus: Color(0xff8fbcbb),
+    tabStrip: Color(0xff272d38),
+  );
+  static const catppuccin = SalpPalette(
+    seed: Color(0xffcba6f7),
+    background: Color(0xff1e1e2e),
+    surface: Color(0xff242436),
+    surfaceRaised: Color(0xff313244),
+    surfaceHigh: Color(0xff45475a),
+    surfaceHighest: Color(0xff585b70),
+    separator: Color(0xff6c7086),
+    outline: Color(0xffa6adc8),
+    text: Color(0xffcdd6f4),
+    textSecondary: Color(0xffbac2de),
+    textTertiary: Color(0xffa6adc8),
+    accent: Color(0xffcba6f7),
+    onAccent: Color(0xff1e1e2e),
+    accentContainer: Color(0xff514568),
+    onAccentContainer: Color(0xfff1e5ff),
+    focus: Color(0xfff5c2e7),
+    tabStrip: Color(0xff181825),
+  );
+  static const tokyoNight = SalpPalette(
+    seed: Color(0xff7aa2f7),
+    background: Color(0xff1a1b26),
+    surface: Color(0xff20212e),
+    surfaceRaised: Color(0xff24283b),
+    surfaceHigh: Color(0xff292e42),
+    surfaceHighest: Color(0xff363b54),
+    separator: Color(0xff414868),
+    outline: Color(0xffa9b1d6),
+    text: Color(0xffc0caf5),
+    textSecondary: Color(0xffa9b1d6),
+    textTertiary: Color(0xff9aa5ce),
+    accent: Color(0xff7aa2f7),
+    onAccent: Color(0xff16161e),
+    accentContainer: Color(0xff344574),
+    onAccentContainer: Color(0xffdce5ff),
+    focus: Color(0xffbb9af7),
+    tabStrip: Color(0xff16161e),
+  );
+  static const gruvbox = SalpPalette(
+    seed: Color(0xfffabd2f),
+    background: Color(0xff282828),
+    surface: Color(0xff32302f),
+    surfaceRaised: Color(0xff3c3836),
+    surfaceHigh: Color(0xff504945),
+    surfaceHighest: Color(0xff665c54),
+    separator: Color(0xff7c6f64),
+    outline: Color(0xffbdae93),
+    text: Color(0xffebdbb2),
+    textSecondary: Color(0xffd5c4a1),
+    textTertiary: Color(0xffbdae93),
+    accent: Color(0xfffabd2f),
+    onAccent: Color(0xff282828),
+    accentContainer: Color(0xff66501f),
+    onAccentContainer: Color(0xffffe6a6),
+    focus: Color(0xfffe8019),
+    tabStrip: Color(0xff1d2021),
+  );
 }
 
 TextTheme _buildTextTheme(AppearanceSettings appearance) {
@@ -344,13 +506,18 @@ TerminalStyle salpTerminalStyle(AppearanceSettings appearance) => TerminalStyle(
   fontFamilyFallback: _monoFontFallback,
 );
 
-TerminalTheme salpTerminalTheme(AppearanceSettings appearance) {
-  final palette = SalpPalette.forPreset(appearance.preset);
+TerminalTheme salpTerminalTheme(
+  AppearanceSettings appearance, {
+  Brightness brightness = Brightness.dark,
+}) {
+  final palette = SalpPalette.forAppearance(appearance, brightness: brightness);
   const ansi = TerminalThemes.defaultTheme;
   return TerminalTheme(
     cursor: palette.accent,
     // xterm paints this over glyphs too; keep the highlight translucent.
-    selection: palette.accent.withValues(alpha: SalpTokens.selectionAlpha),
+    selection: palette.accent.withValues(
+      alpha: SalpTokens.terminalSelectionAlpha,
+    ),
     foreground: palette.text,
     background: appearance.background.applies(true)
         ? const Color(0x00000000)
@@ -388,10 +555,7 @@ ThemeData salpTheme({
   Brightness brightness = Brightness.dark,
   AppearanceSettings appearance = const AppearanceSettings(),
 }) {
-  final palette = SalpPalette.forPreset(
-    appearance.preset,
-    brightness: brightness,
-  );
+  final palette = SalpPalette.forAppearance(appearance, brightness: brightness);
   final textTheme = _buildTextTheme(appearance);
   final colors =
       ColorScheme.fromSeed(

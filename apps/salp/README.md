@@ -1,5 +1,18 @@
 # salp · Flutter/Dart
 
+## 工作台和仪表盘
+
+使用标签栏中的仪表盘查看主机树、最近连接、会话和资源采样，也可进入分组轮播大屏。未启用采样、尚无数据的主机会显示状态未知。窗口较窄时可从仪表盘标题旁打开主机树，横向滚动标签栏可找到工作区菜单。
+
+工作区菜单提供经典、主机优先、专注和极简布局。多层分屏可放大单个窗格，也可保存并手动恢复布局。恢复时连接保持断开。设置页可切换 Nord、Dracula、Gruvbox、Tokyo Night、Catppuccin 等配色。
+
+- 主机库支持全局和分组默认值，主机可逐项继承或覆盖协议、端口和用户名。批量移动、调整标签和 JSON 导入都可以先预览。主机配置导出不包含密码和私钥。
+- 脚本库支持分组、说明、参数、导入和导出。终端片段里的宏只录制专用编辑框的输入。回放前可查看编辑键与回车，确认后发送给当前会话。
+- SSH 会话的状态面板提供历史曲线、磁盘读写、温度和 NVIDIA GPU 使用率，具体取决于远端可用指标。阈值告警依赖可见面板的采样。告警中心可配置主机、桌面通知、Webhook 和冷却时间。容器页使用远端账户已有的 Docker 或 Podman 权限查看日志、统计和控制启停。已有 `io.salp.owner` 标签时还会核对远端 UID。
+- SFTP 支持文本编辑、冲突检查、回收站和跨会话传输。文本编辑上限为 1 MiB，保存需要服务器支持原子替换。任务中心汇总打开的 SFTP 队列，可跳转和取消任务。
+- 本地与 SFTP 的 PDF、音视频预览上限为 32 MiB。Linux 使用 `pdftoppm` 和 `ffplay`，macOS 使用 Quick Look。远程文件窗口通过 `curl` 访问 FTP 和 WebDAV，通过 POSIX 系统上的 `smbclient` 访问 SMB。
+
+
 正式重建入口为此目录，目标是 Linux、Windows、Android。旧 Rust 源码保留作历史参考，不参与这里的构建。当前仍在开发，平台编译、真实协议测试和设备运行是不同层级的证据；完整状态见 [PROGRESS](../../docs/verification/flutter-spike/PROGRESS.md)。
 
 ## 环境与运行
@@ -32,7 +45,7 @@ Linux 产物 `build/linux/x64/release/bundle/` 需要整个目录。它动态链
 
 主机菜单的“复制配置”先打开草稿，复用连接与认证信息，保存后生成独立主机；复制与编辑遵循同一敏感凭据认证设置。分组既能手动填写，也能选择已有分组。协议切换会更新默认端口，保留自定义端口；无效字段在输入框旁提示，有修改的草稿关闭前会确认。失效跳板可以移除，跳板候选仅包含 SSH／Mosh 主机。
 
-分组用 `/` 表示层级，例如 `生产/Web/API`。主机库展示子分组入口与包含下级主机的总数，点击父组同时查看直属及所有下级主机，使用面包屑返回上级或“全部分组”返回全库。可从空保险库或任意有效路径创建空分组；当前分组可改名或移动到其他父组，保存时在同一加密事务中更新其所有子分组及后代主机路径，不会改动相邻前缀分组或主机凭据。名称区分大小写，按完整路径段匹配，禁止空段、首尾空格、`.`、`..` 和控制字符；编辑器可选择已有或空分组。已有 `Host.group` 字符串继续原样读写；新建的独立分组路径作为可选保险库字段加密保存并纳入同步，旧版缺少此字段时按空分组清单读取，无需迁移。含空路径段、首尾空格段、`.` 或 `..` 的旧标签仍作为完整字面名称显示，不自动改名，也不显示不可用的路径编辑入口。空字符串仍代表“未分组”，与可保存的空分组不同。当前不支持删除分组、一次选择多个不相关分组批量改名或协议／凭据继承。回归入口：`flutter test test/host_group_management_test.dart test/host_groups_test.dart test/host_overview_test.dart test/host_editor_test.dart`；Linux 原生入口：`flutter test -d linux integration_test/host_groups_visual_test.dart integration_test/host_tags_visual_test.dart`。原生流程覆盖本机同步记录应用，不替代远端 WebDAV 传输验证。
+分组用 `/` 表示层级，例如 `生产/Web/API`。主机库展示子分组入口与包含下级主机的总数，点击父组同时查看直属及所有下级主机，使用面包屑返回上级或“全部分组”返回全库。可从空保险库或任意有效路径创建空分组；当前分组可改名或移动到其他父组，保存时在同一加密事务中更新其所有子分组及后代主机路径，不会改动相邻前缀分组或主机凭据。名称区分大小写，按完整路径段匹配，禁止空段、首尾空格、`.`、`..` 和控制字符；编辑器可选择已有或空分组。已有 `Host.group` 字符串继续原样读写；新建的独立分组路径作为可选保险库字段加密保存并纳入同步，旧版缺少此字段时按空分组清单读取，无需迁移。含空路径段、首尾空格段、`.` 或 `..` 的旧标签仍作为完整字面名称显示，不自动改名，也不显示不可用的路径编辑入口。空字符串仍代表“未分组”，与可保存的空分组不同。当前不支持删除分组、一次选择多个不相关分组批量改名或凭据继承。回归入口：`flutter test test/host_group_management_test.dart test/host_groups_test.dart test/host_overview_test.dart test/host_editor_test.dart`；Linux 原生入口：`flutter test -d linux integration_test/host_groups_visual_test.dart integration_test/host_tags_visual_test.dart`。原生流程覆盖本机同步记录应用，不替代远端 WebDAV 传输验证。
 
 主机可添加跨分组标签（编辑器中用中英文逗号分隔，或选择已有标签）。标签去除首尾空格、忽略大小写重复，每台主机最多20个、每个40个Unicode码点；旧保险库没有标签时按空列表读取。主机卡片和详情展示标签，搜索、快速切换及SFTP主机选择均可按标签定位。标签筛选支持多选且同时匹配，可与分组和搜索叠加；“清除筛选”清除标签和搜索并保留当前分组，“全部分组”只改变浏览范围并保留标签与搜索。窄窗口横向滚动标签行，不会因筛选建立连接。标签随主机配置加密保存、备份和同步，复制主机时保留。标签原生检查入口：`flutter test -d linux integration_test/host_tags_visual_test.dart`；只验证本机同步记录应用与重载，不替代远端WebDAV传输验证。
 
@@ -60,11 +73,11 @@ SFTP 断线后保留原目录快照，在当前标签点击“重新连接”可
 
 ## 工作台重整
 
-“主机库”和“主页”固定在全宽标签条前端且不可关闭，启动进入主机库；两个分屏会话共用一个标签。资源导航只在主机库显示，终端、SFTP 和设置不占用这列空间。主机库包含主机、密钥引用、已保存和运行中的端口转发、脚本、本机已知主机和加密日志；导入在主机页，本地终端与串口在主页。设置保留自己的分类栏和搜索，MCP 服务与客户端管理位于设置。主机编辑草稿跨标签和宽窄布局保持，取消或更换脏草稿前确认。
+“主机库”和“主页”固定在全宽标签条前端且不可关闭，启动进入主机库；同一分屏组共用一个标签。经典布局的资源导航只在主机库显示，终端、SFTP 和设置不占用这列空间。主机库包含主机、密钥引用、已保存和运行中的端口转发、脚本、本机已知主机和加密日志；导入在主机页，本地终端与串口在主页。设置保留自己的分类栏和搜索，MCP 服务与客户端管理位于设置。主机编辑草稿跨标签和宽窄布局保持，取消或更换脏草稿前确认。
 
 保留“Termius 蓝灰”预设，已有保险库的主题、字体和背景不覆盖。完整范围见 [Termius × Material 3 实施设计](../../docs/ryugi/specs/2026-11-30-termius-ui-design.md)。
 
-“设置 → 外观 → 界面主题”支持浅色、深色和跟随系统，五套预设提供对应明暗界面配色，新建保险库默认使用炭黑橙。模式保存在本机加密保险库，不参加同步；旧配置继续使用深色。切换即时生效并保留工作区和已连接会话，终端保持独立深色预设及 ANSI 色。回归入口为 `flutter test test/theme_mode_test.dart test/appearance_theme_test.dart test/appearance_repository_test.dart`；Linux 原生入口为 `dbus-run-session -- python3 tool/verify_terminal_input.py integration_test/theme_mode_visual_test.dart`。系统亮度验证使用测试接口注入，尚未驱动真实桌面系统设置。
+“设置 → 外观 → 界面主题”支持浅色、深色和跟随系统，内置预设提供对应明暗界面配色，可导入和导出 JSON 配色，新建保险库默认使用炭黑橙。模式保存在本机加密保险库，不参加同步；旧配置继续使用深色。切换即时生效并保留工作区和已连接会话，终端保持独立深色预设及 ANSI 色。回归入口为 `flutter test test/theme_mode_test.dart test/appearance_theme_test.dart test/appearance_repository_test.dart`；Linux 原生入口为 `dbus-run-session -- python3 tool/verify_terminal_input.py integration_test/theme_mode_visual_test.dart`。系统亮度验证使用测试接口注入，尚未驱动真实桌面系统设置。
 
 界面提供中文和英文，默认跟随系统语言（其他语言回退英文）；可在“设置 → 外观”手动选择。语言偏好仅保存在本机，切换语言保留已连接会话和未保存草稿。用户数据、终端及远端原始输出保持原样。
 
@@ -74,7 +87,7 @@ SFTP 断线后保留原目录快照，在当前标签点击“重新连接”可
 
 完整行为、批注处理、测试与平台边界见[工作台重整交接](../../docs/handoff/2026-11-27-workspace-refresh.md)。Linux隔离原生验证入口：`python3 tool/verify_workspace_refresh.py`。
 
-“设置 → 快捷键”集中列出当前实现的工作区、终端、文件页、主机页和命令面板键位，可按操作、按键、平台及生效界面搜索/筛选。PC 与 Apple 键位分开展示；只列出程序实际注册的快捷键，不代表可重映射。终端和文字输入框保留自身按键规则，普通 `Ctrl+A/C/V` 不被工作区拦截。回归入口为 `flutter test test/settings_shortcuts_test.dart test/terminal_input_test.dart test/terminal_search_test.dart test/sftp_keyboard_test.dart`；真实 Linux 设置与终端键盘流程为 `flutter test -d linux integration_test/shortcuts_visual_test.dart`。
+“设置 → 快捷键”集中列出当前实现的工作区、终端、文件页、主机页和命令面板键位，可按操作、按键、平台及生效界面搜索/筛选。PC 与 Apple 键位分开展示；可重映射的操作支持录制、冲突检测和恢复默认值。终端和文字输入框保留自身按键规则，普通 `Ctrl+A/C/V` 不被工作区拦截。回归入口为 `flutter test test/settings_shortcuts_test.dart test/terminal_input_test.dart test/terminal_search_test.dart test/sftp_keyboard_test.dart`；真实 Linux 设置与终端键盘流程为 `flutter test -d linux integration_test/shortcuts_visual_test.dart`。
 
 “设置 → 终端”提供本机 Shell History 导入与可选补全。选择 Bash 或 Zsh 历史文件后，最多读取 2 MiB、保留最近 1,000 条唯一命令；历史保存在本机加密保险库，不会读取远端 shell 文件，也不会同步。启用后在已连接终端按 `Ctrl+Space`，输入前缀并明确选择候选，只补入候选剩余部分、不发送回车。自动重连默认关闭，仅适用于曾成功连接的 SSH/Mosh，会按 2/4/8/16/30 秒退避、最多尝试 5 次；锁定或关闭会话会取消重试。SSH 与 Mosh 自动重连均已通过临时 OpenSSH 服务的真实 Linux 流程；SSH 使用 TCP gate 断线，Mosh 使用服务端协议关闭来模拟会话中断，Mosh 网络漫游仍未验证。终端仿真类型目前配置 SSH PTY；复制所选、右键粘贴、响铃和粗体亮色也可分别设置。回归入口为 `flutter test test/terminal_settings_test.dart test/shell_history_test.dart test/auto_reconnect_policy_test.dart test/terminal_input_test.dart test/workbench_test.dart`；Linux 原生设置与本地终端流程为 `dbus-run-session -- python3 tool/verify_terminal_input.py integration_test/terminal_settings_visual_test.dart`，真实 SSH/Mosh 自动重连流程为 `tool/verify_ssh.py -d linux integration_test/auto_reconnect_visual_test.dart`。两种原生流程均使用临时保险库和测试服务，不连接用户主机。
 
