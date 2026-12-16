@@ -105,7 +105,7 @@ void main() {
     expect(find.byKey(const Key('host-card-api')), findsOneWidget);
     expect(find.byKey(const Key('host-card-database')), findsNothing);
     await tap(const Key('host-clear-filters'));
-    await tap(const Key('host-card-api'));
+    await tap(const Key('host-inspect-api'));
     await tap(const Key('host-detail-edit'));
     final tags = find.byKey(const Key('host-editor-tags'));
     await tester.ensureVisible(tags);

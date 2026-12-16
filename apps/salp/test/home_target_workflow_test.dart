@@ -19,18 +19,9 @@ Future<Repository> showWorkbench(WidgetTester tester) async {
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   final repo = Repository(Directory.systemTemp, Uint8List(32));
-  await tester.pumpWidget(
-    localizedTestApp(home: Workbench(repository: repo)),
-  );
+  await tester.pumpWidget(localizedTestApp(home: Workbench(repository: repo)));
   await tester.pumpAndSettle();
   return repo;
-}
-
-Future<void> openTargetDialog(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('new-connection-button')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('new-connection-target')));
-  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -38,22 +29,29 @@ void main() {
     tester,
   ) async {
     final repo = await showWorkbench(tester);
-    await openTargetDialog(tester);
+
     await tester.enterText(
-      find.byKey(const Key('new-connection-target-field')),
+      find.byKey(const Key('host-overview-search')),
       'deploy@example.com:2200',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const Key('new-connection-target-submit')));
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
     expect(find.byType(HostEditor), findsOneWidget);
     expect(find.byKey(const Key('host-editor-save-connect')), findsOneWidget);
     expect(
-      tester.widget<TextField>(find.byKey(const Key('host-editor-name'))).controller!.text,
+      tester
+          .widget<TextField>(find.byKey(const Key('host-editor-name')))
+          .controller!
+          .text,
       'example.com',
     );
-    expect(tester.widget<TextField>(field('地址')).controller!.text, 'example.com');
+    expect(
+      tester.widget<TextField>(field('地址')).controller!.text,
+      'example.com',
+    );
     expect(tester.widget<TextField>(field('用户名')).controller!.text, 'deploy');
     expect(tester.widget<TextField>(field('端口')).controller!.text, '2200');
     expect(repo.hosts, isEmpty);
@@ -62,23 +60,21 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('ambiguous target text stays in the dialog and never opens a draft', (
+  testWidgets('ambiguous target text stays in search and never opens a draft', (
     tester,
   ) async {
     final repo = await showWorkbench(tester);
-    await openTargetDialog(tester);
+
     await tester.enterText(
-      find.byKey(const Key('new-connection-target-field')),
+      find.byKey(const Key('host-overview-search')),
       'ssh://example.com',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const Key('new-connection-target-submit')));
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
-    expect(
-      find.byKey(const Key('new-connection-target-error')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('host-overview-search')), findsOneWidget);
     expect(find.byType(HostEditor), findsNothing);
     expect(repo.hosts, isEmpty);
     final dynamic state = tester.state(find.byType(Workbench));
@@ -90,13 +86,14 @@ void main() {
     tester,
   ) async {
     final repo = await showWorkbench(tester);
-    await openTargetDialog(tester);
+
     await tester.enterText(
-      find.byKey(const Key('new-connection-target-field')),
+      find.byKey(const Key('host-overview-search')),
       'deploy@example.com:2200',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const Key('new-connection-target-submit')));
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('host-editor-name')),
@@ -109,20 +106,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HostEditor), findsOneWidget);
     expect(
-      tester.widget<TextField>(find.byKey(const Key('host-editor-name'))).controller!.text,
+      tester
+          .widget<TextField>(find.byKey(const Key('host-editor-name')))
+          .controller!
+          .text,
       '尚未保存的主机',
     );
 
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<TextField>(find.byKey(const Key('host-editor-name'))).controller!.text,
+      tester
+          .widget<TextField>(find.byKey(const Key('host-editor-name')))
+          .controller!
+          .text,
       '尚未保存的主机',
     );
     tester.view.physicalSize = const Size(1280, 900);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<TextField>(find.byKey(const Key('host-editor-name'))).controller!.text,
+      tester
+          .widget<TextField>(find.byKey(const Key('host-editor-name')))
+          .controller!
+          .text,
       '尚未保存的主机',
     );
     expect(repo.hosts, isEmpty);
@@ -148,22 +154,23 @@ void main() {
     tester,
   ) async {
     final repo = await showWorkbench(tester);
-    await openTargetDialog(tester);
+
     await tester.enterText(
-      find.byKey(const Key('new-connection-target-field')),
+      find.byKey(const Key('host-overview-search')),
       'example.com',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const Key('new-connection-target-submit')));
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<TextField>(field('用户名')).controller!.text,
-      isEmpty,
-    );
+    expect(tester.widget<TextField>(field('用户名')).controller!.text, isEmpty);
     await tester.ensureVisible(find.byKey(const Key('host-editor-save')));
     await tester.tap(find.byKey(const Key('host-editor-save')));
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(field('用户名')).decoration!.errorText, '请输入登录用户名');
+    expect(
+      tester.widget<TextField>(field('用户名')).decoration!.errorText,
+      '请输入登录用户名',
+    );
     expect(repo.hosts, isEmpty);
     await tester.pumpWidget(const SizedBox());
   });

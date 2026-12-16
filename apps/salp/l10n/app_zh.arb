@@ -1,4 +1,13 @@
 {
+  "codeEditor": "代码编辑器",
+  "codeFind": "查找",
+  "codeReplace": "替换为",
+  "codeAll": "全部替换",
+  "codeIndent": "缩进",
+  "codeUndo": "撤销",
+  "codeRedo": "重做",
+  "codeNext": "下一处",
+
   "@@locale": "zh",
   "appName": "salp",
   "filesAssociations": "文件关联",
@@ -2968,6 +2977,8 @@
     }
   },
   "workspaceSelected": "已选择",
+  "workspaceHostOpenHint": "双击或按 Enter 连接",
+  "workspaceHostDetails": "主机详情",
   "workspaceBackToHosts": "返回主机",
   "workspaceEdit": "编辑",
   "workspaceConnect": "连接",

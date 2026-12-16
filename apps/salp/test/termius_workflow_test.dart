@@ -44,15 +44,14 @@ Future<void> ctrl(WidgetTester tester, LogicalKeyboardKey key) async {
 }
 
 void main() {
-  testWidgets('host inspector uses space only while selected and can close', (
-    tester,
-  ) async {
+  testWidgets('host inspector opens explicitly and can close', (tester) async {
     await setup(tester);
     final overview = find.byKey(const Key('host-overview'));
     final fullWidth = tester.getSize(overview).width;
     await tester.tap(find.byKey(const Key('host-card-a')));
     await tester.pumpAndSettle();
-    expect(tester.getSize(overview).width, lessThan(fullWidth - 250));
+    expect(tester.getSize(overview).width, fullWidth);
+    expect(find.byKey(const Key('host-detail')), findsOneWidget);
     final dynamic workbench = tester.state(find.byType(Workbench));
     expect(workbench.tabs, isEmpty);
     await tester.tap(find.byKey(const Key('host-detail-back')));
@@ -194,7 +193,8 @@ void main() {
     'SFTP entry filters compatible hosts and cancellation opens nothing',
     (tester) async {
       await setup(tester);
-      await tester.tap(find.byKey(const Key('sftp-open-button')));
+      expect(find.byKey(const Key('sftp-open-button')), findsNothing);
+      (tester.state(find.byType(Workbench)) as dynamic).chooseFilesHost();
       await tester.pumpAndSettle();
       final picker = tester.widget<QuickSwitchDialog>(
         find.byType(QuickSwitchDialog),

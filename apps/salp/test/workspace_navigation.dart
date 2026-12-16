@@ -1,3 +1,4 @@
+import 'package:salp/ui/workbench.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,9 +12,9 @@ const _sections = {
 };
 
 Future<void> openLocal(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('new-connection-button')));
+  await tester.tap(find.byKey(const Key('library-tab')));
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('new-connection-local')));
+  await tester.tap(find.byKey(const Key('host-local-terminal')));
   await tester.pumpAndSettle();
 }
 
@@ -38,5 +39,17 @@ Future<void> navigate(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
   if (find.byType(Drawer).evaluate().isNotEmpty) {
     await tester.pumpAndSettle();
+  }
+}
+
+Future<void> openWorkbenchSettings(WidgetTester tester) async {
+  if (find.byKey(const Key('library-nav-button')).evaluate().isNotEmpty) {
+    await tester.tap(find.byKey(const Key('library-nav-button')));
+    await tester.pumpAndSettle();
+  }
+  if (find.byKey(const Key('settings-open-button')).evaluate().isNotEmpty) {
+    await tester.tap(find.byKey(const Key('settings-open-button')));
+  } else {
+    (tester.state(find.byType(Workbench)) as dynamic).settings();
   }
 }

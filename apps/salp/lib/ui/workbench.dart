@@ -28,11 +28,7 @@ import 'app_theme.dart';
 import 'dialogs.dart';
 import 'settings_page.dart';
 import 'host_library.dart';
-import 'fleet.dart';
-import 'host_exchange.dart';
-import 'task_center.dart';
 import 'alerts_center.dart';
-import 'remote_files.dart';
 import 'sftp_view.dart';
 import 'tunnel_dialog.dart';
 import 'import_dialog.dart';
@@ -167,87 +163,7 @@ class Workbench extends StatefulWidget {
   State<Workbench> createState() => _WorkbenchState();
 }
 
-enum _View { library, session, fleet }
-
-enum _NewConnectionAction { target, local, serial, quickSwitch }
-
-/// Explicit target input for the new-connection menu. Returns an unsaved
-/// [HostTarget]; ambiguous text stays in the dialog instead of creating a
-/// draft or a connection.
-class _NewConnectionDialog extends StatefulWidget {
-  const _NewConnectionDialog();
-
-  @override
-  State<_NewConnectionDialog> createState() => _NewConnectionDialogState();
-}
-
-class _NewConnectionDialogState extends State<_NewConnectionDialog> {
-  final _controller = TextEditingController();
-  String? _error;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final target = HostTarget.parse(_controller.text);
-    if (target == null) {
-      // Ambiguous text must never create a draft or a connection.
-      setState(() => _error = context.l10n.workspaceSearchOnlyHint);
-      return;
-    }
-    Navigator.of(context).pop(target);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = Theme.of(context).colorScheme;
-    return AlertDialog(
-      title: Text(l10n.workspaceNewConnection),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            key: const Key('new-connection-target-field'),
-            controller: _controller,
-            autofocus: true,
-            autocorrect: false,
-            textInputAction: TextInputAction.go,
-            onSubmitted: (_) => _submit(),
-            decoration: InputDecoration(
-              hintText: l10n.workspaceNewConnectionHint,
-            ),
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: SalpTokens.space2),
-              child: Text(
-                _error!,
-                key: const Key('new-connection-target-error'),
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: colors.error),
-              ),
-            ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.auxCommonCancel),
-        ),
-        FilledButton(
-          key: const Key('new-connection-target-submit'),
-          onPressed: _submit,
-          child: Text(l10n.workspaceNewConnection),
-        ),
-      ],
-    );
-  }
-}
+enum _View { library, session }
 
 class _WorkbenchState extends State<Workbench>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
@@ -255,48 +171,6 @@ class _WorkbenchState extends State<Workbench>
   bool _osLockObserved = false;
   bool _osLockCycleObserved = false;
   _View view = _View.library;
-  String? fleetHost;
-  bool wall = false;
-  FleetLayout get layout =>
-      FleetLayout.values
-          .where((v) => v.name == repo.workspaceLayout)
-          .firstOrNull ??
-      FleetLayout.classic;
-  void showFleet([Host? host]) {
-    if (repo.locked) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() {
-      fleetHost = host?.id;
-      wall = false;
-      settingsSelected = false;
-      view = _View.fleet;
-      _pendingSplit = null;
-    });
-  }
-
-  Future<void> changeLayout(FleetLayout next) async {
-    try {
-      await repo.update(
-        (draft) => draft.workspaceLayout = next.name,
-        authority: repo.epoch,
-      );
-    } catch (_) {
-      if (mounted && !repo.locked) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(context.l10n.fleetSaveError)));
-      }
-      return;
-    }
-    if (!mounted || repo.locked) return;
-    if (next == FleetLayout.host) {
-      showFleet();
-    } else if (next == FleetLayout.focus && tabs.isNotEmpty) {
-      selectTab(currentTab ?? tabs.first);
-    } else {
-      setState(() {});
-    }
-  }
-
   LibrarySection section = LibrarySection.hosts;
   final _libraryKey = GlobalKey<HostLibraryState>();
   late final AnimationController _sessionEntry;
@@ -465,7 +339,6 @@ class _WorkbenchState extends State<Workbench>
   void initState() {
     super.initState();
     widget.shutdown?.attach(_shutdownResources);
-    if (layout == FleetLayout.host) view = _View.fleet;
     _sessionEntry = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 240),
@@ -1139,10 +1012,6 @@ class _WorkbenchState extends State<Workbench>
       }
       return;
     }
-    if (view == _View.fleet && (wall || fleetHost != null)) {
-      showFleet();
-      return;
-    }
     if (view == _View.library) {
       await _libraryKey.currentState?.back();
       return;
@@ -1384,33 +1253,6 @@ class _WorkbenchState extends State<Workbench>
       settingsSelected = false;
     });
     closeDrawerIfNarrow();
-  }
-
-  void newConnection(_NewConnectionAction action) {
-    if (repo.locked) return;
-    _pendingSplit = null;
-    switch (action) {
-      case _NewConnectionAction.target:
-        unawaited(_newConnectionTarget());
-        break;
-      case _NewConnectionAction.local:
-        local();
-        break;
-      case _NewConnectionAction.serial:
-        unawaited(serial());
-        break;
-      case _NewConnectionAction.quickSwitch:
-        unawaited(quickSwitch());
-        break;
-    }
-  }
-
-  Future<void> _newConnectionTarget() async {
-    final target = await showDialog<HostTarget>(
-      context: context,
-      builder: (_) => const _NewConnectionDialog(),
-    );
-    if (target != null && mounted && !repo.locked) await openTarget(target);
   }
 
   /// Explicit target input opens one unsaved draft and never writes or
@@ -2600,7 +2442,6 @@ class _WorkbenchState extends State<Workbench>
 
   Widget workspace() {
     final colors = Theme.of(context).colorScheme;
-    final l10n = context.l10n;
     final palette = SalpPalette.forAppearance(
       repo.appearance.value,
       brightness: colors.brightness,
@@ -2617,331 +2458,99 @@ class _WorkbenchState extends State<Workbench>
         if (tab.terminal != null)
           ScriptTarget(label: tab.title, session: tab.terminal!),
     ];
-    final fleet = view == _View.fleet && !settingsSelected;
-    final board = fleet && wall;
-    final selected = repo.hosts.where((h) => h.id == fleetHost).firstOrNull;
-    final side =
-        !board &&
-        !settingsSelected &&
-        (fleet || layout == FleetLayout.host && _sessionsVisible) &&
-        MediaQuery.sizeOf(context).width >= 1050;
-    FleetModel buildModel() => FleetModel(repo, _probes, [
-      for (final t in tabs)
-        if (!t.agent)
-          (
-            hostId:
-                t.terminal?.host?.id ??
-                t.files?.host.id ??
-                t.desktop?.host.id ??
-                '',
-            title: t.title,
-            connected: t.connected,
-            select: () => selectTab(t),
-          ),
-    ], showFleet);
-    Widget workspaceMenu() => PopupMenuButton<Object>(
-      key: const Key('workspace-layout-menu'),
-      tooltip: l10n.fleetLayout,
-      icon: const Icon(Icons.view_sidebar_outlined, size: 18),
-      onSelected: (action) async {
-        if (repo.locked) return;
-        if (action == 'exchange') {
-          await showHostExchange(context, repo);
-          if (mounted && !repo.locked) setState(reconcileProbes);
-          return;
-        }
-        if (action == 'alerts') return showAlertsCenter(context, repo);
-        if (action == 'remote') return showRemoteFiles(context, repo);
-        if (action == 'tasks') {
-          await showTaskCenter(
-            context,
-            [
-              for (final t in tabs)
-                if (t.files != null) t.files!,
-            ],
-            (session) {
-              if (!mounted || repo.locked) return;
-              for (final tab in tabs) {
-                if (identical(tab.files, session)) {
-                  selectTab(tab);
-                  return;
-                }
-              }
-            },
-          );
-        }
-        if (action is FleetLayout) await changeLayout(action);
-        if (action == 'save') await saveWorkspaceLayouts();
-        if (action == 'restore') restoreWorkspaceLayouts();
-      },
-      itemBuilder: (_) => [
-        PopupMenuItem(value: 'tasks', child: Text(l10n.taskCenterTitle)),
-        PopupMenuItem(value: 'remote', child: Text(l10n.remoteFilesTitle)),
-        PopupMenuItem(value: 'exchange', child: Text(l10n.hostExchangeTitle)),
-        PopupMenuItem(value: 'alerts', child: Text(l10n.alertsTitle)),
-        const PopupMenuDivider(),
-        for (final v in FleetLayout.values)
-          CheckedPopupMenuItem<Object>(
-            value: v,
-            checked: v == layout,
-            child: Text(v.label(context)),
-          ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          value: 'save',
-          enabled: workspaces.isNotEmpty,
-          child: Text(l10n.workspaceSaveLayout),
-        ),
-        PopupMenuItem(
-          value: 'restore',
-          enabled: repo.workspaceLayouts.isNotEmpty,
-          child: Text(l10n.workspaceRestoreLayout),
-        ),
-      ],
-    );
-    final minimal = layout == FleetLayout.minimal;
-    final narrowStrip = MediaQuery.sizeOf(context).width < 600;
-    final focus = layout == FleetLayout.focus && _sessionsVisible;
     return Column(
       children: [
-        if (!board)
-          Container(
-            key: const Key('session-tab-strip'),
-            height: focus ? 40 : 44,
-            color: palette.tabStrip,
-            child: Row(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: EdgeInsets.zero,
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      if (focus)
-                        for (final group in workspaces) workspaceTab(group),
-                      libraryTab(),
-                      TextButton.icon(
-                        key: const Key('sftp-open-button'),
-                        onPressed: () => unawaited(chooseFilesHost()),
-                        style: tabButtonStyle(false),
-                        icon: const Icon(Icons.folder_outlined, size: 18),
-                        label: Text(l10n.workspaceSftpTitle),
-                      ),
-                      if (narrowStrip) workspaceMenu(),
-                      if (!focus)
-                        for (final group in workspaces) workspaceTab(group),
-                      if (settingsOpen) settingsTab(),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  key: const Key('fleet-open'),
-                  tooltip: l10n.fleetDashboard,
-                  isSelected: fleet,
-                  onPressed: () => showFleet(),
-                  icon: const Icon(Icons.dashboard_outlined, size: 18),
-                ),
-                if (!narrowStrip) workspaceMenu(),
-                PopupMenuButton<_NewConnectionAction>(
-                  key: const Key('new-connection-button'),
-                  tooltip: l10n.workspaceNewConnection,
-                  icon: const Icon(Icons.add),
-                  onSelected: newConnection,
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      key: const Key('new-connection-target'),
-                      value: _NewConnectionAction.target,
-                      child: _NewConnectionMenuItem(
-                        icon: Icons.link,
-                        label: l10n.workspaceNewConnection,
-                      ),
-                    ),
-                    if (!Platform.isAndroid)
-                      PopupMenuItem(
-                        key: const Key('new-connection-local'),
-                        value: _NewConnectionAction.local,
-                        child: _NewConnectionMenuItem(
-                          icon: Icons.terminal,
-                          label: l10n.workspaceLocalTerminal,
-                        ),
-                      ),
-                    if (!Platform.isAndroid)
-                      PopupMenuItem(
-                        key: const Key('new-connection-serial'),
-                        value: _NewConnectionAction.serial,
-                        child: _NewConnectionMenuItem(
-                          icon: Icons.usb,
-                          label: l10n.workspaceSerial,
-                        ),
-                      ),
-                    PopupMenuItem(
-                      key: const Key('new-connection-quick-switch'),
-                      value: _NewConnectionAction.quickSwitch,
-                      child: _NewConnectionMenuItem(
-                        icon: Icons.search,
-                        label: l10n.workspaceQuickSwitch,
-                      ),
-                    ),
-                  ],
-                ),
-                IconButton(
-                  key: const Key('settings-open-button'),
-                  tooltip: l10n.workspaceSettings,
-                  onPressed: settings,
-                  icon: const Icon(Icons.settings_outlined),
-                ),
-                IconButton(
-                  key: const Key('lock-open-button'),
-                  tooltip: repo.masterPassword == null
-                      ? l10n.workspaceLockUnavailable
-                      : l10n.workspaceLock,
-                  onPressed: repo.masterPassword == null ? null : () => lock(),
-                  icon: const Icon(Icons.lock_outline),
-                ),
-                const SizedBox(width: SalpTokens.space1),
-              ],
-            ),
-          ),
-        if (!board) Divider(height: 1, color: colors.outlineVariant),
-        Expanded(
-          child: Row(
+        Container(
+          key: const Key('session-tab-strip'),
+          height: 44,
+          color: palette.tabStrip,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            scrollDirection: Axis.horizontal,
             children: [
-              SizedBox(
-                width: side ? 232 : 0,
-                child: side
-                    ? FleetTree(
-                        model: buildModel(),
-                        active: fleet
-                            ? fleetHost
-                            : currentTab?.terminal?.host?.id ??
-                                  currentTab?.files?.host.id,
-                        home: () => showFleet(),
-                      )
-                    : null,
-              ),
-              if (side)
-                const VerticalDivider(width: 1)
-              else
-                const SizedBox.shrink(),
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    page(
-                      _libraryVisible,
-                      HostLibrary(
-                        key: _libraryKey,
-                        repository: repo,
-                        section: section,
-                        onSectionChanged: openLibrary,
-                        onConnect: terminal,
-                        onForwardingConnect: connectForwardingHost,
-                        menuBuilder: hostMenu,
-                        onSaved: (host) {
-                          reconcileProbes();
-                          restartProbe(host);
-                        },
-                        onImport: () => unawaited(importHosts()),
-                        onTarget: (target) => unawaited(openTarget(target)),
-                        onLocal: Platform.isAndroid ? null : local,
-                        onSerial: Platform.isAndroid
-                            ? null
-                            : () => unawaited(serial()),
-                        onOpenNavigation: () =>
-                            _scaffoldKey.currentState?.openDrawer(),
-                        sessions: [
-                          for (final tab in tabs)
-                            if (tab.terminal != null) tab.terminal!,
-                        ],
-                        scriptTargets: scriptTargets,
-                        probeBuilder: probeControl,
-                      ),
-                    ),
-                    for (final group in workspaces)
-                      KeyedSubtree(
-                        key: ObjectKey(group),
-                        child: page(
-                          _sessionsVisible && identical(_workspace, group),
-                          ClipRect(
-                            child: FadeTransition(
-                              key: const Key('session-entry'),
-                              opacity:
-                                  _sessionsVisible &&
-                                      identical(_workspace, group)
-                                  ? _sessionEntry
-                                  : const AlwaysStoppedAnimation(1.0),
-                              child: sessionWorkspace(group),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (fleet)
-                      ListenableBuilder(
-                        listenable: Listenable.merge([
-                          for (final t in tabs) t.listenable,
-                        ]),
-                        builder: (context, _) {
-                          final live = buildModel();
-                          return FleetDashboard(
-                            model: live,
-                            selected: selected,
-                            home: () => showFleet(),
-                            connect: terminal,
-                            files: files,
-                            menu: hostMenu,
-                            retry: restartProbe,
-                            wall: board,
-                            toggleWall: () => setState(() => wall = !wall),
-                            tree: side
-                                ? null
-                                : Builder(
-                                    builder: (ctx) => FleetTree(
-                                      model: FleetModel(
-                                        repo,
-                                        _probes,
-                                        live.sessions,
-                                        (h) {
-                                          Navigator.pop(ctx);
-                                          showFleet(h);
-                                        },
-                                      ),
-                                      active: fleetHost,
-                                      home: () {
-                                        Navigator.pop(ctx);
-                                        showFleet();
-                                      },
-                                    ),
-                                  ),
-                          );
-                        },
-                      ),
-                    if (settingsOpen)
-                      page(
-                        settingsSelected,
-                        SettingsPage(
-                          key: _settingsKey,
-                          repository: repo,
-                          initialSection: lastSettingsSection,
-                          initialDetail: _settingsOpenDetail,
-                          onSectionChanged: (value) =>
-                              lastSettingsSection = value,
-                          onClose: closeSettings,
-                          onChanged: settingsChanged,
-                          mcpServer: mcp,
-                          mcpStartupMessage: _mcpAutoStartMessage,
-                          onMcpStartupNoticeCleared: () {
-                            if (_mcpAutoStartMessage != null && mounted) {
-                              setState(() => _mcpAutoStartMessage = null);
-                            }
-                          },
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+              libraryTab(),
+              for (final group in workspaces) workspaceTab(group),
+              if (settingsOpen) settingsTab(),
             ],
           ),
         ),
-        if (!board && !minimal && !focus) statusBar(),
+        Divider(height: 1, color: colors.outlineVariant),
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              page(
+                _libraryVisible,
+                HostLibrary(
+                  key: _libraryKey,
+                  onSettings: settings,
+                  onLock: repo.masterPassword == null ? null : lock,
+                  repository: repo,
+                  section: section,
+                  onSectionChanged: openLibrary,
+                  onConnect: terminal,
+                  onForwardingConnect: connectForwardingHost,
+                  menuBuilder: hostMenu,
+                  onSaved: (host) {
+                    reconcileProbes();
+                    restartProbe(host);
+                  },
+                  onImport: () => unawaited(importHosts()),
+                  onTarget: (target) => unawaited(openTarget(target)),
+                  onLocal: Platform.isAndroid ? null : local,
+                  onSerial: Platform.isAndroid
+                      ? null
+                      : () => unawaited(serial()),
+                  onOpenNavigation: () =>
+                      _scaffoldKey.currentState?.openDrawer(),
+                  sessions: [
+                    for (final tab in tabs)
+                      if (tab.terminal != null) tab.terminal!,
+                  ],
+                  scriptTargets: scriptTargets,
+                  probeBuilder: probeControl,
+                ),
+              ),
+              for (final group in workspaces)
+                KeyedSubtree(
+                  key: ObjectKey(group),
+                  child: page(
+                    _sessionsVisible && identical(_workspace, group),
+                    ClipRect(
+                      child: FadeTransition(
+                        key: const Key('session-entry'),
+                        opacity:
+                            _sessionsVisible && identical(_workspace, group)
+                            ? _sessionEntry
+                            : const AlwaysStoppedAnimation(1.0),
+                        child: sessionWorkspace(group),
+                      ),
+                    ),
+                  ),
+                ),
+              if (settingsOpen)
+                page(
+                  settingsSelected,
+                  SettingsPage(
+                    key: _settingsKey,
+                    repository: repo,
+                    initialSection: lastSettingsSection,
+                    initialDetail: _settingsOpenDetail,
+                    onSectionChanged: (value) => lastSettingsSection = value,
+                    onClose: closeSettings,
+                    onChanged: settingsChanged,
+                    mcpServer: mcp,
+                    mcpStartupMessage: _mcpAutoStartMessage,
+                    onMcpStartupNoticeCleared: () {
+                      if (_mcpAutoStartMessage != null && mounted) {
+                        setState(() => _mcpAutoStartMessage = null);
+                      }
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -3166,117 +2775,9 @@ class _WorkbenchState extends State<Workbench>
     );
   }
 
-  Widget statusBar() {
-    final tab = !_sessionsVisible ? null : currentTab;
-    return tab == null
-        ? _statusBar()
-        : ListenableBuilder(
-            listenable: tab.listenable,
-            builder: (_, _) => _statusBar(),
-          );
-  }
-
-  Widget _statusBar() {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final l10n = context.l10n;
-    final tab = _sessionsVisible ? currentTab : null;
-    final host = tab?.terminal?.host ?? tab?.files?.host ?? tab?.desktop?.host;
-    final probe = host == null ? null : _probes[host.id];
-    final width = MediaQuery.sizeOf(context).width;
-    final narrow = width < 760;
-    final hints = repo.appearance.value.showStatusBarHints;
-    final probeText =
-        host == null ||
-            (host.protocol != Protocol.ssh && host.protocol != Protocol.mosh)
-        ? null
-        : probe == null
-        ? l10n.workspaceProbeDisabled
-        : !probe.running
-        ? probe.status
-        : probe.metrics == null
-        ? probe.status
-        : '${probe.metrics!.summary}${width >= 1100 ? ' · ${probe.metrics!.network}' : ''}';
-    final kind = tab?.files != null
-        ? 'SFTP'
-        : tab?.desktop != null
-        ? tab!.desktop!.host.protocol.name.toUpperCase()
-        : l10n.workspaceKindTerminal;
-    // Keep the default footer to a short status line. Probe metrics, retry and
-    // counts are opt-in through AppearanceSettings.showStatusBarHints.
-    final text = settingsSelected
-        ? l10n.workspaceStatusSettings
-        : tab != null
-        ? narrow
-              ? l10n.workspaceStatusSessionCompact(kind, tab.status)
-              : l10n.workspaceStatusSession(kind, tab.title, tab.status)
-        : view == _View.library
-        ? l10n.workspaceStatusLibrary(repo.hosts.length)
-        : l10n.workspaceReady;
-    final counts = l10n.workspaceStatusCounts(
-      repo.hosts.length,
-      repo.snippets.length,
-    );
-    final connected = tab?.connected ?? true;
-    return Container(
-      key: const Key('status-bar'),
-      height: 32,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border(top: BorderSide(color: colors.outlineVariant)),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.circle,
-            size: 8,
-            color: connected ? colors.primary : colors.onSurfaceVariant,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ),
-          if (hints && probeText != null)
-            Flexible(
-              flex: 2,
-              child: Text(
-                probeText,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall,
-              ),
-            ),
-          if (hints && probe != null && !probe.running)
-            IconButton(
-              tooltip: l10n.workspaceRetryProbe,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 32),
-              icon: const Icon(Icons.refresh, size: 16),
-              onPressed: () => restartProbe(host!),
-            ),
-          if (hints && probeText == null)
-            Text(
-              counts,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final narrow = MediaQuery.sizeOf(context).width < 760;
+    final narrow = MediaQuery.sizeOf(context).width < 640;
     if (locked) {
       if (osLocked) {
         final l10n = context.l10n;
@@ -3320,10 +2821,20 @@ class _WorkbenchState extends State<Workbench>
             drawer: narrow && _libraryVisible
                 ? Drawer(
                     key: const Key('workbench-drawer'),
-                    width: 320,
+                    width: 232,
                     child: SafeArea(
                       child: LibraryNavigation(
                         section: section,
+                        onSettings: () {
+                          _scaffoldKey.currentState?.closeDrawer();
+                          settings();
+                        },
+                        onLock: repo.masterPassword == null
+                            ? null
+                            : () {
+                                _scaffoldKey.currentState?.closeDrawer();
+                                lock();
+                              },
                         onSection: (value) {
                           _scaffoldKey.currentState?.closeDrawer();
                           openLibrary(value);
@@ -3511,21 +3022,4 @@ class _LockScreenState extends State<_LockScreen> {
       ),
     );
   }
-}
-
-class _NewConnectionMenuItem extends StatelessWidget {
-  const _NewConnectionMenuItem({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, size: 18),
-      const SizedBox(width: SalpTokens.space2),
-      Text(label),
-    ],
-  );
 }

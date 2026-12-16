@@ -88,7 +88,7 @@ void main() {
             ? Brightness.light
             : Brightness.dark,
       );
-      await tester.tap(find.byKey(const Key('host-card-fixture')));
+      await tester.tap(find.byKey(const Key('host-inspect-fixture')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('host-detail-connect')));
       await until(

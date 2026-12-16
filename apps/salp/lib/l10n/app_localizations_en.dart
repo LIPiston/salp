@@ -12,6 +12,30 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get codeEditor => 'Code editor';
+
+  @override
+  String get codeFind => 'Find';
+
+  @override
+  String get codeReplace => 'Replace with';
+
+  @override
+  String get codeAll => 'Replace all';
+
+  @override
+  String get codeIndent => 'Indent';
+
+  @override
+  String get codeUndo => 'Undo';
+
+  @override
+  String get codeRedo => 'Redo';
+
+  @override
+  String get codeNext => 'Next match';
+
+  @override
   String get appName => 'salp';
 
   @override
@@ -5259,6 +5283,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workspaceSelected => 'Selected';
+
+  @override
+  String get workspaceHostOpenHint => 'Double-click or press Enter to connect';
+
+  @override
+  String get workspaceHostDetails => 'Host details';
 
   @override
   String get workspaceBackToHosts => 'Back to hosts';

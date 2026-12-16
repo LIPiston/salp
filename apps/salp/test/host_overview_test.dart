@@ -247,14 +247,14 @@ void main() {
     });
   }
 
-  testWidgets('fixed tabs never open pages and host tap selects detail', (
+  testWidgets('fixed tabs never open pages and host tap opens inline details', (
     tester,
   ) async {
     await showWorkbench(tester);
     expect(find.byKey(const Key('library-tab')), findsOneWidget);
     expect(find.byKey(const Key('home-tab')), findsNothing);
     expect(find.byKey(const Key('page-tab-hosts')), findsNothing);
-    expect(find.byKey(const Key('new-connection-button')), findsOneWidget);
+    expect(find.byKey(const Key('new-connection-button')), findsNothing);
     await tester.tap(find.byKey(const Key('library-tab')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('host-card-docs')));
@@ -265,6 +265,70 @@ void main() {
     expect(find.byKey(const Key('host-selected-docs')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final width in [390.0, 1280.0]) {
+    testWidgets('inline selection preserves overview width at $width', (
+      tester,
+    ) async {
+      final repo = await showWorkbench(
+        tester,
+        size: Size(width, 1000),
+        hosts: [
+          for (var i = 0; i < 6; i++)
+            Host(
+              id: 'grid-$i',
+              name: 'Grid $i',
+              address: 'grid-$i.test',
+              jumpIds: i == 0 ? ['docs'] : [],
+              tags: ['production'],
+            ),
+        ],
+      );
+      repo.credentials['grid-0'] = const Credential(
+        password: 'never-show-password',
+        privateKey: 'never-show-key',
+        passphrase: 'never-show-passphrase',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('host-view-grid')));
+      await tester.pumpAndSettle();
+      final cards = [
+        for (var i = 0; i < 6; i++) find.byKey(Key('host-card-grid-$i')),
+      ];
+      final before = cards.map(tester.getRect).toList();
+      final overview = find.byKey(const Key('host-overview'));
+      final beforeOverview = tester.getRect(overview);
+      await tester.tap(cards.first);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(cards.first), before.first);
+      expect(tester.getRect(overview), beforeOverview);
+      expect(find.byKey(const Key('host-detail')), findsOneWidget);
+      expect(find.byKey(const Key('host-selected-grid-0')), findsOneWidget);
+      expect(find.textContaining('认证方式: 私钥 · 密码'), findsOneWidget);
+      expect(find.textContaining('跳板主机: 文档服务器'), findsOneWidget);
+      expect(find.textContaining('never-show-'), findsNothing);
+      final rect = tester.getRect(find.byKey(const Key('host-detail')));
+      expect(rect.left, before.first.left);
+      expect(
+        rect.right,
+        closeTo(width < 760 ? before.first.right : before[1].right, 0.1),
+      );
+      expect(find.byKey(const Key('host-detail')), findsOneWidget);
+      if (width >= 760) {
+        final detailOverviewWidth = tester.getSize(overview).width;
+        await tester.tap(cards[1]);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('host-detail')), findsOneWidget);
+        expect(tester.getSize(overview).width, detailOverviewWidth);
+        expect(find.byKey(const Key('host-selected-grid-1')), findsOneWidget);
+      }
+      await tester.tap(find.byKey(const Key('host-detail-back')));
+      await tester.pumpAndSettle();
+      expect(cards.map(tester.getRect).toList(), before);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('toolbar keeps settings and unavailable lock reachable', (
     tester,
@@ -290,9 +354,9 @@ void main() {
       'terminal enters with a fade and the host tab retains the session, reduced=$reduced',
       (tester) async {
         await showWorkbench(tester, reduceMotion: reduced);
-        await tester.tap(find.byKey(const Key('new-connection-button')));
+        await tester.tap(find.byKey(const Key('library-tab')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('new-connection-local')));
+        await tester.tap(find.byKey(const Key('host-local-terminal')));
         await tester.pump();
         final transition = find.byKey(const Key('session-entry'));
         double opacity() =>

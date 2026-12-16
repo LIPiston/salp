@@ -34,9 +34,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     for (var i = 0; i < 2; i++) {
-      await tester.tap(find.byKey(const Key('new-connection-button')));
+      await tester.tap(find.byKey(const Key('library-tab')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('new-connection-local')));
+      await tester.tap(find.byKey(const Key('host-local-terminal')));
       await tester.pumpAndSettle();
     }
     final dynamic state = tester.state(find.byType(Workbench));

@@ -334,9 +334,9 @@ void main() {
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
     expect(find.widgetWithText(FilledButton, '新建主机'), findsOneWidget);
     expect(find.byKey(const Key('library-nav')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('new-connection-button')));
+    await tester.tap(find.byKey(const Key('library-tab')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('new-connection-local')), findsOneWidget);
+    expect(find.byKey(const Key('host-local-terminal')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -440,9 +440,9 @@ void main() {
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
     await _shot(tester, root, '15-desktop-sidebar-open.png', desktopSize);
 
-    await tester.tap(find.byKey(const Key('new-connection-button')));
+    await tester.tap(find.byKey(const Key('library-tab')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('new-connection-local')));
+    await tester.tap(find.byKey(const Key('host-local-terminal')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
     await _shot(tester, root, '16-terminal-opened.png', desktopSize);
@@ -526,7 +526,7 @@ void main() {
     expect(find.byKey(const Key('session-tab-strip')), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byKey(const Key('session-tab-strip')),
+        of: find.byKey(const Key('library-nav')),
         matching: find.byKey(const Key('settings-open-button')),
       ),
       findsOneWidget,
@@ -537,7 +537,7 @@ void main() {
     await _surface(tester, mediumSize);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('library-tab')), findsOneWidget);
-    expect(find.byKey(const Key('new-connection-button')), findsOneWidget);
+    expect(find.byKey(const Key('new-connection-button')), findsNothing);
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _shot(tester, root, '05-medium-1024-hosts.png', mediumSize);

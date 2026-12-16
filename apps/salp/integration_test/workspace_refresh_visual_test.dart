@@ -235,11 +235,14 @@ Future<void> _partialEraseScenes(
     final render = (getView().key! as GlobalKey<TerminalViewState>)
         .currentState!
         .renderTerminal;
-    final box = tester.renderObject<RenderBox>(find.byType(McpExecutionOverlay));
+    final box = tester.renderObject<RenderBox>(
+      find.byType(McpExecutionOverlay),
+    );
     final origin = render.localToGlobal(Offset.zero, ancestor: box);
     final top = render.getOffset(region.header.offset).dy + origin.dy + 0.5;
     expect(
-      _borders(_recordPaint(tester)).any((rect) => (rect.top - top).abs() < 0.01),
+      _borders(_recordPaint(tester))
+          .any((rect) => (rect.top - top).abs() < 0.01),
       visible,
       reason: 'painted border for #${record.sequence}, top=$top',
     );
@@ -253,7 +256,9 @@ Future<void> _partialEraseScenes(
     final scroll = view.scrollController!;
     final row = render.getOffset(record.region!.header.offset).dy;
     scroll.jumpTo(
-      (scroll.offset + row).clamp(0.0, scroll.position.maxScrollExtent).toDouble(),
+      (scroll.offset + row)
+          .clamp(0.0, scroll.position.maxScrollExtent)
+          .toDouble(),
     );
     await tester.pumpAndSettle();
     expectFrame(record);
@@ -261,7 +266,11 @@ Future<void> _partialEraseScenes(
 
   Future<void> expectOldFrames() async {
     for (final record in original) {
-      expect(record.region!.drawable, isTrue, reason: 'old #${record.sequence}');
+      expect(
+        record.region!.drawable,
+        isTrue,
+        reason: 'old #${record.sequence}',
+      );
       await revealFrame(record);
     }
     expect(terminal.buffer.getText(), contains('RUNNING_READY'));
@@ -365,7 +374,7 @@ Future<void> _partialEraseScenes(
   expect(terminal.buffer.getText(), contains('ED_KEEP_BODY'));
   final erase0 = await remote(
     "printf '\\033[$ed0Row;1H\\033[0J"
-    "\\033[${terminal.viewHeight};1H'",
+        "\\033[${terminal.viewHeight};1H'",
     'ERASE0_DONE',
   );
   expect(terminal.buffer.getText(), isNot(contains('ED0_ERASE_BODY')));
@@ -381,8 +390,8 @@ Future<void> _partialEraseScenes(
   // resumes below existing text, then moves the kept region into scrollback.
   final padding = await remote(
     "printf '\\033[${terminal.viewHeight};1H\\n'; "
-    "for ((i=0; i<${terminal.viewHeight + 12}; i++)); do "
-    "printf 'SSH padding %s\\n' \"\$i\"; done",
+        "for ((i=0; i<${terminal.viewHeight + 12}; i++)); do "
+        "printf 'SSH padding %s\\n' \"\$i\"; done",
     'PADDING_DONE',
   );
   await finish(padding);
@@ -400,7 +409,7 @@ Future<void> _partialEraseScenes(
   expect(terminal.buffer.getText(), contains('ED1_KEEP_BODY'));
   final erase1 = await remote(
     "printf '\\033[$ed1Row;${terminal.viewWidth}H\\033[1J"
-    "\\033[${terminal.viewHeight};1H'",
+        "\\033[${terminal.viewHeight};1H'",
     'ERASE1_DONE',
   );
   expect(terminal.buffer.getText(), isNot(contains('ED1_ERASE_BODY')));
@@ -640,9 +649,9 @@ void main() {
           opened['sessionId'] as String,
           call,
         );
-        await tester.tap(find.byKey(const Key('new-connection-button')));
+        await tester.tap(find.byKey(const Key('library-tab')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('new-connection-local')));
+        await tester.tap(find.byKey(const Key('host-local-terminal')));
         await tester.pumpAndSettle();
         await until(tester, () => state.tabs.last.connected as bool);
         await tester.tap(find.byTooltip('切换分屏'));
@@ -652,16 +661,7 @@ void main() {
         state.selectTab(mcpTab);
         await tester.pumpAndSettle();
         state.restartProbe(host);
-        await until(
-          tester,
-          () => find
-              .descendant(
-                of: find.byKey(const Key('status-bar')),
-                matching: find.textContaining('CPU '),
-              )
-              .evaluate()
-              .isNotEmpty,
-        );
+        expect(find.byKey(const Key('status-bar')), findsNothing);
         await shot(tester, root, 'split-mcp-metrics');
         final fontChoices = await SystemFontService.instance.list();
         expect(fontChoices, isNotEmpty);

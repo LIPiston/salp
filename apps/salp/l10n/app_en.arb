@@ -1,4 +1,13 @@
 {
+  "codeEditor": "Code editor",
+  "codeFind": "Find",
+  "codeReplace": "Replace with",
+  "codeAll": "Replace all",
+  "codeIndent": "Indent",
+  "codeUndo": "Undo",
+  "codeRedo": "Redo",
+  "codeNext": "Next match",
+
   "@@locale": "en",
   "appName": "salp",
   "filesAssociations": "File associations",
@@ -2968,6 +2977,8 @@
     }
   },
   "workspaceSelected": "Selected",
+  "workspaceHostOpenHint": "Double-click or press Enter to connect",
+  "workspaceHostDetails": "Host details",
   "workspaceBackToHosts": "Back to hosts",
   "workspaceEdit": "Edit",
   "workspaceConnect": "Connect",

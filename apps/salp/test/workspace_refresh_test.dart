@@ -35,21 +35,16 @@ void main() {
     await openLocal(tester);
     expect(find.byKey(const Key('home-tab')), findsNothing);
     expect(find.byType(HomePage), findsNothing);
-    expect(find.byKey(const Key('new-connection-button')), findsOneWidget);
+    expect(find.byKey(const Key('new-connection-button')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('quick switch hosts opens host management', (tester) async {
     await setup(tester);
-    await tester.tap(find.byKey(const Key('new-connection-button')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('new-connection-quick-switch')));
+    (tester.state(find.byType(Workbench)) as dynamic).quickSwitch();
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(
-        of: find.byType(Dialog),
-        matching: find.text('主机'),
-      ),
+      find.descendant(of: find.byType(Dialog), matching: find.text('主机')),
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
@@ -80,9 +75,9 @@ void main() {
     await setup(tester);
     await navigate(tester, '密钥');
     expect(find.byKey(const Key('key-new')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('settings-open-button')));
+    await openWorkbenchSettings(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('settings-open-button')));
+    await openWorkbenchSettings(tester);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings-tab')), findsOneWidget);
     await tester.tap(find.byKey(const Key('settings-tab-close')));

@@ -518,11 +518,6 @@ class SettingsPageState extends State<SettingsPage> {
     unawaited(_saveAppearance(_appearance.copyWith(terminalFontSize: next)));
   }
 
-  void _setStatusBarHints(bool value) {
-    if (_appearance.showStatusBarHints == value) return;
-    unawaited(_saveAppearance(_appearance.copyWith(showStatusBarHints: value)));
-  }
-
   void _setTerminalPreference(AppearanceSettings next) {
     if (next == _appearance) return;
     unawaited(_saveAppearance(next));
@@ -1322,23 +1317,6 @@ class SettingsPageState extends State<SettingsPage> {
             style: TextStyle(
               fontFamily: _appearance.uiFontFamily,
               fontSize: _appearance.uiFontSize,
-            ),
-          ),
-        ],
-      ),
-      SettingsGroup(
-        key: _anchors.putIfAbsent('appearance.statusBar', GlobalKey.new),
-        title: l10n.themeStatusBar,
-        description: l10n.themeStatusBarDescription,
-        children: [
-          SettingsRow(
-            label: l10n.themeShowStatusBarHints,
-            description: l10n.themeShowStatusBarHintsDescription,
-            controlWidth: 64,
-            control: Switch(
-              key: const Key('status-bar-hints'),
-              value: _appearance.showStatusBarHints,
-              onChanged: busy ? null : _setStatusBarHints,
             ),
           ),
         ],

@@ -4,7 +4,7 @@ import 'package:salp/core/host.dart';
 import 'package:salp/ui/workbench.dart';
 import 'package:xterm/xterm.dart';
 
-import 'workspace_navigation.dart' show openLocal;
+import 'workspace_navigation.dart' show openLocal, openWorkbenchSettings;
 import 'daily_ssh_ux_test.dart' show setup;
 
 Future<void> openPair(WidgetTester tester) async {
@@ -34,7 +34,7 @@ void main() {
     await openPair(tester);
     await focusSecond(tester);
     final before = views(tester).map((v) => v.terminal).toList();
-    await tester.tap(find.byKey(const Key('settings-open-button')));
+    await openWorkbenchSettings(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-tab-close')));
     await tester.pumpAndSettle();
@@ -94,7 +94,6 @@ void main() {
     tester,
   ) async {
     await openPair(tester);
-    final dynamic state = tester.state(find.byType(Workbench));
     final before = views(tester).map((v) => v.terminal).toList();
     await focusSecond(tester);
     final indicator = tester.widget<Container>(
@@ -104,13 +103,7 @@ void main() {
       (indicator.decoration! as BoxDecoration).color,
       Theme.of(tester.element(find.byType(Workbench))).colorScheme.primary,
     );
-    final status = find.descendant(
-      of: find.byKey(const Key('status-bar')),
-      matching: find.text(
-        '终端 · ${state.tabs.first.title} · ${state.tabs.first.status}',
-      ),
-    );
-    expect(status, findsOneWidget);
+    expect(find.byKey(const Key('status-bar')), findsNothing);
     expect(views(tester).map((v) => v.terminal), before);
     await tester.pumpWidget(const SizedBox());
   });

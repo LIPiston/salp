@@ -273,7 +273,7 @@ void main() {
       expect(find.text('$name · VNC'), findsNothing);
 
       // The real plaintext warning must precede the live VNC session.
-      await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+      await tester.tap(find.byKey(Key('host-inspect-${stored.id}')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('host-detail-connect')));
       await tester.pump();
@@ -402,9 +402,9 @@ void main() {
 
       // A local PTY marker proves tab switching and that VNC did not own every
       // keystroke after the desktop was mounted.
-      await tester.tap(find.byKey(const Key('new-connection-button')));
+      await tester.tap(find.byKey(const Key('library-tab')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('new-connection-local')));
+      await tester.tap(find.byKey(const Key('host-local-terminal')));
       await tester.pumpAndSettle();
       await until(
         () => find.byType(TerminalView).evaluate().isNotEmpty,

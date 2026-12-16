@@ -1,3 +1,5 @@
+import 'workspace_navigation.dart' show openWorkbenchSettings;
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -46,7 +48,7 @@ void main() {
       Brightness brightness() =>
           Theme.of(tester.element(find.byType(Workbench))).brightness;
       expect(brightness(), Brightness.dark, reason: 'legacy stays dark');
-      await tester.tap(find.byKey(const Key('settings-open-button')));
+      await openWorkbenchSettings(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('settings-section-appearance')));
       await tester.pumpAndSettle();
@@ -77,11 +79,13 @@ void main() {
         );
         final element = tester.element(label);
         final text = tester.widget<Text>(label);
-        final color = text.style?.color ?? DefaultTextStyle.of(element).style.color;
+        final color =
+            text.style?.color ?? DefaultTextStyle.of(element).style.color;
         expect(
           color,
           Theme.of(element).colorScheme.onSurface,
-          reason: 'unselected settings labels use the current surface text color',
+          reason:
+              'unselected settings labels use the current surface text color',
         );
       }
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;

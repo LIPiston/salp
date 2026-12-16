@@ -77,7 +77,7 @@ void main() {
 
     await tester.pumpWidget(SalpRepositoryApp(repository: repo));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(Key('host-card-${host.id}')));
+    await tester.tap(find.byKey(Key('host-inspect-${host.id}')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('host-detail-connect')));
     await until(

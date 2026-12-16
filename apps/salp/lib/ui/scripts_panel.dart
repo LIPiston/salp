@@ -8,6 +8,8 @@ import '../core/script_library.dart';
 import '../l10n/localization.dart';
 import 'app_theme.dart';
 import 'dialogs.dart';
+import 'code_controller.dart';
+import 'code_editor.dart';
 
 class ScriptTarget {
   const ScriptTarget({required this.label, required this.session});
@@ -50,7 +52,8 @@ class ScriptsPanel extends StatefulWidget {
 
 class ScriptsPanelState extends State<ScriptsPanel> {
   final name = TextEditingController();
-  final body = TextEditingController();
+  final body = CodeController(text: '', filename: 'script.sh');
+  bool expanded = false;
   final search = TextEditingController();
   final folder = TextEditingController();
   final notes = TextEditingController();
@@ -155,6 +158,10 @@ class ScriptsPanelState extends State<ScriptsPanel> {
 
   Future<bool> back() async {
     if (!editorOpen) return false;
+    if (expanded) {
+      setState(() => expanded = false);
+      return true;
+    }
     if (_switching) return true;
     _switching = true;
     try {
@@ -384,6 +391,17 @@ class ScriptsPanelState extends State<ScriptsPanel> {
                     decoration: InputDecoration(labelText: l10n.scriptNotes),
                   ),
                   const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const Key('script-expand'),
+                      onPressed: busy
+                          ? null
+                          : () => setState(() => expanded = true),
+                      icon: const Icon(Icons.code),
+                      label: Text(l10n.codeEditor),
+                    ),
+                  ),
                   TextField(
                     key: const Key('script-body'),
                     controller: body,
@@ -709,6 +727,17 @@ class ScriptsPanelState extends State<ScriptsPanel> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      if (editorOpen && expanded) {
+        return CodeEditor(
+          name: name,
+          body: body,
+          busy: busy,
+          onBack: back,
+          onSave: save,
+          message: _status == null ? null : _message(context),
+          onChanged: () => setState(() => _status = null),
+        );
+      }
       final wide = constraints.maxWidth >= 740;
       return Stack(
         fit: StackFit.expand,

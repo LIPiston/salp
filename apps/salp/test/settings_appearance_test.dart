@@ -1,3 +1,5 @@
+import 'workspace_navigation.dart' show openWorkbenchSettings;
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -28,7 +30,7 @@ Future<void> useSurface(WidgetTester tester, Size size) async {
 }
 
 Future<void> openSettings(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('settings-open-button')));
+  await openWorkbenchSettings(tester);
   await tester.pumpAndSettle();
   expect(find.byKey(const Key('settings-panel')), findsOneWidget);
 }
@@ -750,9 +752,7 @@ void main() {
     },
   );
 
-  testWidgets('status bar hints default off and persist across reopen', (
-    tester,
-  ) async {
+  testWidgets('removed footer has no appearance toggle', (tester) async {
     await useSurface(tester, const Size(1440, 900));
     final directory = (await tester.runAsync(
       () => Directory.systemTemp.createTemp('salp-status-hints-'),
@@ -766,19 +766,7 @@ void main() {
     await openSettings(tester);
     await openSection(tester, 'appearance');
     final toggle = find.byKey(const Key('status-bar-hints'));
-    await tester.ensureVisible(toggle);
-    expect(tester.widget<Switch>(toggle).value, isFalse);
-    await tester.runAsync(() async {
-      await tester.tap(toggle);
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await tester.pumpAndSettle();
-    expect(repository.appearance.value.showStatusBarHints, isTrue);
-    expect(tester.widget<Switch>(toggle).value, isTrue);
-
-    final reopened = Repository(directory, Uint8List(32));
-    await tester.runAsync(reopened.load);
-    expect(reopened.appearance.value.showStatusBarHints, isTrue);
+    expect(toggle, findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

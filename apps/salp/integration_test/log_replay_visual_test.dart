@@ -63,7 +63,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final dynamic workbench = tester.state(find.byType(Workbench));
-      await tester.tap(find.byKey(const Key('host-card-fixture')));
+      await tester.tap(find.byKey(const Key('host-inspect-fixture')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('host-detail-connect')));
       await until(

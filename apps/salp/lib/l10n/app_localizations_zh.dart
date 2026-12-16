@@ -12,6 +12,30 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get codeEditor => '代码编辑器';
+
+  @override
+  String get codeFind => '查找';
+
+  @override
+  String get codeReplace => '替换为';
+
+  @override
+  String get codeAll => '全部替换';
+
+  @override
+  String get codeIndent => '缩进';
+
+  @override
+  String get codeUndo => '撤销';
+
+  @override
+  String get codeRedo => '重做';
+
+  @override
+  String get codeNext => '下一处';
+
+  @override
   String get appName => 'salp';
 
   @override
@@ -4820,6 +4844,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get workspaceSelected => '已选择';
+
+  @override
+  String get workspaceHostOpenHint => '双击或按 Enter 连接';
+
+  @override
+  String get workspaceHostDetails => '主机详情';
 
   @override
   String get workspaceBackToHosts => '返回主机';

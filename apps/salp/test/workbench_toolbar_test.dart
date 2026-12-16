@@ -20,9 +20,7 @@ Future<Repository> pumpWorkbench(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   final repo = repository ?? Repository(Directory.systemTemp, Uint8List(32));
-  await tester.pumpWidget(
-    localizedTestApp(home: Workbench(repository: repo)),
-  );
+  await tester.pumpWidget(localizedTestApp(home: Workbench(repository: repo)));
   await tester.pumpAndSettle();
   return repo;
 }
@@ -40,7 +38,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('settings and lock are adjacent icon-only toolbar controls', (
+  testWidgets('settings and lock are anchored below navigation', (
     tester,
   ) async {
     await pumpWorkbench(tester);
@@ -49,22 +47,16 @@ void main() {
     expect(settings, findsOneWidget);
     expect(lock, findsOneWidget);
     expect(find.byTooltip('设置'), findsOneWidget);
-    expect(find.byTooltip('未设置主密码，无法锁定'), findsOneWidget);
     expect(
-      find.descendant(of: settings, matching: find.byType(Text)),
-      findsNothing,
+      find.descendant(of: lock, matching: find.byType(Text)),
+      findsOneWidget,
     );
-    expect(find.descendant(of: lock, matching: find.byType(Text)), findsNothing);
     final settingsBox = tester.getRect(settings);
     final lockBox = tester.getRect(lock);
-    expect(lockBox.center.dy, settingsBox.center.dy);
-    expect(lockBox.left - settingsBox.right, lessThanOrEqualTo(8));
+    expect(lockBox.top, settingsBox.bottom);
     expect(
-      find.ancestor(
-        of: settings,
-        matching: find.byKey(const Key('session-tab-strip')),
-      ),
-      findsOneWidget,
+      lockBox.bottom,
+      tester.getRect(find.byKey(const Key('library-nav'))).bottom,
     );
     await tester.pumpWidget(const SizedBox());
   });
@@ -111,20 +103,11 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('new connection menu keeps local, serial and quick switch', (
-    tester,
-  ) async {
+  testWidgets('library keeps local and serial controls', (tester) async {
     await pumpWorkbench(tester);
-    await tester.tap(find.byKey(const Key('new-connection-button')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('new-connection-target')), findsOneWidget);
-    expect(find.byKey(const Key('new-connection-local')), findsOneWidget);
-    expect(find.byKey(const Key('new-connection-serial')), findsOneWidget);
-    expect(
-      find.byKey(const Key('new-connection-quick-switch')),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const Key('new-connection-local')));
+    expect(find.byKey(const Key('new-connection-button')), findsNothing);
+    expect(find.byKey(const Key('host-serial')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('host-local-terminal')));
     await tester.pumpAndSettle();
     expect(find.byType(TerminalView), findsOneWidget);
     expect(find.byKey(const Key('home-page')), findsNothing);
@@ -135,15 +118,12 @@ void main() {
     tester,
   ) async {
     final repo = await pumpWorkbench(tester);
-    await tester.tap(find.byKey(const Key('new-connection-button')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('new-connection-target')));
-    await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('new-connection-target-field')),
+      find.byKey(const Key('host-overview-search')),
       'deploy@example.com:2200',
     );
-    await tester.tap(find.byKey(const Key('new-connection-target-submit')));
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('host-editor-name')), findsOneWidget);
     expect(repo.hosts, isEmpty);
@@ -152,19 +132,16 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('ambiguous target text stays in the dialog', (tester) async {
+  testWidgets('ambiguous target text stays in search', (tester) async {
     final repo = await pumpWorkbench(tester);
-    await tester.tap(find.byKey(const Key('new-connection-button')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('new-connection-target')));
-    await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('new-connection-target-field')),
+      find.byKey(const Key('host-overview-search')),
       'ssh://example.com',
     );
-    await tester.tap(find.byKey(const Key('new-connection-target-submit')));
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('new-connection-target-error')), findsOneWidget);
+    expect(find.byKey(const Key('host-overview-search')), findsOneWidget);
     expect(find.byKey(const Key('host-editor-name')), findsNothing);
     expect(repo.hosts, isEmpty);
     await tester.pumpWidget(const SizedBox());

@@ -213,7 +213,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('footer follows connection status without changing tabs', (
+  testWidgets('disconnection preserves the tab without a footer', (
     tester,
   ) async {
     await setup(tester);
@@ -223,13 +223,8 @@ void main() {
     state.tabs.first.terminal.connected = false;
     state.tabs.first.terminal.notifyListeners();
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('status-bar')),
-        matching: find.textContaining('已断开'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('status-bar')), findsNothing);
+    expect(state.currentTab, same(state.tabs.first));
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets('closing an earlier tab preserves the selected session', (
@@ -319,9 +314,9 @@ void main() {
     (tester) async {
       await setup(tester);
       final dynamic workbench = tester.state(find.byType(Workbench));
-      await tester.tap(find.byKey(const Key('new-connection-button')));
+      await tester.tap(find.byKey(const Key('library-tab')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('new-connection-serial')));
+      await tester.tap(find.byKey(const Key('host-serial')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, '设备路径'),

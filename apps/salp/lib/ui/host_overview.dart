@@ -28,6 +28,9 @@ class HostOverview extends StatefulWidget {
     this.groupPaths = const [],
     this.onCreateGroup,
     this.onEditGroup,
+    this.onInspect,
+    this.inlineDetail,
+    this.authSummaryBuilder,
     this.onBulkEdit,
     this.onDefaults,
   });
@@ -48,6 +51,9 @@ class HostOverview extends StatefulWidget {
   final Iterable<String> groupPaths;
   final Future<String?> Function(String? parent)? onCreateGroup;
   final Future<String?> Function(String path)? onEditGroup;
+  final ValueChanged<Host>? onInspect;
+  final Widget? inlineDetail;
+  final String Function(Host)? authSummaryBuilder;
 
   @override
   State<HostOverview> createState() => _HostOverviewState();
@@ -151,10 +157,7 @@ class _HostOverviewState extends State<HostOverview> {
         );
         final cardWidth = _listView
             ? contentWidth
-            : math.min(
-                360.0,
-                (contentWidth - gridGap * (columns - 1)) / columns,
-              );
+            : (contentWidth + gridGap) / columns - gridGap;
         final count = !filtered
             ? l10n.workspaceSavedHostCount(widget.hosts.length)
             : l10n.workspaceFilteredHostCount(
@@ -202,13 +205,26 @@ class _HostOverviewState extends State<HostOverview> {
                 ),
               ),
             );
+            final indexOfSelection = sectionHosts.indexWhere(
+              (host) => host.id == widget.selectedId,
+            );
+            final perRow = _listView ? 1 : columns;
+            final rowEnd = math.min(
+              sectionHosts.length,
+              (indexOfSelection ~/ perRow + 1) * perRow,
+            );
+            final offset = math.min(
+              indexOfSelection % perRow,
+              math.max(0, perRow - 2),
+            );
             content.add(
               Wrap(
                 spacing: gridGap,
                 runSpacing: _listView ? 0 : gridGap,
                 children: [
-                  for (final host in sectionHosts)
+                  for (final (i, host) in sectionHosts.indexed) ...[
                     SizedBox(
+                      key: ValueKey(host.id),
                       width: cardWidth,
                       child: _HostCard(
                         list: _listView,
@@ -233,10 +249,39 @@ class _HostOverviewState extends State<HostOverview> {
                         onOpen: () {
                           if (!_selecting) widget.onOpen(host);
                         },
+                        onInspect: widget.onInspect == null
+                            ? null
+                            : () => widget.onInspect!(host),
+                        authentication: widget.authSummaryBuilder?.call(host),
+                        jumps: [
+                          for (final id in host.jumpIds)
+                            widget.hosts
+                                    .where((jump) => jump.id == id)
+                                    .firstOrNull
+                                    ?.label ??
+                                l10n.workspaceJumpMissing,
+                        ],
                         menu: widget.menuBuilder(host),
                         probe: widget.probeBuilder?.call(host),
                       ),
                     ),
+                    if (!_selecting &&
+                        widget.inlineDetail != null &&
+                        indexOfSelection >= 0 &&
+                        i + 1 == rowEnd)
+                      SizedBox(
+                        width: contentWidth,
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            left: offset * (cardWidth + gridGap),
+                            right:
+                                math.max(0, perRow - offset - 2) *
+                                (cardWidth + gridGap),
+                          ),
+                          child: widget.inlineDetail,
+                        ),
+                      ),
+                  ],
                 ],
               ),
             );
@@ -722,7 +767,10 @@ class _HostCard extends StatefulWidget {
     required this.onOpen,
     required this.menu,
     this.probe,
+    this.onInspect,
+    this.authentication,
     this.bulkSelected,
+    this.jumps = const [],
   });
 
   final bool? bulkSelected;
@@ -733,6 +781,9 @@ class _HostCard extends StatefulWidget {
   final VoidCallback onOpen;
   final Widget menu;
   final Widget? probe;
+  final VoidCallback? onInspect;
+  final String? authentication;
+  final List<String> jumps;
 
   @override
   State<_HostCard> createState() => _HostCardState();
@@ -771,174 +822,283 @@ class _HostCardState extends State<_HostCard> {
     return Focus(
       focusNode: _focus,
       onKeyEvent: _key,
+      onFocusChange: (_) {
+        if (mounted) setState(() {});
+      },
       child: Semantics(
         selected: selected,
         button: true,
+        onTap: widget.onSelect,
         label:
             '${host.label} ${l10n.workspaceHostCardSemantic(host.protocol.name.toUpperCase(), host.username, host.address, host.port)}',
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = widget.list && constraints.maxWidth >= 680;
-            final active = selected || _focus.hasFocus;
-            final edge = BorderSide(
-              color: active ? colors.primary : colors.outlineVariant,
-            );
-            final address =
-                '${host.username.isEmpty ? '' : '${host.username}@'}${host.address}:${host.port}';
-            final identity = Row(
-              children: [
-                if (widget.bulkSelected != null)
-                  Checkbox(
-                    key: Key('host-bulk-check-${host.id}'),
-                    value: widget.bulkSelected,
-                    onChanged: (_) => widget.onSelect(),
+        child: Listener(
+          onPointerDown: (_) {
+            _focus.requestFocus();
+          },
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = widget.list && constraints.maxWidth >= 680;
+              final active = selected || _focus.hasFocus;
+              final edge = BorderSide(
+                color: active ? colors.primary : colors.outlineVariant,
+              );
+              final address =
+                  '${host.username.isEmpty ? '' : '${host.username}@'}${host.address}:${host.port}';
+              final identity = Row(
+                children: [
+                  if (widget.bulkSelected != null)
+                    Checkbox(
+                      key: Key('host-bulk-check-${host.id}'),
+                      value: widget.bulkSelected,
+                      onChanged: (_) => widget.onSelect(),
+                    ),
+                  Icon(
+                    host.protocol == Protocol.rdp ||
+                            host.protocol == Protocol.vnc
+                        ? Icons.desktop_windows_outlined
+                        : Icons.dns_outlined,
+                    size: 18,
+                    color: active ? colors.primary : colors.onSurfaceVariant,
                   ),
-
-                Icon(
-                  host.protocol == Protocol.rdp || host.protocol == Protocol.vnc
-                      ? Icons.desktop_windows_outlined
-                      : Icons.dns_outlined,
-                  size: 18,
-                  color: active ? colors.primary : colors.onSurfaceVariant,
-                ),
-                const SizedBox(width: SalpTokens.space3),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              host.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall,
-                            ),
-                          ),
-                          const SizedBox(width: SalpTokens.space2),
-                          Text(
-                            host.protocol.name.toUpperCase(),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                          if (selected) ...[
-                            const SizedBox(width: SalpTokens.space1),
-                            Tooltip(
-                              message: l10n.workspaceSelected,
-                              child: Icon(
-                                Icons.check,
-                                key: Key('host-selected-${host.id}'),
-                                size: 16,
-                                color: colors.primary,
+                  const SizedBox(width: SalpTokens.space3),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                host.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall,
                               ),
                             ),
+                            const SizedBox(width: SalpTokens.space2),
+                            Text(
+                              host.protocol.name.toUpperCase(),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            if (selected) ...[
+                              const SizedBox(width: SalpTokens.space1),
+                              Tooltip(
+                                message: l10n.workspaceSelected,
+                                child: Icon(
+                                  Icons.check,
+                                  key: Key('host-selected-${host.id}'),
+                                  size: 16,
+                                  color: colors.primary,
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
+                        Tooltip(
+                          message: address,
+                          child: Text(
+                            address,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                              fontFamily: SalpTokens.monoFontFamily,
+                            ),
+                          ),
+                        ),
+                        if (host.tags.isNotEmpty)
+                          Tooltip(
+                            message: host.tags.join(', '),
+                            child: Text(
+                              [
+                                ...host.tags.take(3).map((tag) => '#$tag'),
+                                if (host.tags.length > 3)
+                                  '+${host.tags.length - 3}',
+                              ].join('  '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+              final summary = Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.authentication != null)
+                    _CardSummary(
+                      icon: Icons.vpn_key_outlined,
+                      label: l10n.workspaceAuthMethod,
+                      value: widget.authentication!,
+                    ),
+                  if (widget.jumps.isNotEmpty)
+                    _CardSummary(
+                      icon: Icons.route_outlined,
+                      label: l10n.workspaceSectionJumps,
+                      value: widget.jumps.join(' → '),
+                    ),
+                ],
+              );
+              final probe = widget.probe;
+              final actions = [
+                if (widget.onInspect != null)
+                  IconButton(
+                    key: Key('host-inspect-${host.id}'),
+                    tooltip: l10n.workspaceHostDetails,
+                    onPressed: widget.onInspect,
+                    icon: const Icon(Icons.info_outline, size: 18),
+                  ),
+                widget.menu,
+              ];
+              return Material(
+                key: Key('host-card-${host.id}'),
+                color: active
+                    ? colors.primary.withValues(alpha: 0.09)
+                    : widget.list
+                    ? Colors.transparent
+                    : colors.surface,
+                shape: widget.list
+                    ? Border(
+                        left: BorderSide(
+                          width: 2,
+                          color: active ? colors.primary : Colors.transparent,
+                        ),
+                        bottom: BorderSide(color: colors.outlineVariant),
+                      )
+                    : RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          SalpTokens.radiusControl,
+                        ),
+                        side: edge,
                       ),
-                      Tooltip(
-                        message: address,
-                        child: Text(
-                          address,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                            fontFamily: SalpTokens.monoFontFamily,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Tooltip(
+                          message: l10n.workspaceHostOpenHint,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: widget.onSelect,
+                            onDoubleTap: () {
+                              _focus.requestFocus();
+                              widget.onOpen();
+                            },
+                            child: wide
+                                ? Row(
+                                    children: [
+                                      Expanded(flex: 5, child: identity),
+                                      const SizedBox(width: SalpTokens.space3),
+                                      Expanded(flex: 4, child: summary),
+                                    ],
+                                  )
+                                : Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      identity,
+                                      summary,
+                                      if (probe != null)
+                                        GestureDetector(
+                                          onDoubleTap: () {},
+                                          child: probe,
+                                        ),
+                                    ],
+                                  ),
                           ),
                         ),
                       ),
-                      if (host.tags.isNotEmpty)
-                        Tooltip(
-                          message: host.tags.join(', '),
-                          child: Text(
-                            [
-                              ...host.tags.take(3).map((tag) => '#$tag'),
-                              if (host.tags.length > 3)
-                                '+${host.tags.length - 3}',
-                            ].join('  '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
+                      if (wide && probe != null)
+                        SizedBox(width: 200, child: probe),
+                      if (wide)
+                        ...actions
+                      else
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: actions,
                         ),
                     ],
                   ),
                 ),
-              ],
-            );
-            final probe = widget.probe;
-            return Material(
-              key: Key('host-card-${host.id}'),
-              color: active
-                  ? colors.primary.withValues(alpha: 0.09)
-                  : widget.list
-                  ? Colors.transparent
-                  : colors.surface,
-              shape: widget.list
-                  ? Border(
-                      left: BorderSide(
-                        width: 2,
-                        color: active ? colors.primary : Colors.transparent,
-                      ),
-                      bottom: BorderSide(color: colors.outlineVariant),
-                    )
-                  : RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(
-                        SalpTokens.radiusControl,
-                      ),
-                      side: edge,
-                    ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Listener(
-                        onPointerDown: (_) {
-                          _focus.requestFocus();
-                          if (widget.bulkSelected == null) widget.onSelect();
-                        },
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: widget.bulkSelected == null
-                              ? null
-                              : widget.onSelect,
-                          onDoubleTap: widget.bulkSelected != null
-                              ? null
-                              : () {
-                                  _focus.requestFocus();
-                                  widget.onOpen();
-                                },
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              identity,
-                              if (!wide && probe != null) probe,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (wide && probe != null)
-                      SizedBox(width: 200, child: probe),
-                    widget.menu,
-                  ],
-                ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
   }
 }
 
+class _CardSummary extends StatelessWidget {
+  const _CardSummary({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: '$label: $value',
+    child: Padding(
+      padding: const EdgeInsets.only(top: SalpTokens.space1),
+      child: Row(
+        children: [
+          Icon(
+            icon,
+            size: 16,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: SalpTokens.space2),
+          Expanded(
+            child: Text(
+              '$label: $value',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// A display-only authentication summary; credential values never enter cards.
+String hostAuthenticationSummary(
+  BuildContext context,
+  Host host,
+  Credential? credential,
+) {
+  final l10n = context.l10n;
+  if (host.protocol == Protocol.telnet) return l10n.workspaceAuthTelnet;
+  final methods = <String>[
+    if (credential?.useAgent == true) l10n.workspaceAuthAgent,
+    if (credential?.privateKey.isNotEmpty == true ||
+        credential?.keyId.isNotEmpty == true)
+      l10n.workspaceAuthKey,
+    if (credential?.password.isNotEmpty == true) l10n.workspaceAuthPassword,
+  ];
+  return methods.isEmpty ? l10n.workspaceCredentialNone : methods.join(' · ');
+}
+
+/// Read-only host inspector. It never renders password or key material and
+/// never connects on selection.
 class HostDetail extends StatelessWidget {
   const HostDetail({
     super.key,
@@ -973,20 +1133,6 @@ class HostDetail extends StatelessWidget {
     return context.l10n.workspaceCredentialSaved;
   }
 
-  String _authSummary(BuildContext context) {
-    final value = credential;
-    final l10n = context.l10n;
-    if (host.protocol == Protocol.telnet) return l10n.workspaceAuthTelnet;
-    final methods = <String>[
-      if (value?.useAgent == true) l10n.workspaceAuthAgent,
-      if (value?.privateKey.isNotEmpty == true ||
-          value?.keyId.isNotEmpty == true)
-        l10n.workspaceAuthKey,
-      if (value?.password.isNotEmpty == true) l10n.workspaceAuthPassword,
-    ];
-    return methods.isEmpty ? l10n.workspaceAuthNone : methods.join(' · ');
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -999,57 +1145,22 @@ class HostDetail extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            height: 56,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: SalpTokens.space2),
             child: Row(
               children: [
-                if (onBack != null)
-                  IconButton(
-                    key: const Key('host-detail-back'),
-                    tooltip: l10n.workspaceBackToHosts,
-                    onPressed: onBack,
-                    icon: const Icon(Icons.arrow_back),
-                  ),
-                const SizedBox(width: SalpTokens.space1),
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: colors.primaryContainer,
-                    borderRadius: BorderRadius.circular(
-                      SalpTokens.radiusControl,
-                    ),
-                  ),
-                  child: Icon(
-                    host.protocol == Protocol.rdp ||
-                            host.protocol == Protocol.vnc
-                        ? Icons.desktop_windows_outlined
-                        : Icons.dns_outlined,
-                    size: 20,
-                    color: colors.primary,
-                  ),
+                IconButton(
+                  key: const Key('host-detail-back'),
+                  tooltip: l10n.workspaceBackToHosts,
+                  onPressed: onBack,
+                  icon: const Icon(Icons.expand_less),
                 ),
-                const SizedBox(width: SalpTokens.space2),
                 Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        host.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      Text(
-                        '${host.protocol.name.toUpperCase()} · ${host.group.isEmpty ? l10n.workspaceUngrouped : host.group}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    host.label,
+                    style: theme.textTheme.titleSmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 menuBuilder(host),
@@ -1057,103 +1168,125 @@ class HostDetail extends StatelessWidget {
             ),
           ),
           Divider(height: 1, color: colors.outlineVariant),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                SalpTokens.space3,
-                SalpTokens.space3,
-                SalpTokens.space3,
-                SalpTokens.space4,
-              ),
-              children: [
-                _DetailSection(
-                  title: l10n.workspaceSectionConnection,
-                  children: [
-                    _DetailRow(
-                      label: l10n.workspaceFieldName,
-                      value: host.label,
-                    ),
-                    _DetailRow(
-                      label: l10n.workspaceFieldProtocol,
-                      value: host.protocol.name.toUpperCase(),
-                    ),
-                    _DetailRow(
-                      label: l10n.workspaceFieldAddress,
-                      value: host.address,
-                      mono: true,
-                    ),
-                    _DetailRow(
-                      label: l10n.workspaceFieldPort,
-                      value: '${host.port}',
-                      mono: true,
-                    ),
-                    _DetailRow(
-                      label: l10n.workspaceFieldUsername,
-                      value: host.username.isEmpty
-                          ? l10n.workspaceAuthNone
-                          : host.username,
-                      mono: true,
-                    ),
-                    _DetailRow(
-                      label: l10n.workspaceFieldGroup,
-                      value: host.group.isEmpty
-                          ? l10n.workspaceUngrouped
-                          : host.group,
-                    ),
-                    if (host.tags.isNotEmpty)
-                      _DetailRow(
-                        label: l10n.workspaceHostTags,
-                        value: host.tags.join(', '),
-                      ),
-                  ],
-                ),
-                _DetailSection(
-                  title: l10n.workspaceSectionAuth,
-                  children: [
-                    _DetailRow(
-                      label: l10n.workspaceCredential,
-                      value: _credentialSummary(context),
-                    ),
-                    _DetailRow(
-                      label: l10n.workspaceAuthMethod,
-                      value: _authSummary(context),
-                    ),
-                  ],
-                ),
-                _DetailSection(
-                  title: l10n.workspaceSectionStatus,
-                  children: [
-                    _DetailRow(
-                      label: l10n.workspaceProbeSetting,
-                      value: probe.enabled
-                          ? l10n.workspaceProbeOn
-                          : l10n.workspaceProbeOff,
-                    ),
-                    ?status,
-                  ],
-                ),
-                if (jumps.isNotEmpty || host.jumpIds.isNotEmpty)
-                  _DetailSection(
-                    title: l10n.workspaceSectionJumps,
-                    children: [
-                      if (jumps.isEmpty)
-                        Text(
-                          l10n.workspaceJumpMissing,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.error,
-                          ),
-                        )
-                      else
-                        for (var i = 0; i < jumps.length; i++)
-                          _DetailRow(label: '${i + 1}', value: jumps[i].label),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: colors.outlineVariant),
           Padding(
             padding: const EdgeInsets.all(SalpTokens.space3),
+            child: LayoutBuilder(
+              builder: (context, bounds) {
+                final sections = <Widget>[
+                  _DetailSection(
+                    title: l10n.workspaceSectionConnection,
+                    children: [
+                      _DetailRow(
+                        label: l10n.workspaceFieldName,
+                        value: host.label,
+                      ),
+                      _DetailRow(
+                        label: l10n.workspaceFieldProtocol,
+                        value: host.protocol.name.toUpperCase(),
+                      ),
+                      _DetailRow(
+                        label: l10n.workspaceFieldAddress,
+                        value: host.address,
+                        mono: true,
+                      ),
+                      _DetailRow(
+                        label: l10n.workspaceFieldPort,
+                        value: '${host.port}',
+                        mono: true,
+                      ),
+                      _DetailRow(
+                        label: l10n.workspaceFieldUsername,
+                        value: host.username.isEmpty
+                            ? l10n.workspaceAuthNone
+                            : host.username,
+                        mono: true,
+                      ),
+                      _DetailRow(
+                        label: l10n.workspaceFieldGroup,
+                        value: host.group.isEmpty
+                            ? l10n.workspaceUngrouped
+                            : host.group,
+                      ),
+                      if (host.tags.isNotEmpty)
+                        _DetailRow(
+                          label: l10n.workspaceHostTags,
+                          value: host.tags.join(', '),
+                        ),
+                    ],
+                  ),
+                  _DetailSection(
+                    title: l10n.workspaceSectionAuth,
+                    children: [
+                      _DetailRow(
+                        label: l10n.workspaceCredential,
+                        value: _credentialSummary(context),
+                      ),
+                      _DetailRow(
+                        label: l10n.workspaceAuthMethod,
+                        value: hostAuthenticationSummary(
+                          context,
+                          host,
+                          credential,
+                        ),
+                      ),
+                    ],
+                  ),
+                  _DetailSection(
+                    title: l10n.workspaceSectionStatus,
+                    children: [
+                      _DetailRow(
+                        label: l10n.workspaceProbeSetting,
+                        value: probe.enabled
+                            ? l10n.workspaceProbeOn
+                            : l10n.workspaceProbeOff,
+                      ),
+                      ?status,
+                    ],
+                  ),
+                  if (jumps.isNotEmpty || host.jumpIds.isNotEmpty)
+                    _DetailSection(
+                      title: l10n.workspaceSectionJumps,
+                      children: [
+                        if (jumps.isEmpty)
+                          Text(
+                            l10n.workspaceJumpMissing,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.error,
+                            ),
+                          )
+                        else
+                          for (var i = 0; i < jumps.length; i++)
+                            _DetailRow(
+                              label: '${i + 1}',
+                              value: jumps[i].label,
+                            ),
+                      ],
+                    ),
+                ];
+                if (bounds.maxWidth < 540) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: sections,
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: sections.first),
+                    const SizedBox(width: SalpTokens.space4),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: sections.skip(1).toList(),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(SalpTokens.space2),
             child: OverflowBar(
               alignment: MainAxisAlignment.end,
               spacing: SalpTokens.space2,

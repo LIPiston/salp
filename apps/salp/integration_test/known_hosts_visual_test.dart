@@ -458,7 +458,7 @@ LogLevel ERROR
       ),
     );
     await show();
-    await tester.tap(find.byKey(const Key('host-card-imported')));
+    await tester.tap(find.byKey(const Key('host-inspect-imported')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('host-detail-connect')));
     final dynamic workbench = tester.state(find.byType(Workbench));

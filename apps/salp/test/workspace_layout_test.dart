@@ -121,9 +121,7 @@ void main() {
       state.mergeWorkspace(state.tabs.first);
       state.togglePaneZoom(state.tabs.first);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('workspace-layout-menu')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('保存当前布局'));
+      state.saveWorkspaceLayouts();
       await tester.pumpAndSettle();
       // Disk operations complete outside the widget test's fake clock.
       for (var i = 0; i < 100 && repo.workspaceLayouts.isEmpty; i++) {
@@ -142,9 +140,7 @@ void main() {
       await tester.pumpAndSettle();
       state = tester.state(find.byType(Workbench));
       expect(state.tabs, isEmpty);
-      await tester.tap(find.byKey(const Key('workspace-layout-menu')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('恢复已保存布局'));
+      state.restoreWorkspaceLayouts();
       await tester.pumpAndSettle();
       expect(state.tabs.length, 2);
       expect(state.workspaces.length, 1);

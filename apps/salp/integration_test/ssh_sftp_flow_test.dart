@@ -157,7 +157,7 @@ void main() {
       // First click: the native host-key challenge must not create a live SSH
       // session.  A read-only terminal pane may already be mounted while the
       // handshake is stopped at verification.
-      await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+      await tester.tap(find.byKey(Key('host-inspect-${stored.id}')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('host-detail-connect')));
       await tester.pump();
@@ -210,7 +210,7 @@ void main() {
       await until(() => tabs().isEmpty, reason: 'failed tab did not close');
       expect(find.byType(TerminalView), findsNothing);
 
-      await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+      await tester.tap(find.byKey(Key('host-inspect-${stored.id}')));
 
       await tester.pumpAndSettle();
 

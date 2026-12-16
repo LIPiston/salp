@@ -58,6 +58,8 @@ class LibraryNavigation extends StatelessWidget {
   const LibraryNavigation({
     super.key,
     required this.section,
+    this.onSettings,
+    this.onLock,
     required this.onSection,
     this.extended = true,
     this.collapsible = false,
@@ -66,6 +68,7 @@ class LibraryNavigation extends StatelessWidget {
 
   final LibrarySection section;
   final ValueChanged<LibrarySection> onSection;
+  final VoidCallback? onSettings, onLock;
   final bool extended;
   final bool collapsible;
   final VoidCallback? onToggle;
@@ -120,6 +123,28 @@ class LibraryNavigation extends StatelessWidget {
               ],
             ),
           ),
+          if (onSettings != null) ...[
+            Divider(height: 1, color: colors.outlineVariant),
+            _NavItem(
+              key: const Key('settings-open-button'),
+              icon: Icons.settings_outlined,
+              label: l10n.workspaceSettings,
+              selected: false,
+              extended: extended,
+              onTap: onSettings,
+            ),
+            _NavItem(
+              key: const Key('lock-open-button'),
+              icon: Icons.lock_outline,
+              label: l10n.workspaceLock,
+              tooltip: onLock == null
+                  ? l10n.workspaceLockUnavailable
+                  : l10n.workspaceLock,
+              selected: false,
+              extended: extended,
+              onTap: onLock,
+            ),
+          ],
         ],
       ),
     );
@@ -131,6 +156,7 @@ class _NavItem extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
+    this.tooltip,
     required this.selected,
     required this.extended,
     required this.onTap,
@@ -138,6 +164,7 @@ class _NavItem extends StatelessWidget {
 
   final IconData icon;
   final String label;
+  final String? tooltip;
   final bool selected;
   final bool extended;
   final VoidCallback? onTap;
@@ -174,7 +201,7 @@ class _NavItem extends StatelessWidget {
       ],
     );
     return Tooltip(
-      message: label,
+      message: tooltip ?? label,
       child: Semantics(
         selected: selected,
         button: true,
@@ -218,6 +245,8 @@ class HostLibrary extends StatefulWidget {
     required this.menuBuilder,
     required this.onSaved,
     required this.onImport,
+    this.onSettings,
+    this.onLock,
     required this.onOpenNavigation,
     this.sessions = const [],
     this.scriptTargets = const [],
@@ -235,6 +264,7 @@ class HostLibrary extends StatefulWidget {
   final Widget Function(Host) menuBuilder;
   final ValueChanged<Host> onSaved;
   final VoidCallback onImport;
+  final VoidCallback? onSettings, onLock;
   final VoidCallback onOpenNavigation;
   final List<TerminalSession> sessions;
   final List<ScriptTarget> scriptTargets;
@@ -261,12 +291,13 @@ class HostLibraryState extends State<HostLibrary> {
   final _overviewKey = GlobalKey(debugLabel: 'host-overview-view');
   final _scriptsKey = GlobalKey<ScriptsPanelState>();
   String? _selectedHostId;
+  bool _inspecting = false;
   _HostEdit? _edit;
-  bool _navExpanded = false;
+  bool? _navExpanded;
 
   Repository get repo => widget.repository;
 
-  bool get hasDetail => _edit != null || _selectedHostId != null;
+  bool get hasDetail => _edit != null || (_inspecting && selectedHost != null);
 
   @override
   void initState() {
@@ -293,6 +324,7 @@ class HostLibraryState extends State<HostLibrary> {
       if (_selectedHostId != null &&
           !repo.hosts.any((host) => host.id == _selectedHostId)) {
         _selectedHostId = null;
+        _inspecting = false;
       }
       final edit = _edit;
       if (edit != null &&
@@ -343,6 +375,7 @@ class HostLibraryState extends State<HostLibrary> {
     if (!mounted || repo.locked) return;
     setState(() {
       _selectedHostId = host?.id;
+      _inspecting = false;
       _edit = _HostEdit(
         key: GlobalKey<HostEditorState>(),
         host: host,
@@ -382,7 +415,10 @@ class HostLibraryState extends State<HostLibrary> {
       return true;
     }
     if (_selectedHostId != null) {
-      setState(() => _selectedHostId = null);
+      setState(() {
+        _selectedHostId = null;
+        _inspecting = false;
+      });
       return true;
     }
     return false;
@@ -400,20 +436,25 @@ class HostLibraryState extends State<HostLibrary> {
   void _hostSaved(Host host, bool connect) {
     setState(() {
       _selectedHostId = host.id;
+      _inspecting = true;
       _edit = null;
     });
     widget.onSaved(host);
     if (connect) widget.onConnect(host);
   }
 
-  void _select(Host host) => setState(() => _selectedHostId = host.id);
+  void _inspect(Host host) => setState(() {
+    _inspecting = !_inspecting || _selectedHostId != host.id;
+    _selectedHostId = host.id;
+  });
 
-  void _backFromDetail() => setState(() => _selectedHostId = null);
+  void _backFromDetail() => setState(() => _inspecting = false);
 
   Future<String?> _manageGroup({String? path, String? parent}) async {
     final edit = _edit;
     if (edit != null) {
-      final outcome = await edit.key.currentState?.closeEmbedded() ??
+      final outcome =
+          await edit.key.currentState?.closeEmbedded() ??
           HostEditorOutcome.discarded;
       if (!mounted || outcome == HostEditorOutcome.cancelled) return null;
       if (_edit == edit) setState(() => _edit = null);
@@ -427,9 +468,9 @@ class HostLibraryState extends State<HostLibrary> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final totalWidth = constraints.maxWidth;
-        final showNavigation = totalWidth >= 760;
-        final extended = totalWidth >= 1100 || _navExpanded;
-        final navWidth = showNavigation ? (extended ? 184.0 : 80.0) : 0.0;
+        final showNavigation = totalWidth >= 640;
+        final extended = _navExpanded ?? totalWidth >= 1100;
+        final navWidth = showNavigation ? (extended ? 168.0 : 48.0) : 0.0;
         final contentWidth = totalWidth - navWidth;
         final detailSideBySide = contentWidth - 304 >= 400;
         // On narrow layouts the host detail/editor fills the content area and
@@ -439,7 +480,7 @@ class HostLibraryState extends State<HostLibrary> {
             !showNavigation &&
             !detailSideBySide &&
             widget.section == LibrarySection.hosts &&
-            (_edit != null || selectedHost != null);
+            _edit != null;
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -450,8 +491,10 @@ class HostLibraryState extends State<HostLibrary> {
                   section: widget.section,
                   onSection: widget.onSectionChanged,
                   extended: extended,
-                  collapsible: totalWidth >= 760 && totalWidth < 1100,
-                  onToggle: () => setState(() => _navExpanded = !_navExpanded),
+                  onSettings: widget.onSettings,
+                  onLock: widget.onLock,
+                  collapsible: true,
+                  onToggle: () => setState(() => _navExpanded = !extended),
                 ),
               ),
               VerticalDivider(
@@ -530,7 +573,7 @@ class HostLibraryState extends State<HostLibrary> {
   };
 
   Widget _hostsContent(bool detailSideBySide) {
-    final host = selectedHost;
+    final host = _inspecting ? selectedHost : null;
     final editing = _edit;
     final detail = editing != null
         ? HostEditor(
@@ -543,7 +586,8 @@ class HostLibraryState extends State<HostLibrary> {
             onBack: () => unawaited(_cancelEdit()),
             onSaved: _hostSaved,
           )
-        : host == null
+        : null;
+    final inlineDetail = editing != null || host == null
         ? null
         : HostDetail(
             host: host,
@@ -570,8 +614,12 @@ class HostLibraryState extends State<HostLibrary> {
       onCreateGroup: (parent) => _manageGroup(parent: parent),
       onEditGroup: (path) => _manageGroup(path: path),
       selectedId: _selectedHostId,
-      onSelect: _select,
+      onSelect: _inspect,
+      inlineDetail: inlineDetail,
+      onInspect: _inspect,
       onOpen: widget.onConnect,
+      authSummaryBuilder: (host) =>
+          hostAuthenticationSummary(context, host, repo.credentials[host.id]),
       onCreate: () => unawaited(edit()),
       onImport: widget.onImport,
       menuBuilder: widget.menuBuilder,
@@ -600,14 +648,8 @@ class HostLibraryState extends State<HostLibrary> {
       fit: StackFit.expand,
       children: [
         ExcludeFocus(
-          excluding: editing != null || host != null,
-          child: TickerMode(
-            enabled: editing == null && host == null,
-            child: Offstage(
-              offstage: editing != null || host != null,
-              child: overview,
-            ),
-          ),
+          excluding: editing != null,
+          child: Offstage(offstage: editing != null, child: overview),
         ),
         if (detail != null) Positioned.fill(child: detail),
       ],

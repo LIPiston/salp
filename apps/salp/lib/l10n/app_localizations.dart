@@ -99,6 +99,54 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @codeEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Code editor'**
+  String get codeEditor;
+
+  /// No description provided for @codeFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get codeFind;
+
+  /// No description provided for @codeReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace with'**
+  String get codeReplace;
+
+  /// No description provided for @codeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace all'**
+  String get codeAll;
+
+  /// No description provided for @codeIndent.
+  ///
+  /// In en, this message translates to:
+  /// **'Indent'**
+  String get codeIndent;
+
+  /// No description provided for @codeUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get codeUndo;
+
+  /// No description provided for @codeRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get codeRedo;
+
+  /// No description provided for @codeNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next match'**
+  String get codeNext;
+
   /// No description provided for @appName.
   ///
   /// In en, this message translates to:
@@ -8956,6 +9004,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Selected'**
   String get workspaceSelected;
+
+  /// No description provided for @workspaceHostOpenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Double-click or press Enter to connect'**
+  String get workspaceHostOpenHint;
+
+  /// No description provided for @workspaceHostDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Host details'**
+  String get workspaceHostDetails;
 
   /// No description provided for @workspaceBackToHosts.
   ///

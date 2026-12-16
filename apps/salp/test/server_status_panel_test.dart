@@ -300,9 +300,9 @@ void main() {
     await tester.pumpWidget(
       localizedTestApp(home: Workbench(repository: repo)),
     );
-    await tester.tap(find.byKey(const Key('new-connection-button')));
+    await tester.tap(find.byKey(const Key('library-tab')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('new-connection-local')));
+    await tester.tap(find.byKey(const Key('host-local-terminal')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('session-panel')), findsNothing);
@@ -315,9 +315,9 @@ void main() {
     // Local terminals cannot run server probes, but the panel explains it.
     expect(find.textContaining('不支持服务器状态'), findsWidgets);
 
-    await tester.tap(find.byKey(const Key('new-connection-button')));
+    await tester.tap(find.byKey(const Key('library-tab')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('new-connection-local')));
+    await tester.tap(find.byKey(const Key('host-local-terminal')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('切换分屏'));
     await tester.pumpAndSettle();
@@ -337,9 +337,9 @@ void main() {
     await tester.pumpWidget(
       localizedTestApp(home: Workbench(repository: repo)),
     );
-    await tester.tap(find.byKey(const Key('new-connection-button')));
+    await tester.tap(find.byKey(const Key('library-tab')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('new-connection-local')));
+    await tester.tap(find.byKey(const Key('host-local-terminal')));
     await tester.pumpAndSettle();
     expect(find.byType(TerminalView), findsOneWidget);
     expect(find.byKey(const Key('session-panel')), findsNothing);

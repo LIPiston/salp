@@ -166,9 +166,9 @@ void main() {
     await shot(tester, root, 'overview');
     final dynamic state = tester.state(find.byType(Workbench));
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byKey(const Key('new-connection-button')));
+      await tester.tap(find.byKey(const Key('library-tab')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('new-connection-local')));
+      await tester.tap(find.byKey(const Key('host-local-terminal')));
       await tester.pumpAndSettle();
       state.tabs.last.terminal.terminal.write(
         '\r\nSESSION ${i + 1} · 窗口验收\r\n',
@@ -318,7 +318,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('host-card-loopback')));
+    await tester.tap(find.byKey(const Key('host-inspect-loopback')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('host-detail-connect')));
     final dynamic state = tester.state(find.byType(Workbench));

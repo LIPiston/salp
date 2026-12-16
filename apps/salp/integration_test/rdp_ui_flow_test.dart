@@ -358,7 +358,7 @@ void main() {
       expect(tabs(), isEmpty);
 
       // (3) The first connection must show a cancellable certificate prompt.
-      await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+      await tester.tap(find.byKey(Key('host-inspect-${stored.id}')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('host-detail-connect')));
       await until(
@@ -407,7 +407,7 @@ void main() {
       expect(find.text('$name · RDP'), findsNothing);
 
       // (4) The same host must prompt again: no certificate is remembered.
-      await tester.tap(find.byKey(Key('host-card-${stored.id}')));
+      await tester.tap(find.byKey(Key('host-inspect-${stored.id}')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('host-detail-connect')));
       await until(
@@ -647,9 +647,9 @@ void main() {
       );
 
       // (7) A local PTY must survive closing only the RDP tab.
-      await tester.tap(find.byKey(const Key('new-connection-button')));
+      await tester.tap(find.byKey(const Key('library-tab')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('new-connection-local')));
+      await tester.tap(find.byKey(const Key('host-local-terminal')));
       await tester.pumpAndSettle();
       await until(
         () => find.byType(TerminalView).evaluate().isNotEmpty,

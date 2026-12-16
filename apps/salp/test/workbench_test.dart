@@ -297,7 +297,7 @@ void main() {
       expect(find.text('Local probe'), findsWidgets);
       await navigate(tester, '主机');
       final hostActions = find.descendant(
-        of: find.byKey(const Key('host-detail')),
+        of: find.byKey(const Key('host-card-probe')),
         matching: find.byTooltip('主机操作'),
       );
       expect(hostActions, findsOneWidget);
@@ -416,13 +416,13 @@ void main() {
     await navigate(tester, '主机');
     expect(find.byKey(const Key('host-overview')), findsOneWidget);
     expect(find.byKey(const Key('library-nav')), findsOneWidget);
-    expect(tester.getSize(find.byKey(const Key('library-nav'))).width, 80);
+    expect(tester.getSize(find.byKey(const Key('library-nav'))).width, 48);
     await tester.tap(find.byKey(const Key('library-nav-toggle')));
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byKey(const Key('library-nav'))).width, 184);
+    expect(tester.getSize(find.byKey(const Key('library-nav'))).width, 168);
     await tester.tap(find.byKey(const Key('library-nav-toggle')));
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byKey(const Key('library-nav'))).width, 80);
+    expect(tester.getSize(find.byKey(const Key('library-nav'))).width, 48);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -445,7 +445,7 @@ void main() {
     final nav = find.byKey(const Key('library-nav'));
     final hosts = find.byKey(const Key('library-nav-hosts'));
     final icon = find.descendant(of: hosts, matching: find.byType(Icon));
-    expect(tester.getSize(nav).width, 80);
+    expect(tester.getSize(nav).width, 48);
     expect(tester.getCenter(icon).dx, closeTo(tester.getCenter(nav).dx, 1));
     expect(
       find.descendant(of: hosts, matching: find.byType(Text)),
@@ -453,7 +453,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('library-nav-toggle')));
     await tester.pumpAndSettle();
-    expect(tester.getSize(nav).width, 184);
+    expect(tester.getSize(nav).width, 168);
     expect(
       find.descendant(of: hosts, matching: find.byType(Text)),
       findsOneWidget,

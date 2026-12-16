@@ -63,7 +63,7 @@ void main() {
       await openLocal(tester);
       final dynamic workbench = tester.state(find.byType(Workbench));
       final session = workbench.tabs.first.terminal;
-      await tester.tap(find.byKey(const Key('settings-open-button')));
+      await openWorkbenchSettings(tester);
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('ui-font-family')), 'Draft');
       final editor = tester.widget<EditableText>(
@@ -99,7 +99,7 @@ void main() {
     (tester) async {
       await setup(tester);
       await openLocal(tester);
-      await tester.tap(find.byKey(const Key('settings-open-button')));
+      await openWorkbenchSettings(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('关闭会话'));
       await tester.pumpAndSettle();
@@ -119,7 +119,7 @@ void main() {
     'closing dirty fonts asks and discarding leaves saved values intact',
     (tester) async {
       final repo = await setup(tester);
-      await tester.tap(find.byKey(const Key('settings-open-button')));
+      await openWorkbenchSettings(tester);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('ui-font-family')),
@@ -151,7 +151,7 @@ void main() {
 
   testWidgets('save and close persists both font drafts', (tester) async {
     final repo = await setup(tester);
-    await tester.tap(find.byKey(const Key('settings-open-button')));
+    await openWorkbenchSettings(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('ui-font-family')),
@@ -191,7 +191,7 @@ void main() {
       create: (dir) => HeldSettingsRepository(dir, Uint8List(32)),
     ) as HeldSettingsRepository;
     Directory('${repo.directory.path}/vault.salp').createSync();
-    await tester.tap(find.byKey(const Key('settings-open-button')));
+    await openWorkbenchSettings(tester);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('ui-font-size-increase')));
     await tester.tap(find.byKey(const Key('ui-font-size-increase')));
@@ -219,12 +219,12 @@ void main() {
     tester,
   ) async {
     await setup(tester);
-    await tester.tap(find.byKey(const Key('settings-open-button')));
+    await openWorkbenchSettings(tester);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings-tab')), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);
     expect(find.byKey(const Key('ui-font-family')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('settings-open-button')));
+    await openWorkbenchSettings(tester);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings-tab')), findsOneWidget);
     await tester.tap(find.byKey(const Key('settings-tab-close')));
@@ -238,7 +238,7 @@ void main() {
     'embedded MCP keeps only the settings tab close on wide layouts',
     (tester) async {
       await setup(tester);
-      await tester.tap(find.byKey(const Key('settings-open-button')));
+      await openWorkbenchSettings(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('settings-section-mcp')));
       await tester.pumpAndSettle();
@@ -268,7 +268,7 @@ void main() {
       await setup(tester);
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('settings-open-button')));
+      await openWorkbenchSettings(tester);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('settings-panel')), findsOneWidget);
       expect(
@@ -308,7 +308,7 @@ void main() {
           Repository(dir, Uint8List(32))
             ..mcpAgents.add(McpAgent.create('private-agent', []).toJson()),
     );
-    await tester.tap(find.byKey(const Key('settings-open-button')));
+    await openWorkbenchSettings(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-section-mcp')));
     await tester.pumpAndSettle();
@@ -347,7 +347,7 @@ void main() {
           .widgetList<TerminalView>(find.byType(TerminalView))
           .map((view) => view.terminal)
           .toList();
-      await tester.tap(find.byKey(const Key('settings-open-button')));
+      await openWorkbenchSettings(tester);
       await tester.pumpAndSettle();
       expect(find.byTooltip('切换分屏'), findsNothing);
       await tester.enterText(
@@ -387,7 +387,7 @@ void main() {
     'OS lock destroys settings draft and reopening reads saved data',
     (tester) async {
       final repo = await setup(tester);
-      await tester.tap(find.byKey(const Key('settings-open-button')));
+      await openWorkbenchSettings(tester);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('ui-font-family')),
@@ -403,7 +403,7 @@ void main() {
       }
       expect(repo.locked, isFalse);
       expect(find.byKey(const Key('settings-tab')), findsNothing);
-      await tester.tap(find.byKey(const Key('settings-open-button')));
+      await openWorkbenchSettings(tester);
       await tester.pumpAndSettle();
       expect(
         tester

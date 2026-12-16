@@ -100,7 +100,7 @@ void main() {
       Future<void> selectKey(String id, String label) async {
         await tester.tap(find.byKey(const Key('library-nav-hosts')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(Key('host-card-$id')));
+        await tester.tap(find.byKey(Key('host-inspect-$id')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('host-detail-edit')));
         await tester.pumpAndSettle();
@@ -168,7 +168,7 @@ void main() {
       for (final id in ['first', 'second']) {
         await tester.tap(find.byKey(const Key('library-tab')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(Key('host-card-$id')));
+        await tester.tap(find.byKey(Key('host-inspect-$id')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('host-detail-connect')));
         await until(

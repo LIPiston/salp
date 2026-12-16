@@ -172,7 +172,7 @@ void main() {
         });
         await tester.tap(find.byKey(const Key('library-nav-hosts')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(Key('host-card-${algorithm.name}')));
+        await tester.tap(find.byKey(Key('host-inspect-${algorithm.name}')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('host-detail-edit')));
         await tester.pumpAndSettle();
@@ -212,7 +212,7 @@ void main() {
         );
         await tester.tap(find.byKey(const Key('library-tab')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(Key('host-card-${algorithm.name}')));
+        await tester.tap(find.byKey(Key('host-inspect-${algorithm.name}')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('host-detail-connect')));
         await until(

@@ -67,7 +67,7 @@ void main() {
       await tester.pumpAndSettle();
       final dynamic workbench = tester.state(find.byType(Workbench));
       for (final id in ['first', 'second']) {
-        await tester.tap(find.byKey(Key('host-card-$id')));
+        await tester.tap(find.byKey(Key('host-inspect-$id')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('host-detail-connect')));
         final count = id == 'first' ? 1 : 2;

@@ -106,6 +106,8 @@ void main() {
       await tester.tap(find.byKey(const Key('host-card-loopback')));
       await tester.pumpAndSettle();
       expect(workbench.tabs, isEmpty);
+      expect(find.byKey(const Key('host-detail')), findsOneWidget);
+      await tester.pumpAndSettle();
       await shot(tester, root, 'hosts-inspector');
       await tester.tap(find.byKey(const Key('host-detail-back')));
       await tester.pumpAndSettle();
@@ -138,7 +140,7 @@ void main() {
       await recording?.stop();
     }
     // Leave the unsaved draft mounted while entering and returning from SFTP.
-    await tester.tap(find.byKey(const Key('sftp-open-button')));
+    workbench.chooseFilesHost();
     await tester.pumpAndSettle();
     expect(
       tester
@@ -192,7 +194,7 @@ void main() {
       'SALP_SFTP_WORKFLOW_OK\n',
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('sftp-open-button')));
+    workbench.chooseFilesHost();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('quick-switch-result-0')));
     await tester.pumpAndSettle();
@@ -223,6 +225,8 @@ void main() {
     tester.view.physicalSize = const Size(1280, 800);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('host-card-loopback')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('host-detail')), findsOneWidget);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('host-detail-connect')));
     await until(
